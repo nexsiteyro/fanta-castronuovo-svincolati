@@ -2,31 +2,24 @@ Nome,Ruolo,Squadra,Quotazione
 Noslin,A,Lazio,22
 Zaccagni,C,Lazio,24
 Osmajic,A,Genoa,20
-Leao,A,Milan,18
 Zaniolo,C,Udinese,14
 Njie,C,Fiorentina,15
 Ghedjemis,A,Frosinone,20
 Bobcek,A,Frosinone,12
 Schmid,C,Frosinone,20
-Lukaku,A,Napoli,10
 Miranda J.,D,Bologna,17
 Sucic P.,C,Inter,16
 Provstgaard,D,Lazio,12
 Balerdi,D,Roma,15
-David,A,Juventus,8
 Lulli,D,Roma,12
 Belghali,D,Torino,14
-Gutierrez,D,Napoli,8
 Palmisani,P,Frosinone,10
 Masini,C,Frosinone,14
 Ellertsson,C,Genoa,12
 Traorè Hj.,C,Genoa,8
 Mandragora,C,Torino,12
 Milinkovic-Savic V.,P,Napoli,12
-Ratkov,A,Lazio,9
 Odgaard,C,Bologna,6
-Dia,A,Lazio,10
-Nkunku,A,Milan,13
 Adorante,A,Venezia,6
 Romano,C,Cagliari,12
 Adzic,C,Sassuolo,11
@@ -38,19 +31,15 @@ Adopo,C,Cagliari,14
 Zambo Anguissa,C,Napoli,8
 Kessiè,C,Atalanta,13
 Valle,D,Como,6
-Romagnoli,D,Lazio,6
-Suzuki,P,Parma,7
 Lontani,A,Parma,14
 Mota,A,Monza,14
 Fitz-Jim,C,Torino,9
 Milla,C,Como,8
 Cacciamani,C,Torino,9
 Perez K.,C,Venezia,8
-Ondrejka,C,Parma,5
 Perrone,C,Como,8
 Coulibaly L.,C,Lecce,15
 Pobega,C,Bologna,18
-Circati,D,Parma,6
 Vasquez,D,Genoa,6
 Nzola,A,Cagliari,10
 Kean,A,Como,13
@@ -64,26 +53,20 @@ Chukwueze,C,Milan,9
 Pessina,C,Monza,8
 Matic,C,Sassuolo,12
 Bracaglia,D,Frosinone,12
-Norton-Cuffy,D,Genoa,8
 Oyono A.,D,Frosinone,13
 Zortea,D,Bologna,9
-Djimsiti,D,Atalanta,7
 Birligea,A,Frosinone,9
 Romero D.,A,Parma,14
 Geubbels,A,Lecce,5
 Bernabè,C,Parma,3
-El Aynaoui,C,Roma,4
 Belahyane,C,Lazio,12
 Thorstvedt,C,Sassuolo,6
 Calvani,D,Frosinone,6
-Ahanor,D,Atalanta,6
 Ghilardi,D,Roma,9
 Abankwah,D,Udinese,10
 Elphege,A,Parma,6
 N'Dri,A,Lecce,11
 Braganca,C,Torino,9
-Koutsoupias,C,Frosinone,4
-Sorensen O.,C,Parma,3
 Miller L.,C,Udinese,3
 Rodriguez Je.,C,Como,5
 Bakola,C,Sassuolo,11
@@ -114,21 +97,15 @@ Bernasconi,D,Atalanta,4
 Joao Mario,D,Fiorentina,7
 Veiga D.,D,Lecce,6
 Marcandalli,D,Genoa,4
-Pedersen,D,Torino,5
 Doig,D,Sassuolo,10
 Obert,D,Cagliari,4
 Theate,D,Bologna,11
-Angelino,D,Roma,3
 Gallo,D,Lecce,7
 Mina,D,Cagliari,4
 Darmian,D,Bologna,7
-Delli Carri,D,Monza,4
 Zappacosta,D,Atalanta,4
 Juan Jesus,D,Venezia,5
 Sportiello,P,Atalanta,2
-Gimenez,A,Milan,6
-Dallinga,A,Bologna,8
-Borrelli,A,Cagliari,4
 Vitinha O.,A,Genoa,5
 Colombo,A,Genoa,5
 Sierro,C,Parma,8
@@ -141,7 +118,6 @@ Thuram K.,C,Juventus,3
 Ricci S.,C,Como,4
 Sohm,C,Venezia,5
 Luis Henrique,C,Inter,6
-Fofana Y.,C,Milan,4
 Deiola,C,Cagliari,4
 Pellegrini Lo.,C,Roma,4
 Valdepenas,D,Fiorentina,5
@@ -164,16 +140,13 @@ Diego Carlos,D,Parma,4
 Kolasinac,D,Atalanta,5
 Alaba,D,Udinese,8
 Bijlow,P,Genoa,9
-Di Gregorio,P,Juventus,9
 Enem,A,Bologna,2
 Gnonto,A,Fiorentina,4
 Zeballos,A,Monza,8
 Fatah,A,Lecce,8
 Stulic,A,Lecce,4
 Giovane,A,Napoli,5
-Mutandwa,A,Cagliari,6
 Cutrone,A,Monza,3
-Morata,A,Como,4
 Massolin,C,Cagliari,2
 Foe Ondoa,C,Monza,5
 Amondarain,C,Bologna,2
@@ -184,20 +157,16 @@ Ngom,C,Lecce,4
 Gandelman,C,Lecce,2
 Addai,C,Como,4
 Pierotti,C,Lecce,3
-Prati,C,Cagliari,4
 Folorunsho,C,Monza,2
 Gineitis,C,Torino,6
 Ilkhan,C,Torino,3
-Miretti,C,Juventus,3
 Volpato,C,Sassuolo,7
 Maleh,C,Lecce,7
 Nicolussi Caviglia,C,Parma,2
 Cataldi,C,Lazio,1
 Favasuli,D,Napoli,7
 Halhal,D,Venezia,4
-Cuenca A.,D,Como,1
 Helland,D,Bologna,4
-Athekame,D,Milan,3
 Rensch,D,Roma,3
 Otoa,D,Genoa,1
 Gaspar K.,D,Lecce,3
@@ -209,16 +178,12 @@ Zanoli,D,Udinese,4
 Parisi,D,Fiorentina,1
 Correia T.,D,Venezia,4
 Pedraza,D,Lazio,8
-Zappa,D,Cagliari,4
 Gabbia,D,Milan,3
 Caleta-Car,D,Sassuolo,3
-Martin,D,Genoa,4
 Marusic,D,Lazio,1
 Daffara,P,Parma,8
 Rrahmani Al.,A,Venezia,3
-Kuhn,A,Como,3
 Ngonge,A,Monza,2
-Petagna,A,Monza,2
 Wiafe,C,Genoa,3
 Grillitsch,C,Frosinone,1
 Meichtry,C,Genoa,3
@@ -226,7 +191,7 @@ Amorim,C,Genoa,4
 Tourè I.,C,Monza,3
 Ordonez C.,C,Parma,3
 Felici,C,Cagliari,1
-Fini,C,Frosinone,5
+Fini ,C,Frosinone,5
 Stankovic A.,C,Inter,1
 El Azzouzi O.,C,Bologna,2
 Oristanio,C,Torino,4
@@ -255,31 +220,24 @@ Terzic,D,Frosinone,8
 Rodriguez R.,D,Torino,3
 Sabelli,D,Genoa,2
 Thiam,P,Monza,3
-Perin,P,Juventus,6
 Esteban,A,Lecce,2
 Kevin Carlos,A,Cagliari,5
 Gueye,A,Udinese,5
-Buksa,A,Udinese,2
 Bayo V.,A,Udinese,3
-Vaz,A,Roma,1
 Ekhator,A,Juventus,2
 Sulemana K.,A,Atalanta,2
 Mout,C,Monza,2
 Colombo L.,C,Monza,4
-Camara A.,C,Udinese,1
 Fernandez T.,C,Venezia,2
-Anjorin,C,Torino,1
 Forson O.,C,Monza,1
 Kaba,C,Lecce,2
 Lipani,C,Sassuolo,2
-Bjarkason,C,Venezia,1
 Sugawara,D,Cagliari,4
 Leysen F.,D,Sassuolo,7
 Aurelio,D,Cagliari,1
 Akpoguma,D,Frosinone,1
 Kofler,D,Cagliari,3
 Comert,D,Torino,4
-Mlacic,D,Udinese,1
 Arizala,D,Udinese,2
 Ndiaye,D,Parma,2
 Ndaba,D,Lecce,2
@@ -300,12 +258,9 @@ De Martis,A,Parma,1
 Lauberbach,A,Venezia,3
 Havel,A,Genoa,1
 Lisman,A,Venezia,1
-Albarracin,A,Cagliari,1
 Trepy,A,Cagliari,2
 Frigan,A,Parma,4
 Skjellerup,A,Sassuolo,1
-Moro L.,A,Sassuolo,1
-Azon,A,Como,1
 Pellegri,A,Torino,3
 Milik,A,Juventus,1
 Libra,C,Bologna,1
@@ -320,7 +275,6 @@ Fofana Sa.,C,Lecce,2
 Cremaschi,C,Parma,2
 Aboukhlal,C,Torino,2
 Liteta,C,Cagliari,1
-Iannoni,C,Sassuolo,1
 Jovanovic,C,Udinese,2
 Venturino,C,Genoa,2
 Hasa,C,Frosinone,4
@@ -337,22 +291,13 @@ Maye,D,Monza,1
 Omar Fayed,D,Frosinone,1
 Franjic,D,Venezia,1
 Bakoune,D,Monza,3
-Corrado,D,Frosinone,1
-Oyono J.,D,Frosinone,1
-Gelli J.,D,Frosinone,1
 Gomes,D,Venezia,1
 Puczka,D,Genoa,1
-Macchioni,D,Sassuolo,1
-Raterink,D,Cagliari,1
-Perez M.,D,Lecce,1
 Pieragnolo,D,Sassuolo,1
 Idrissi R.,D,Cagliari,1
 Jean,D,Lecce,1
 Dembelè A.,D,Lecce,3
 Sverko,D,Venezia,1
-Vogliacco,D,Genoa,1
-Matturro,D,Genoa,1
-Missori,D,Sassuolo,1
 Terracciano F.,D,Milan,2
 Drameh,D,Genoa,1
 Amey,D,Frosinone,3
@@ -360,7 +305,6 @@ Antov,D,Monza,1
 Pellegrini Lu.,D,Lazio,1
 De Silvestri,D,Bologna,2
 Goldaniga,D,Como,1
-Patric,D,Lazio,1
 Rugani,D,Juventus,1
 Sonzogni,P,Atalanta,1
 Pompei,P,Atalanta,1
@@ -368,7 +312,6 @@ Mrozek,P,Udinese,1
 Grabara,P,Juventus,1
 Pisseri,P,Frosinone,1
 Penev,P,Lecce,1
-Vismara,P,Atalanta,1
 Renzetti,P,Lazio,1
 Happonen,P,Bologna,1
 Pozzi,P,Venezia,1
@@ -381,16 +324,11 @@ Motta,P,Lazio,1
 Tornqvist,P,Monza,5
 De Marzi,P,Roma,1
 Torriani,P,Milan,1
-Pizzignacco,P,Monza,1
 Grandi,P,Venezia,1
 Sherri,P,Cagliari,1
 Stolz,P,Genoa,1
-Samooja,P,Lecce,1
 Christensen O.,P,Fiorentina,3
-Piana,P,Udinese,1
-Paleari,P,Torino,1
 Montipò,P,Venezia,1
-Ciocci,P,Cagliari,1
 Turati,P,Sassuolo,2
 Russo A.,P,Sassuolo,1
 Bleve,P,Lecce,1
@@ -398,8 +336,6 @@ Ghidotti,P,Parma,1
 Contini,P,Napoli,1
 Terracciano,P,Milan,1
 Vigorito,P,Como,1
-Fruchtl,P,Lecce,1
-Rossi F.,P,Atalanta,1
 Satalino,P,Sassuolo,1
 Pinsoglio,P,Juventus,1
 Padelli,P,Udinese,1

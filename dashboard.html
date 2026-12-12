@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="FANTA CASTRONUOVO - Portale privato del mercato svincolati">
+  <title>FANTA CASTRONUOVO | Dashboard</title>
+  <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png">
+  <link rel="stylesheet" href="style.css?v=3">
+</head>
+<body data-page="dashboard">
+  <div id="app-view" hidden>
+    <header class="app-header site-header">
+      <div class="header-inner header-content container">
+        <div class="header-brand brand">
+          <img class="brand-logo" src="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png" alt="Fanta Castronuovo 2026/2027">
+          <div>
+            <p class="header-eyebrow">FANTA CASTRONUOVO</p>
+            <p class="header-title">MERCATO SVINCOLATI</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="market-badge" class="market-badge">Mercato: …</span>
+          <span id="connection-badge" class="connection-badge" title="Stato aggiornamenti in tempo reale">Realtime: …</span>
+          <div class="header-team">
+            <span id="current-team">—</span>
+            <small id="current-role">—</small>
+          </div>
+          <button id="logout-button" class="btn btn-outline-light" type="button">Esci</button>
+        </div>
+      </div>
+      <nav class="main-nav container" aria-label="Navigazione principale">
+        <a class="nav-item is-active" href="dashboard.html" data-view="dashboard" aria-current="page">Dashboard</a>
+        <a class="nav-item" href="svincolati.html" data-view="players">Svincolati</a>
+        <a class="nav-item" href="classifica.html" data-view="ranking">Classifica interessi</a>
+        <a id="nav-admin" class="nav-item" href="admin.html" data-view="admin" hidden>Pannello Super Admin</a>
+      </nav>
+    </header>
+    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    <main class="page container">
+      <section id="view-dashboard" class="view">
+        <div class="section-heading">
+          <div><h2>Dashboard</h2><p id="dashboard-subtitle">Panoramica del mercato svincolati.</p></div>
+          <a class="btn btn-secondary" href="svincolati.html">Consulta gli svincolati</a>
+        </div>
+        <div class="stats-grid">
+          <article class="card stat-card"><p class="stat-label">Giocatori disponibili</p><p class="stat-value" id="stat-players">—</p><p class="stat-note">Svincolati in elenco</p></article>
+          <article class="card stat-card"><p class="stat-label">I miei interessi</p><p class="stat-value" id="stat-my-interests">—</p><p class="stat-note">Manifestati dalla tua squadra</p></article>
+          <article class="card stat-card"><p class="stat-label">Totale interessi</p><p class="stat-value" id="stat-total-interests">—</p><p class="stat-note">Registrati da tutte le squadre</p></article>
+          <article class="card stat-card stat-card-gold"><p class="stat-label">Più richiesto</p><p class="stat-value stat-value-name" id="stat-top-player">—</p><p class="stat-note" id="stat-top-player-note">Nessun interesse registrato</p></article>
+        </div>
+        <div class="dashboard-grid">
+          <article class="card">
+            <div class="card-heading"><h3>Giocatori più richiesti</h3><a class="btn btn-link" href="classifica.html">Classifica completa</a></div>
+            <div id="dashboard-top-list" class="compact-list"></div>
+          </article>
+          <article class="card">
+            <div class="card-heading"><h3>Attività recenti</h3><span class="live-dot" title="Aggiornamento in tempo reale"></span></div>
+            <div id="activity-list" class="activity-list"></div>
+          </article>
+        </div>
+      </section>
+
+    </main>
+    <footer class="app-footer">
+      <img class="footer-logo" src="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png" alt="Fanta Castronuovo 2026/2027">
+      <p>FANTA CASTRONUOVO — Portale Mercato Svincolati. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
+    </footer>
+  </div>
+
+  <div id="player-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-player-name">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card card">
+      <button class="modal-close" type="button" data-close-modal aria-label="Chiudi">×</button>
+      <p class="eyebrow" id="modal-player-role">—</p>
+      <h2 id="modal-player-name">—</h2>
+      <dl class="detail-list">
+        <div><dt>Squadra di provenienza</dt><dd id="modal-player-team">—</dd></div>
+        <div><dt>Quotazione</dt><dd id="modal-player-quotation">—</dd></div>
+        <div><dt>Squadre interessate</dt><dd id="modal-player-count">—</dd></div>
+      </dl>
+      <h3>Chi è interessato</h3>
+      <div id="modal-player-teams" class="chip-list"></div>
+      <button id="modal-interest-button" class="btn btn-primary btn-block" type="button">Manifesta interesse</button>
+    </div>
+  </div>
+
+  <div id="confirm-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-backdrop" data-close-confirm></div>
+    <div class="modal-card card">
+      <h2 id="confirm-title">Confermi?</h2>
+      <p id="confirm-message"></p>
+      <div class="button-row button-row-end">
+        <button id="confirm-cancel" class="btn btn-secondary" type="button">Annulla</button>
+        <button id="confirm-ok" class="btn btn-danger" type="button">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="prompt-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="prompt-title">
+    <div class="modal-backdrop" data-close-prompt></div>
+    <div class="modal-card card">
+      <h2 id="prompt-title">Rinomina squadra</h2>
+      <p id="prompt-message" class="muted"></p>
+      <form id="prompt-form">
+        <label for="prompt-input">Nuovo nome squadra</label>
+        <input id="prompt-input" type="text" required>
+        <div class="button-row button-row-end">
+          <button id="prompt-cancel" class="btn btn-secondary" type="button">Annulla</button>
+          <button class="btn btn-primary" type="submit">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="loading" class="loading" hidden aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loading-text">Caricamento…</p>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js?v=3"></script>
+  <script src="supabase.js?v=3"></script>
+  <script src="script.js?v=3"></script>
+</body>
+</html>

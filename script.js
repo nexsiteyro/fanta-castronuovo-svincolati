@@ -14,6 +14,9 @@ const state = {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
+const PAGE = document.body.dataset.page || "login";
+const PAGE_FILES = { dashboard: "dashboard.html", players: "svincolati.html", ranking: "classifica.html", admin: "admin.html" };
+function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -38,6 +41,7 @@ function marketOpen() { return Boolean(state.market && state.market.is_open); }
 
 function toast(message, type = "info") {
   const box = $("#toasts");
+  if (!box) return;
   const el = document.createElement("div");
   el.className = "toast" + (type === "success" ? " is-success" : type === "error" ? " is-error" : "");
   el.textContent = message;
@@ -45,8 +49,9 @@ function toast(message, type = "info") {
   setTimeout(() => el.remove(), 5200);
 }
 function setLoading(on, text = "Caricamento…") {
-  $("#loading-text").textContent = text;
-  $("#loading").hidden = !on;
+  const lt = $("#loading-text"); const l = $("#loading");
+  if (lt) lt.textContent = text;
+  if (l) l.hidden = !on;
 }
 function friendlyError(error, fallback = "Operazione non riuscita. Riprova.") {
   const msg = (error && (error.message || error.error_description || error.details)) || "";
@@ -111,16 +116,17 @@ function rankedPlayers() {
 
 /* ---------- Rendering ---------- */
 function renderHeader() {
-  if (!state.profile) return;
+  if (!state.profile || !$("#current-team")) return;
   $("#current-team").textContent = state.profile.team_name || state.profile.username;
   $("#current-role").textContent = isSuperAdmin() ? "Super Admin" : "Admin squadra";
   const badge = $("#market-badge");
   badge.textContent = marketOpen() ? "Mercato: APERTO" : "Mercato: CHIUSO";
   badge.className = "market-badge " + (marketOpen() ? "is-open" : "is-closed");
-  $("#nav-admin").hidden = !isSuperAdmin();
-  $("#admin-market-state").textContent = marketOpen() ? "APERTO" : "CHIUSO";
-  $("#market-open-button").disabled = marketOpen();
-  $("#market-close-button").disabled = !marketOpen();
+  const navAdmin = $("#nav-admin"); if (navAdmin) navAdmin.hidden = !isSuperAdmin();
+  const adminState = $("#admin-market-state");
+  if (adminState) adminState.textContent = marketOpen() ? "APERTO" : "CHIUSO";
+  const openBtn = $("#market-open-button"); if (openBtn) openBtn.disabled = marketOpen();
+  const closeBtn = $("#market-close-button"); if (closeBtn) closeBtn.disabled = !marketOpen();
 }
 function activityText(item) {
   const details = item.details || {};
@@ -130,6 +136,7 @@ function activityText(item) {
   return actor + " — " + String(item.action || "attivita").replaceAll("_", " ");
 }
 function renderActivityInto(el, items) {
+  if (!el) return;
   if (!items.length) {
     el.innerHTML = '<div class="empty-state"><p>Nessuna attivita registrata.</p></div>';
     return;
@@ -140,6 +147,7 @@ function renderActivityInto(el, items) {
   ).join("");
 }
 function renderDashboard() {
+  if (!$("#stat-players")) return;
   const ranked = rankedPlayers();
   const top = ranked.find((r) => r.count > 0);
   $("#stat-players").textContent = state.players.length;
@@ -187,6 +195,7 @@ function interestButtonHtml(player, extraClass = "") {
     label + "</button>";
 }
 function renderPlayers() {
+  if (!$("#players-grid")) return;
   const list = filteredPlayers();
   $("#players-count").textContent = list.length + (list.length === 1 ? " giocatore" : " giocatori") +
     (marketOpen() ? "" : " · Mercato chiuso");
@@ -212,6 +221,7 @@ function renderPlayers() {
   }).join("");
 }
 function renderRanking() {
+  if (!$("#ranking-list")) return;
   const ranked = rankedPlayers().filter((r) => r.count > 0);
   $("#ranking-empty").hidden = ranked.length > 0;
   $("#ranking-list").innerHTML = ranked.map((r, index) => {
@@ -227,7 +237,7 @@ function renderRanking() {
   }).join("");
 }
 function renderAdmin() {
-  if (!isSuperAdmin()) return;
+  if (!isSuperAdmin() || !$("#admin-players-body")) return;
   const players = state.players.slice().sort((a, b) => a.name.localeCompare(b.name, "it"));
   $("#admin-players-empty").hidden = players.length > 0;
   $("#admin-players-body").innerHTML = players.map((p) =>
@@ -262,15 +272,13 @@ function renderAdmin() {
 }
 function renderAll() {
   renderHeader(); renderDashboard(); renderPlayers(); renderRanking(); renderAdmin();
-  if (state.modalPlayerId && !$("#player-modal").hidden) fillPlayerModal(state.modalPlayerId);
+  const pm = $("#player-modal");
+  if (state.modalPlayerId && pm && !pm.hidden) fillPlayerModal(state.modalPlayerId);
 }
 function showView(name) {
   if (name === "admin" && !isSuperAdmin()) name = "dashboard";
-  ["dashboard", "players", "ranking", "admin"].forEach((view) => {
-    $("#view-" + view).hidden = view !== name;
-  });
+  if (name !== PAGE) { window.location.href = PAGE_FILES[name] || "dashboard.html"; return; }
   $$(".nav-item").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.view === name));
-  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 /* ---------- Caricamento dati ---------- */
@@ -331,16 +339,16 @@ async function enterApp(logLogin) {
     await sb.auth.signOut();
     throw new Error("Account disattivato. Contatta il Super Admin.");
   }
-  $("#login-view").hidden = true;
-  $("#app-view").hidden = false;
-  await loadAll();
-  subscribeRealtime();
-  showView("dashboard");
   if (logLogin) {
     const { error } = await sb.rpc("log_login");
     if (error) console.warn("log_login non registrato", error);
-    else scheduleReload();
   }
+  if (PAGE === "login") { window.location.replace("dashboard.html"); return; }
+  if (PAGE === "admin" && !isSuperAdmin()) { window.location.replace("dashboard.html"); return; }
+  const appView = $("#app-view"); if (appView) appView.hidden = false;
+  await loadAll();
+  subscribeRealtime();
+  showView(PAGE);
 }
 async function handleLogin(event) {
   event.preventDefault();
@@ -384,11 +392,8 @@ async function handleLogout() {
     await sb.auth.signOut();
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
-  $("#app-view").hidden = true;
-  $("#login-view").hidden = false;
-  $("#login-password").value = "";
   setLoading(false);
-  toast("Sei uscito dal portale.", "success");
+  window.location.replace("index.html");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -685,17 +690,17 @@ async function teamAction(action, profileId) {
 
 /* ---------- Eventi ---------- */
 function bindEvents() {
-  $("#login-form").addEventListener("submit", handleLogin);
-  $("#logout-button").addEventListener("click", handleLogout);
+  on("#login-form", "submit", handleLogin);
+  on("#logout-button", "click", handleLogout);
   $$(".nav-item").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.view)));
   $$("[data-goto]").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.goto)));
-  $("#player-search").addEventListener("input", (e) => { state.search = e.target.value; renderPlayers(); });
+  on("#player-search", "input", (e) => { state.search = e.target.value; renderPlayers(); });
   $$("[data-role-filter]").forEach((btn) => btn.addEventListener("click", () => {
     state.roleFilter = btn.dataset.roleFilter;
     $$("[data-role-filter]").forEach((b) => b.classList.toggle("is-active", b === btn));
     renderPlayers();
   }));
-  $("#player-sort").addEventListener("change", (e) => { state.sort = e.target.value; renderPlayers(); });
+  on("#player-sort", "change", (e) => { state.sort = e.target.value; renderPlayers(); });
 
   document.addEventListener("click", (event) => {
     const actionEl = event.target.closest("[data-action]");
@@ -729,39 +734,39 @@ function bindEvents() {
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      $("#player-modal").hidden = true;
-      if (!$("#confirm-modal").hidden) closeConfirm(false);
-      if (!$("#prompt-modal").hidden) closePrompt(null);
+      const pm = $("#player-modal"); if (pm) pm.hidden = true;
+      const cm = $("#confirm-modal"); if (cm && !cm.hidden) closeConfirm(false);
+      const prm = $("#prompt-modal"); if (prm && !prm.hidden) closePrompt(null);
     }
     if (event.key === "Enter" && event.target.matches(".player-card")) {
       openPlayer(event.target.dataset.playerId);
     }
   });
   $$("[data-close-modal]").forEach((el) => el.addEventListener("click", () => {
-    $("#player-modal").hidden = true; state.modalPlayerId = null;
+    const pm = $("#player-modal"); if (pm) pm.hidden = true; state.modalPlayerId = null;
   }));
-  $("#modal-interest-button").addEventListener("click", (e) => {
+  on("#modal-interest-button", "click", (e) => {
     if (state.modalPlayerId) toggleInterest(state.modalPlayerId, e.currentTarget);
   });
-  $("#confirm-cancel").addEventListener("click", () => closeConfirm(false));
-  $("#confirm-ok").addEventListener("click", () => closeConfirm(true));
+  on("#confirm-cancel", "click", () => closeConfirm(false));
+  on("#confirm-ok", "click", () => closeConfirm(true));
   $$("[data-close-confirm]").forEach((el) => el.addEventListener("click", () => closeConfirm(false)));
-  $("#prompt-cancel").addEventListener("click", () => closePrompt(null));
+  on("#prompt-cancel", "click", () => closePrompt(null));
   $$("[data-close-prompt]").forEach((el) => el.addEventListener("click", () => closePrompt(null)));
-  $("#prompt-form").addEventListener("submit", (e) => {
+  on("#prompt-form", "submit", (e) => {
     e.preventDefault();
     closePrompt($("#prompt-input").value);
   });
 
-  $("#player-form").addEventListener("submit", handlePlayerSubmit);
-  $("#player-cancel-button").addEventListener("click", resetPlayerForm);
-  $("#csv-file").addEventListener("change", handleCsvImport);
-  $("#export-csv-button").addEventListener("click", exportCsv);
-  $("#market-open-button").addEventListener("click", () => setMarket(true));
-  $("#market-close-button").addEventListener("click", () => setMarket(false));
-  $("#reset-interests-button").addEventListener("click", resetInterests);
-  $("#team-form").addEventListener("submit", handleTeamCreate);
-  $("#refresh-logs-button").addEventListener("click", async () => {
+  on("#player-form", "submit", handlePlayerSubmit);
+  on("#player-cancel-button", "click", resetPlayerForm);
+  on("#csv-file", "change", handleCsvImport);
+  on("#export-csv-button", "click", exportCsv);
+  on("#market-open-button", "click", () => setMarket(true));
+  on("#market-close-button", "click", () => setMarket(false));
+  on("#reset-interests-button", "click", resetInterests);
+  on("#team-form", "submit", handleTeamCreate);
+  on("#refresh-logs-button", "click", async () => {
     setLoading(true, "Aggiornamento registro…");
     try { await loadAll(); toast("Registro aggiornato.", "success"); }
     catch (error) { toast(friendlyError(error), "error"); }
@@ -773,7 +778,7 @@ function bindEvents() {
 async function init() {
   bindEvents();
   if (!window.FantaSupabase || !window.FantaSupabase.isConfigured() || !sb) {
-    $("#config-warning").hidden = false;
+    const cw = $("#config-warning"); if (cw) cw.hidden = false;
     return;
   }
   setLoading(true, "Verifica sessione…");
@@ -783,13 +788,14 @@ async function init() {
     if (data.session && data.session.user) {
       state.user = data.session.user;
       await enterApp(false);
+    } else if (PAGE !== "login") {
+      window.location.replace("index.html");
     }
   } catch (error) {
     console.warn(error);
-    $("#login-error").textContent = friendlyError(error, "Sessione non valida. Accedi di nuovo.");
-    $("#login-error").hidden = false;
-    $("#login-view").hidden = false;
-    $("#app-view").hidden = true;
+    if (PAGE !== "login") { window.location.replace("index.html"); return; }
+    const le = $("#login-error");
+    if (le) { le.textContent = friendlyError(error, "Sessione non valida. Accedi di nuovo."); le.hidden = false; }
   } finally { setLoading(false); }
 }
 document.addEventListener("DOMContentLoaded", init);

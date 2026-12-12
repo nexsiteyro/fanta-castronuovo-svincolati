@@ -14,7 +14,11 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html
+├── index.html            (login, redirect a dashboard.html dopo accesso)
+├── dashboard.html
+├── svincolati.html
+├── classifica.html
+├── admin.html            (solo Super Admin)
 ├── style.css
 ├── script.js
 ├── supabase.js
