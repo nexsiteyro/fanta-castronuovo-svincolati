@@ -1,2 +1,323 @@
-# fanta-castronuovo-svincolati
-Portale Mercato Svincolati FANTA CASTRONUOVO 2026/2027
+# FANTA CASTRONUOVO — Portale Mercato Svincolati
+
+Portale privato per la gestione degli svincolati del FANTA CASTRONUOVO:
+le squadre accedono con le proprie credenziali, consultano gli svincolati,
+filtrano per ruolo, cercano giocatori e manifestano interesse in tempo reale.
+Manifestare interesse **non** significa acquistare o assegnarsi un giocatore:
+il sistema raccoglie e mostra solo le preferenze delle squadre.
+
+Stack: HTML5, CSS3, JavaScript Vanilla ES6+, Supabase Auth, PostgreSQL,
+Realtime, Row Level Security ed Edge Functions. Nessun framework pesante.
+Pubblicabile su GitHub Pages.
+
+## Struttura del progetto
+
+```text
+fanta-castronuovo-svincolati/
+├── index.html
+├── style.css
+├── script.js
+├── supabase.js
+├── config.js
+├── README.md
+├── .gitignore
+├── assets/
+│   ├── logo.jpg          (logo ufficiale completo)
+│   ├── logo-crest.jpg    (solo A/stemma, per header e favicon)
+│   └── README.md
+└── supabase/
+    ├── schema.sql
+    ├── policies.sql
+    ├── seed-super-admin.sql
+    ├── players-template.csv
+    └── functions/
+        └── admin-teams/
+            └── index.ts
+```
+
+## Identità grafica, CSS ufficiale, logo e font
+
+Il portale usa il CSS ufficiale FANTA CASTRONUOVO 2026/2027 fornito dalla
+lega: palette blu istituzionale `#04193a`, blu secondario `#0a2a5c`, blu
+principale `#1f6fe5`, blu scuro pulsanti `#0f4fb8`, azzurro `#6aa8ff`,
+sfondo `#f3f6fb`, sezioni `#e8eef8`, testo `#0e1b33` / `#3a4863` /
+`#667590`, bordi `#d8e1ef`, oro `#c9a24a` / `#ecd28a`, verde italiano
+`#009246`, rosso italiano `#ce2b37`; header sticky blu istituzionale alto
+72px con blur, brand a sinistra, navigazione, stato mercato/squadra/esci a
+destra, striscia tricolore sotto l'header, card bianche con ombre leggere,
+pulsanti blu royal e dettagli dorati moderati.
+
+Il logo ufficiale fornito il 2026-12-13 è in `assets/logo.jpg` (completo,
+schermata di login e footer) e `assets/logo-crest.jpg` (solo A/stemma,
+header 46x46 e favicon). Dettagli e crop in `assets/README.md`.
+
+### Font Google rimossi / sostituiti
+
+Su richiesta ("SOSTITUISCI I FONT DI GOOGLE") il portale **non carica
+Google Fonts**: niente `@import` e niente `<link>` verso
+`fonts.googleapis.com`. In `style.css` restano gli stack tipografici
+ufficiali con fallback di sistema:
+
+```css
+--display: 'Barlow Condensed', 'Arial Narrow', Impact, sans-serif;
+--body: 'Public Sans', 'Segoe UI', Arial, sans-serif;
+```
+
+Se Barlow Condensed e Public Sans sono installati sul dispositivo vengono
+usati, altrimenti il browser usa i fallback di sistema.
+
+Per self-hostare i font in futuro (opzionale):
+
+1. Scarica i file `.woff2` di Barlow Condensed e Public Sans da una fonte
+   con licenza adeguata.
+2. Mettili in `assets/fonts/`, ad esempio
+   `assets/fonts/barlow-condensed-700.woff2` e
+   `assets/fonts/public-sans-400.woff2`.
+3. Aggiungi in cima a `style.css` regole `@font-face` locali, ad esempio:
+
+   ```css
+   @font-face {
+     font-family: 'Barlow Condensed';
+     src: url('assets/fonts/barlow-condensed-700.woff2') format('woff2');
+     font-weight: 700;
+     font-display: swap;
+   }
+   @font-face {
+     font-family: 'Public Sans';
+     src: url('assets/fonts/public-sans-400.woff2') format('woff2');
+     font-weight: 400;
+     font-display: swap;
+   }
+   ```
+
+## Credenziali squadre — regola voluta e avviso di sicurezza
+
+Regola stabilita dalla lega, implementata esattamente come richiesto:
+
+- **Username = nome della squadra**
+- **Password = nome della stessa squadra, esatto, maiuscole incluse**
+
+Esempio: username `LELE MOSINA FC`, password `LELE MOSINA FC`.
+
+> **Avviso di sicurezza:** username e password coincidenti e prevedibili
+> sono deboli. Chiunque conosca il nome di una squadra può provare ad
+> accedere come quella squadra. Il portale è pensato per un gruppo ristretto
+> e per sole preferenze sugli svincolati, ma non usarlo per dati sensibili
+> o operazioni economiche. Se in futuro la lega vorrà password vere e
+> diverse per squadra, andranno cambiate le credenziali Auth e questa regola.
+
+Supabase Auth richiede un'email: il portale converte il nome squadra in
+un'email sintetica deterministica, senza esporre segreti nel frontend:
+
+```text
+slug = nome squadra in minuscolo, accenti rimossi,
+       sequenze non alfanumeriche sostituite da un punto,
+       punti iniziali/finali rimossi
+email = slug@teams.fantacastronuovo.it
+```
+
+Esempio: `LELE MOSINA FC` → `lele.mosina.fc@teams.fantacastronuovo.it`.
+Il dominio è configurabile in `config.js` (`TEAM_EMAIL_DOMAIN`) e deve
+restare identico nella variabile `TEAM_EMAIL_DOMAIN` dell'Edge Function.
+Le password sono gestite da Supabase Auth e non sono salvate in chiaro nel
+database.
+
+## Prerequisiti
+
+- Account Supabase (piano gratuito sufficiente per iniziare).
+- Account GitHub, se pubblichi su GitHub Pages.
+- Supabase CLI, per deployare l'Edge Function:
+  <https://supabase.com/docs/guides/cli>
+- Un browser moderno. Per lo sviluppo locale basta un server statico,
+  ad esempio `python3 -m http.server 8000` nella cartella del progetto.
+
+## Setup Supabase passo-passo
+
+### 1. Crea il progetto Supabase
+
+1. Vai su <https://supabase.com/dashboard> e crea un nuovo progetto.
+2. Annota **Project URL** e chiave **anon / publishable** da
+   Project Settings → API. La chiave `service_role` non va mai nel frontend
+   né nel repository GitHub.
+
+### 2. Crea tabelle, trigger e Realtime
+
+In Supabase → SQL Editor:
+
+1. Esegui tutto `supabase/schema.sql`.
+2. Esegui tutto `supabase/policies.sql`.
+
+`schema.sql` crea `profiles`, `players`, `interests` (con vincolo
+`UNIQUE(player_id, admin_id)`), `market_settings` (riga singola, mercato
+chiuso di default), `activity_logs`, trigger di aggiornamento e registro
+attività, la RPC `log_login()` e aggiunge le tabelle alla pubblicazione
+Realtime `supabase_realtime`.
+
+Verifica Realtime anche da interfaccia: Database → Replication (o
+Realtime → Publications) e controlla che `interests`, `players`,
+`market_settings`, `activity_logs` e `profiles` siano nella pubblicazione
+`supabase_realtime`. Se una tabella manca, aggiungila da lì.
+
+`policies.sql` abilita Row Level Security su tutte le tabelle e crea le
+funzioni helper `is_super_admin()`, `is_active_user()` e
+`market_is_open()`:
+
+- utenti autenticati attivi leggono giocatori, profili, interessi, stato
+  mercato e attività recenti;
+- ogni Admin crea/elimina solo i propri interessi, solo a mercato aperto;
+- solo il Super Admin modifica giocatori, mercato e profili, e può
+  resettare tutti gli interessi;
+- `activity_logs` non è scrivibile direttamente dal client: scrivono solo
+  trigger e funzioni `security definer`.
+
+### 3. Deploya l'Edge Function admin-teams
+
+L'Edge Function gestisce creazione, rinomina, reset password,
+disattivazione e riattivazione degli account squadra tramite Auth Admin API.
+Verifica prima che il chiamante sia un Super Admin attivo; la chiave
+`service_role` è letta solo dalle variabili d'ambiente della funzione.
+
+Con Supabase CLI, dalla cartella del progetto:
+
+```bash
+supabase login
+supabase link --project-ref <PROJECT_REF>
+supabase functions deploy admin-teams
+```
+
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` sono
+fornite automaticamente alle Edge Functions da Supabase: non devi impostarle
+a mano e non devi copiarle nel codice. Se cambi `TEAM_EMAIL_DOMAIN` in
+`config.js`, impostalo uguale anche come secret della funzione:
+
+```bash
+supabase secrets set TEAM_EMAIL_DOMAIN=teams.fantacastronuovo.it
+```
+
+### 4. Crea il Super Admin
+
+1. In Supabase → Authentication → Users → Add user, crea un utente:
+   - Email: slug del nome Super Admin + `@teams.fantacastronuovo.it`
+     (es. nome `SUPER ADMIN FC` → `super.admin.fc@teams.fantacastronuovo.it`)
+   - Password: nome esatto del Super Admin, maiuscole incluse
+     (es. `SUPER ADMIN FC`)
+   - Auto Confirm User: attivo.
+2. Copia l'UUID dell'utente creato.
+3. Apri `supabase/seed-super-admin.sql`, sostituisci UUID e nome, ed
+   eseguilo in SQL Editor. Crea il profilo con ruolo `super_admin`.
+
+### 5. Configura il frontend
+
+Modifica `config.js` con i valori pubblici del tuo progetto:
+
+```js
+window.FANTA_CONFIG = {
+  SUPABASE_URL: "https://<PROJECT_REF>.supabase.co",
+  SUPABASE_ANON_KEY: "<ANON_O_PUBLISHABLE_KEY>",
+  TEAM_EMAIL_DOMAIN: "teams.fantacastronuovo.it"
+};
+```
+
+Solo URL e chiave anon/publishable: **mai** la chiave `service_role`.
+
+### 6. Primo accesso e dati reali
+
+1. Apri il portale e accedi come Super Admin (username e password uguali
+   al nome scelto).
+2. Nel Pannello Super Admin crea gli account delle squadre: username e
+   password coincideranno con il nome squadra.
+3. Inserisci gli svincolati dal modulo oppure importa un CSV con intestazione
+   `Nome,Ruolo,Squadra,Quotazione` (ruolo `P`, `D`, `C` o `A`).
+   Template con solo intestazione: `supabase/players-template.csv`.
+   Nel progetto non ci sono dati fittizi.
+4. Apri il mercato quando le squadre possono manifestare interesse.
+
+## Pubblicazione su GitHub Pages
+
+Il frontend è statico e compatibile con GitHub Pages; backend, Auth,
+Realtime ed Edge Function restano su Supabase.
+
+1. Crea un repository GitHub (ad esempio `fanta-castronuovo-svincolati`).
+2. Carica i file del progetto nella root del repository. Controlla che
+   `config.js` contenga solo URL e chiave anon/publishable.
+3. Nel repository: Settings → Pages → Build and deployment →
+   Deploy from a branch → branch `main`, cartella `/ (root)`.
+4. Attendi la pubblicazione e apri l'URL GitHub Pages indicato.
+5. In Supabase → Authentication → URL Configuration, aggiungi l'URL
+   GitHub Pages a Site URL / Redirect URLs se richiesto dalla tua
+   configurazione Auth.
+
+Nota: al momento della consegna GitHub non risultava collegato a Muse,
+quindi il progetto è stato costruito e verificato localmente, pronto da
+caricare. Nessun repository è stato pubblicato automaticamente.
+
+## Funzionalità
+
+- Login privato per squadra, logout, sessione persistente.
+- Dashboard con giocatori disponibili, miei interessi, totale interessi,
+  giocatore più richiesto e attività recenti in tempo reale.
+- Elenco svincolati con ricerca, filtri Tutti/P/D/C/A, ordinamento per
+  nome, quotazione o numero di interessi.
+- Pulsante MANIFESTA INTERESSE / RIMUOVI INTERESSE, un solo interesse per
+  squadra e giocatore, disabilitato a mercato chiuso.
+- Dettaglio giocatore con squadre interessate.
+- Classifica degli interessi aggiornata in tempo reale.
+- Pannello Super Admin: CRUD giocatori, import/export CSV con report di
+  errori e duplicati, gestione squadre via Edge Function, apertura/chiusura
+  mercato, reset interessi con conferma, registro attività.
+- Aggiornamenti Realtime su interessi, giocatori, mercato, attività e
+  profili, con indicatore di connessione.
+- Layout responsive per computer, tablet e smartphone.
+
+## Test consigliati prima dell'uso in lega
+
+1. Login Super Admin con username e password uguali al nome scelto.
+2. Creazione di due squadre di prova dal pannello e login con entrambe.
+3. Verifica che un Admin non veda il Pannello Super Admin.
+4. Inserimento giocatori manualmente e tramite CSV, inclusi duplicati ed
+   errori di ruolo/quotazione.
+5. Apertura mercato, manifestazione interesse da due squadre sullo stesso
+   giocatore, verifica aggiornamento immediato sull'altra sessione.
+6. Rimozione interesse e impossibilità di duplicarlo.
+7. Ricerca, filtri P/D/C/A e ordinamenti.
+8. Classifica interessi e dettaglio giocatore.
+9. Chiusura mercato: consultazione possibile, interessi non modificabili.
+10. Reset interessi con conferma, solo da Super Admin.
+11. Rinomina squadra, reset password, disattivazione e riattivazione.
+12. Prova su smartphone e tablet.
+13. Controllo che nel repository non ci siano chiavi `service_role` o
+    segreti: cercare `service_role` deve dare solo avvisi e il riferimento
+    alla variabile d'ambiente nell'Edge Function, mai un valore reale.
+
+## Troubleshooting
+
+- **"Configurazione da completare"**: `config.js` contiene ancora i
+  segnaposto. Inserisci URL e chiave anon/publishable reali.
+- **Credenziali non valide**: username e password devono coincidere
+  esattamente con il nome squadra, maiuscole e spazi inclusi. Controlla
+  anche che l'utente Auth esista e sia confermato.
+- **Account disattivato**: il profilo ha `active = false`; il Super Admin
+  deve riattivarlo dal pannello.
+- **Profilo non trovato dopo il login**: l'utente Auth esiste ma manca la
+  riga in `profiles`. Per il Super Admin esegui `seed-super-admin.sql`;
+  per le squadre ricreale dal pannello.
+- **Gestione squadre non funziona**: verifica di aver deployato l'Edge
+  Function `admin-teams` e che il chiamante sia Super Admin attivo.
+  Controlla i log in Supabase → Edge Functions → admin-teams.
+- **Realtime non aggiorna**: verifica che le tabelle siano nella
+  pubblicazione `supabase_realtime` e che le policy SELECT consentano la
+  lettura agli utenti attivi.
+- **Interesse rifiutato**: mercato chiuso, account disattivato, interesse
+  duplicato o tentativo di modificare interessi di un'altra squadra (RLS).
+- **CSV rifiutato**: intestazione esatta `Nome,Ruolo,Squadra,Quotazione`,
+  ruolo P/D/C/A, quotazione numerica non negativa, niente duplicati
+  nome+squadra.
+
+## Sicurezza in breve
+
+- RLS attiva su tutte le tabelle; permessi verificati lato backend.
+- Nessuna chiave `service_role` nel frontend o nel repository.
+- Operazioni privilegiate solo nell'Edge Function, dopo verifica JWT e
+  ruolo Super Admin.
+- Password gestite da Supabase Auth, mai salvate in chiaro nel database.
+- Credenziali username=password volute dalla lega: vedi l'avviso sopra.

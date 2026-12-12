@@ -1,0 +1,260 @@
+// FANTA CASTRONUOVO - Edge Function: admin-teams
+//
+// Gestisce gli account delle squadre con la Auth Admin API di Supabase.
+// La chiave service_role e letta SOLO dalle variabili d'ambiente della
+// funzione (SUPABASE_SERVICE_ROLE_KEY, fornita automaticamente da Supabase
+// nelle Edge Functions): non va mai nel frontend o nel repository.
+//
+// Sicurezza:
+// - richiede un JWT valido nell'header Authorization;
+// - verifica che il chiamante abbia un profilo super_admin attivo;
+// - solo dopo crea il client privilegiato per le operazioni Auth Admin.
+//
+// Credenziali squadre (regola voluta dalla lega):
+//   username = nome squadra, password = nome squadra esatto.
+//   Email sintetica per Supabase Auth: slug(nome)@TEAM_EMAIL_DOMAIN.
+
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const TEAM_EMAIL_DOMAIN =
+  Deno.env.get("TEAM_EMAIL_DOMAIN") ?? "teams.fantacastronuovo.it";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+// Identica a slugifyTeamName in supabase.js.
+function slugifyTeamName(teamName: string): string {
+  return String(teamName || "")
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/^\.+|\.+$/g, "");
+}
+function teamNameToEmail(teamName: string): string {
+  const slug = slugifyTeamName(teamName);
+  return slug ? `${slug}@${TEAM_EMAIL_DOMAIN}` : "";
+}
+function validTeamName(value: unknown): value is string {
+  return typeof value === "string" &&
+    value.trim().length >= 2 &&
+    value.trim().length <= 80 &&
+    slugifyTeamName(value).length > 0;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return json({ error: "Metodo non consentito: usa POST." }, 405);
+  }
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SERVICE_ROLE_KEY) {
+    return json({ error: "Edge Function non configurata: variabili Supabase mancanti." }, 500);
+  }
+
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader.toLowerCase().startsWith("bearer ")) {
+    return json({ error: "Autenticazione richiesta." }, 401);
+  }
+
+  // Client con il JWT del chiamante: verifica identita e profilo con RLS.
+  const callerClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: authHeader } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: userData, error: userError } = await callerClient.auth.getUser();
+  if (userError || !userData?.user) {
+    return json({ error: "Sessione non valida. Accedi di nuovo." }, 401);
+  }
+  const { data: callerProfile, error: profileError } = await callerClient
+    .from("profiles")
+    .select("id, team_name, role, active")
+    .eq("id", userData.user.id)
+    .single();
+  if (profileError || !callerProfile) {
+    return json({ error: "Profilo del chiamante non trovato." }, 403);
+  }
+  if (!callerProfile.active || callerProfile.role !== "super_admin") {
+    return json({ error: "Operazione riservata al Super Admin attivo." }, 403);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "Corpo della richiesta JSON non valido." }, 400);
+  }
+  const action = String(body.action ?? "");
+
+  // Client privilegiato: creato solo dopo la verifica Super Admin.
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  try {
+    if (action === "list_teams") {
+      const { data, error } = await admin
+        .from("profiles")
+        .select("id, username, team_name, role, active, created_at")
+        .order("team_name", { ascending: true });
+      if (error) throw error;
+      return json({ teams: data ?? [] });
+    }
+
+    if (action === "create_team") {
+      const teamName = typeof body.team_name === "string" ? body.team_name.trim() : "";
+      if (!validTeamName(teamName)) {
+        return json({ error: "Nome squadra non valido (2-80 caratteri)." }, 400);
+      }
+      const email = teamNameToEmail(teamName);
+
+      const [byTeam, byUsername] = await Promise.all([
+        admin.from("profiles").select("id").eq("team_name", teamName).limit(1),
+        admin.from("profiles").select("id").eq("username", teamName).limit(1),
+      ]);
+      if (byTeam.error) throw byTeam.error;
+      if (byUsername.error) throw byUsername.error;
+      if ((byTeam.data?.length ?? 0) > 0 || (byUsername.data?.length ?? 0) > 0) {
+        return json({ error: "Esiste gia una squadra con questo nome." }, 409);
+      }
+
+      const { data: created, error: createError } = await admin.auth.admin.createUser({
+        email,
+        password: teamName, // password = nome squadra esatto
+        email_confirm: true,
+        user_metadata: { team_name: teamName },
+      });
+      if (createError || !created?.user) {
+        const message = createError?.message ?? "Creazione utente Auth non riuscita.";
+        const status = /already|exists|registered/i.test(message) ? 409 : 400;
+        return json({ error: message }, status);
+      }
+
+      const { data: profile, error: insertError } = await admin
+        .from("profiles")
+        .insert({
+          id: created.user.id,
+          username: teamName,
+          team_name: teamName,
+          role: "admin",
+          active: true,
+        })
+        .select("id, username, team_name, role, active, created_at")
+        .single();
+      if (insertError) {
+        // Rollback: non lasciare un utente Auth senza profilo.
+        await admin.auth.admin.deleteUser(created.user.id);
+        return json({ error: "Profilo squadra non creato: " + insertError.message }, 400);
+      }
+      return json({ team: profile }, 201);
+    }
+
+    // Azioni su una squadra esistente.
+    const profileId = typeof body.profile_id === "string" ? body.profile_id : "";
+    if (!profileId) return json({ error: "profile_id mancante." }, 400);
+
+    const { data: target, error: targetError } = await admin
+      .from("profiles")
+      .select("id, username, team_name, role, active")
+      .eq("id", profileId)
+      .single();
+    if (targetError || !target) {
+      return json({ error: "Squadra non trovata." }, 404);
+    }
+    if (target.role === "super_admin") {
+      return json({
+        error: "L'account Super Admin non si gestisce da questa funzione, per evitare blocchi di accesso.",
+      }, 400);
+    }
+
+    if (action === "update_team") {
+      const newName = typeof body.team_name === "string" ? body.team_name.trim() : "";
+      if (!validTeamName(newName)) {
+        return json({ error: "Nuovo nome squadra non valido (2-80 caratteri)." }, 400);
+      }
+      const [clashTeam, clashUsername] = await Promise.all([
+        admin.from("profiles").select("id").neq("id", profileId).eq("team_name", newName).limit(1),
+        admin.from("profiles").select("id").neq("id", profileId).eq("username", newName).limit(1),
+      ]);
+      if (clashTeam.error) throw clashTeam.error;
+      if (clashUsername.error) throw clashUsername.error;
+      if ((clashTeam.data?.length ?? 0) > 0 || (clashUsername.data?.length ?? 0) > 0) {
+        return json({ error: "Esiste gia una squadra con questo nome." }, 409);
+      }
+      const { error: authError } = await admin.auth.admin.updateUserById(profileId, {
+        email: teamNameToEmail(newName),
+        password: newName, // password = nuovo nome squadra esatto
+        email_confirm: true,
+        user_metadata: { team_name: newName },
+      });
+      if (authError) return json({ error: authError.message }, 400);
+
+      const { data: updated, error: updateError } = await admin
+        .from("profiles")
+        .update({ username: newName, team_name: newName })
+        .eq("id", profileId)
+        .select("id, username, team_name, role, active, created_at")
+        .single();
+      if (updateError) {
+        return json({
+          error: "Credenziali Auth aggiornate ma profilo non aggiornato: " + updateError.message,
+        }, 500);
+      }
+      return json({ team: updated });
+    }
+
+    if (action === "reset_password") {
+      const { error } = await admin.auth.admin.updateUserById(profileId, {
+        password: target.team_name, // password = nome squadra attuale esatto
+      });
+      if (error) return json({ error: error.message }, 400);
+      return json({ ok: true, team_name: target.team_name });
+    }
+
+    if (action === "deactivate_team" || action === "reactivate_team") {
+      const active = action === "reactivate_team";
+      const { data: updated, error: updateError } = await admin
+        .from("profiles")
+        .update({ active })
+        .eq("id", profileId)
+        .select("id, username, team_name, role, active, created_at")
+        .single();
+      if (updateError) return json({ error: updateError.message }, 400);
+
+      // Ban/unban Auth come seconda barriera; il profilo active=false e
+      // comunque verificato da RLS e dal frontend a ogni accesso.
+      const { error: banError } = await admin.auth.admin.updateUserById(profileId, {
+        ban_duration: active ? "none" : "876000h",
+      });
+      if (banError) {
+        return json({
+          error: "Profilo aggiornato, ma ban Auth non applicato: " + banError.message,
+          team: updated,
+        }, 500);
+      }
+      return json({ team: updated });
+    }
+
+    return json({ error: "Azione non riconosciuta: " + action }, 400);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Errore interno Edge Function.";
+    console.error("admin-teams error", message);
+    return json({ error: message }, 500);
+  }
+});

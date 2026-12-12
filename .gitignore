@@ -1,0 +1,8 @@
+# Segreti e configurazioni locali: non committare mai chiavi reali riservate.
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store
+node_modules/
+.supabase/

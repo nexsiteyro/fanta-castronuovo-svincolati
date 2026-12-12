@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="FANTA CASTRONUOVO - Portale privato del mercato svincolati">
+  <title>FANTA CASTRONUOVO | Mercato Svincolati</title>
+  <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <section id="login-view" class="login-view">
+    <div class="login-card card">
+      <img class="login-logo" src="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png" alt="Fanta Castronuovo 2026/2027">
+      <p class="eyebrow">FANTA CASTRONUOVO</p>
+      <h1>MERCATO<br>SVINCOLATI</h1>
+      <p class="login-intro">Portale privato delle squadre. Accedi con le credenziali della tua squadra.</p>
+      <div id="config-warning" class="alert alert-warning" hidden>
+        <strong>Configurazione da completare.</strong>
+        Inserisci URL e chiave anon/publishable di Supabase in <code>config.js</code>, poi ricarica la pagina. Segui il README per il setup completo.
+      </div>
+      <form id="login-form" novalidate>
+        <label for="login-username">Nome squadra (username)</label>
+        <input id="login-username" name="username" type="text" autocomplete="username" placeholder="Es. LELE MOSINA FC" required>
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Password della squadra" required>
+        <p class="form-hint">Username e password coincidono con il nome esatto della squadra, maiuscole incluse.</p>
+        <button id="login-button" class="btn btn-primary btn-block" type="submit">Accedi al portale</button>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+      </form>
+      <p class="login-note">Manifestare interesse non significa acquistare un giocatore: il portale raccoglie solo le preferenze delle squadre.</p>
+    </div>
+  </section>
+
+  <div id="app-view" hidden>
+    <header class="app-header site-header">
+      <div class="header-inner header-content container">
+        <div class="header-brand brand">
+          <img class="brand-logo" src="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png" alt="Fanta Castronuovo 2026/2027">
+          <div>
+            <p class="header-eyebrow">FANTA CASTRONUOVO</p>
+            <p class="header-title">MERCATO SVINCOLATI</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="market-badge" class="market-badge">Mercato: …</span>
+          <span id="connection-badge" class="connection-badge" title="Stato aggiornamenti in tempo reale">Realtime: …</span>
+          <div class="header-team">
+            <span id="current-team">—</span>
+            <small id="current-role">—</small>
+          </div>
+          <button id="logout-button" class="btn btn-outline-light" type="button">Esci</button>
+        </div>
+      </div>
+      <nav class="main-nav container" aria-label="Navigazione principale">
+        <button class="nav-item is-active" type="button" data-view="dashboard">Dashboard</button>
+        <button class="nav-item" type="button" data-view="players">Svincolati</button>
+        <button class="nav-item" type="button" data-view="ranking">Classifica interessi</button>
+        <button id="nav-admin" class="nav-item" type="button" data-view="admin" hidden>Pannello Super Admin</button>
+      </nav>
+    </header>
+    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    <main class="page container">
+      <section id="view-dashboard" class="view">
+        <div class="section-heading">
+          <div><h2>Dashboard</h2><p id="dashboard-subtitle">Panoramica del mercato svincolati.</p></div>
+          <button class="btn btn-secondary" type="button" data-goto="players">Consulta gli svincolati</button>
+        </div>
+        <div class="stats-grid">
+          <article class="card stat-card"><p class="stat-label">Giocatori disponibili</p><p class="stat-value" id="stat-players">—</p><p class="stat-note">Svincolati in elenco</p></article>
+          <article class="card stat-card"><p class="stat-label">I miei interessi</p><p class="stat-value" id="stat-my-interests">—</p><p class="stat-note">Manifestati dalla tua squadra</p></article>
+          <article class="card stat-card"><p class="stat-label">Totale interessi</p><p class="stat-value" id="stat-total-interests">—</p><p class="stat-note">Registrati da tutte le squadre</p></article>
+          <article class="card stat-card stat-card-gold"><p class="stat-label">Più richiesto</p><p class="stat-value stat-value-name" id="stat-top-player">—</p><p class="stat-note" id="stat-top-player-note">Nessun interesse registrato</p></article>
+        </div>
+        <div class="dashboard-grid">
+          <article class="card">
+            <div class="card-heading"><h3>Giocatori più richiesti</h3><button class="btn btn-link" type="button" data-goto="ranking">Classifica completa</button></div>
+            <div id="dashboard-top-list" class="compact-list"></div>
+          </article>
+          <article class="card">
+            <div class="card-heading"><h3>Attività recenti</h3><span class="live-dot" title="Aggiornamento in tempo reale"></span></div>
+            <div id="activity-list" class="activity-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="view-players" class="view" hidden>
+        <div class="section-heading"><div><h2>Giocatori svincolati</h2><p>Cerca, filtra per ruolo e manifesta il tuo interesse. L'interesse non è un acquisto.</p></div></div>
+        <div class="card toolbar">
+          <div class="toolbar-search">
+            <label class="sr-only" for="player-search">Cerca un giocatore</label>
+            <input id="player-search" type="search" placeholder="Cerca nome, squadra di provenienza…">
+          </div>
+          <div class="filter-group" role="group" aria-label="Filtra per ruolo">
+            <button class="filter-btn is-active" type="button" data-role-filter="ALL">Tutti</button>
+            <button class="filter-btn" type="button" data-role-filter="P">Portieri (P)</button>
+            <button class="filter-btn" type="button" data-role-filter="D">Difensori (D)</button>
+            <button class="filter-btn" type="button" data-role-filter="C">Centrocampisti (C)</button>
+            <button class="filter-btn" type="button" data-role-filter="A">Attaccanti (A)</button>
+          </div>
+          <div class="toolbar-sort">
+            <label for="player-sort">Ordina per</label>
+            <select id="player-sort">
+              <option value="name">Nome (A-Z)</option>
+              <option value="quotation-desc">Quotazione (alta → bassa)</option>
+              <option value="quotation-asc">Quotazione (bassa → alta)</option>
+              <option value="interests-desc">Interessi (più richiesti)</option>
+            </select>
+          </div>
+        </div>
+        <p id="players-count" class="result-count" aria-live="polite"></p>
+        <div id="players-grid" class="players-grid"></div>
+        <div id="players-empty" class="card empty-state" hidden>
+          <h3>Nessun giocatore trovato</h3>
+          <p>Prova a cambiare ricerca o filtro. Se l'elenco è vuoto, il Super Admin deve ancora inserire gli svincolati.</p>
+        </div>
+      </section>
+
+      <section id="view-ranking" class="view" hidden>
+        <div class="section-heading"><div><h2>Classifica degli interessi</h2><p>Dal giocatore più richiesto a quello meno richiesto, aggiornata in tempo reale.</p></div></div>
+        <div class="card">
+          <div id="ranking-list" class="ranking-list"></div>
+          <div id="ranking-empty" class="empty-state" hidden>
+            <h3>Nessun interesse registrato</h3>
+            <p>Quando una squadra manifesterà interesse per un giocatore, comparirà qui.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-admin" class="view" hidden>
+        <div class="section-heading"><div><h2>Pannello Super Admin</h2><p>Gestione giocatori, squadre, mercato e registro attività.</p></div></div>
+        <div class="admin-grid">
+          <article class="card">
+            <h3>Mercato</h3>
+            <p>Stato attuale: <strong id="admin-market-state">—</strong></p>
+            <p class="muted">A mercato chiuso le squadre possono consultare, ma non manifestare o ritirare interessi.</p>
+            <div class="button-row">
+              <button id="market-open-button" class="btn btn-primary" type="button">Apri mercato</button>
+              <button id="market-close-button" class="btn btn-secondary" type="button">Chiudi mercato</button>
+            </div>
+            <hr>
+            <h3>Reset interessi</h3>
+            <p class="muted">Azzera tutti gli interessi di tutte le squadre. Operazione irreversibile.</p>
+            <button id="reset-interests-button" class="btn btn-danger" type="button">Resetta tutti gli interessi</button>
+          </article>
+          <article class="card">
+            <h3 id="player-form-title">Aggiungi giocatore</h3>
+            <form id="player-form">
+              <input type="hidden" id="player-id">
+              <label for="player-name">Nome giocatore</label>
+              <input id="player-name" type="text" required placeholder="Nome e cognome">
+              <div class="form-row">
+                <div>
+                  <label for="player-role">Ruolo</label>
+                  <select id="player-role" required>
+                    <option value="P">P - Portiere</option>
+                    <option value="D">D - Difensore</option>
+                    <option value="C">C - Centrocampista</option>
+                    <option value="A">A - Attaccante</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="player-quotation">Quotazione</label>
+                  <input id="player-quotation" type="number" min="0" step="0.5" required placeholder="Es. 12">
+                </div>
+              </div>
+              <label for="player-team">Squadra di provenienza</label>
+              <input id="player-team" type="text" required placeholder="Es. Juventus">
+              <div class="button-row">
+                <button class="btn btn-primary" type="submit" id="player-save-button">Salva giocatore</button>
+                <button class="btn btn-secondary" type="button" id="player-cancel-button" hidden>Annulla modifica</button>
+              </div>
+            </form>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-heading">
+            <h3>Gestione giocatori</h3>
+            <div class="button-row">
+              <label class="btn btn-secondary file-button" for="csv-file">Importa CSV</label>
+              <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
+              <button id="export-csv-button" class="btn btn-secondary" type="button">Esporta CSV</button>
+            </div>
+          </div>
+          <p class="muted">Formato CSV richiesto: <code>Nome,Ruolo,Squadra,Quotazione</code> — ruolo P, D, C oppure A. I duplicati (stesso nome e squadra) vengono segnalati e saltati.</p>
+          <div id="csv-report" class="alert" hidden></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Giocatore</th><th>Ruolo</th><th>Squadra</th><th>Quotazione</th><th>Interessi</th><th>Azioni</th></tr></thead>
+              <tbody id="admin-players-body"></tbody>
+            </table>
+          </div>
+          <div id="admin-players-empty" class="empty-state" hidden><p>Nessun giocatore in elenco. Aggiungine uno dal modulo o importa un CSV.</p></div>
+        </article>
+
+        <div class="admin-grid">
+          <article class="card">
+            <h3>Crea account squadra</h3>
+            <p class="muted">Username e password coincideranno esattamente con il nome della squadra.</p>
+            <form id="team-form">
+              <label for="team-name">Nome squadra</label>
+              <input id="team-name" type="text" required placeholder="Es. LELE MOSINA FC">
+              <button class="btn btn-primary btn-block" type="submit">Crea squadra</button>
+            </form>
+          </article>
+          <article class="card">
+            <h3>Squadre e account</h3>
+            <div id="teams-list" class="teams-list"></div>
+            <div id="teams-empty" class="empty-state" hidden><p>Nessuna squadra trovata.</p></div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-heading">
+            <h3>Registro attività</h3>
+            <button id="refresh-logs-button" class="btn btn-secondary" type="button">Aggiorna registro</button>
+          </div>
+          <div id="admin-activity-list" class="activity-list activity-list-full"></div>
+        </article>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <img class="footer-logo" src="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png" alt="Fanta Castronuovo 2026/2027">
+      <p>FANTA CASTRONUOVO — Portale Mercato Svincolati. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
+    </footer>
+  </div>
+
+  <div id="player-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-player-name">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card card">
+      <button class="modal-close" type="button" data-close-modal aria-label="Chiudi">×</button>
+      <p class="eyebrow" id="modal-player-role">—</p>
+      <h2 id="modal-player-name">—</h2>
+      <dl class="detail-list">
+        <div><dt>Squadra di provenienza</dt><dd id="modal-player-team">—</dd></div>
+        <div><dt>Quotazione</dt><dd id="modal-player-quotation">—</dd></div>
+        <div><dt>Squadre interessate</dt><dd id="modal-player-count">—</dd></div>
+      </dl>
+      <h3>Chi è interessato</h3>
+      <div id="modal-player-teams" class="chip-list"></div>
+      <button id="modal-interest-button" class="btn btn-primary btn-block" type="button">Manifesta interesse</button>
+    </div>
+  </div>
+
+  <div id="confirm-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-backdrop" data-close-confirm></div>
+    <div class="modal-card card">
+      <h2 id="confirm-title">Confermi?</h2>
+      <p id="confirm-message"></p>
+      <div class="button-row button-row-end">
+        <button id="confirm-cancel" class="btn btn-secondary" type="button">Annulla</button>
+        <button id="confirm-ok" class="btn btn-danger" type="button">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="prompt-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="prompt-title">
+    <div class="modal-backdrop" data-close-prompt></div>
+    <div class="modal-card card">
+      <h2 id="prompt-title">Rinomina squadra</h2>
+      <p id="prompt-message" class="muted"></p>
+      <form id="prompt-form">
+        <label for="prompt-input">Nuovo nome squadra</label>
+        <input id="prompt-input" type="text" required>
+        <div class="button-row button-row-end">
+          <button id="prompt-cancel" class="btn btn-secondary" type="button">Annulla</button>
+          <button class="btn btn-primary" type="submit">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="loading" class="loading" hidden aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loading-text">Caricamento…</p>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="supabase.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
