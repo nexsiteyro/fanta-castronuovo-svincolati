@@ -103,7 +103,7 @@ Regola stabilita dalla lega, implementata esattamente come richiesto:
 - **Username = nome della squadra**
 - **Password = nome della stessa squadra, esatto, maiuscole incluse**
 
-Esempio: username `LELE MOSINA FC`, password `LELE MOSINA FC`.
+Esempio: username `MESSI MALEN FC`, password `MESSI MALEN FC`.
 
 > **Avviso di sicurezza:** username e password coincidenti e prevedibili
 > sono deboli. Chiunque conosca il nome di una squadra può provare ad
@@ -122,7 +122,7 @@ slug = nome squadra in minuscolo, accenti rimossi,
 email = slug@teams.fantacastronuovo.it
 ```
 
-Esempio: `LELE MOSINA FC` → `lele.mosina.fc@teams.fantacastronuovo.it`.
+Esempio: `MESSI MALEN FC` → `messi.malen.fc@teams.fantacastronuovo.it`.
 Il dominio è configurabile in `config.js` (`TEAM_EMAIL_DOMAIN`) e deve
 restare identico nella variabile `TEAM_EMAIL_DOMAIN` dell'Edge Function.
 Le password sono gestite da Supabase Auth e non sono salvate in chiaro nel

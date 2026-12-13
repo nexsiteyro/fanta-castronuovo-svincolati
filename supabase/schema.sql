@@ -298,6 +298,8 @@ begin
 end;
 $$;
 revoke all on function public.log_login() from public, anon;
+grant select, insert, update, delete on public.profiles, public.players, public.interests, public.market_settings, public.activity_logs to service_role;
+grant usage, select on all sequences in schema public to service_role;
 grant execute on function public.log_login() to authenticated;
 
 -- --------------------------------------------------------------- Realtime

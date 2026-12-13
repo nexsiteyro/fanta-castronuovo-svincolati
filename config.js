@@ -7,7 +7,7 @@ window.FANTA_CONFIG = {
 
   // Dominio usato per convertire lo username (nome squadra) in email
   // sintetica richiesta da Supabase Auth.
-  // Esempio: "LELE MOSINA FC" -> "lele.mosina.fc@teams.fantacastronuovo.it"
+  // Esempio: "MESSI MALEN FC" -> "messi.malen.fc@teams.fantacastronuovo.it"
   // Deve restare identico in supabase/functions/admin-teams/index.ts
   // (variabile TEAM_EMAIL_DOMAIN) e nelle istruzioni del README.
   TEAM_EMAIL_DOMAIN: "teams.fantacastronuovo.it"

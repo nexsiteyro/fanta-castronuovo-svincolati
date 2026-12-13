@@ -17,8 +17,33 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+function envKey(jsonName: string, legacyName: string): string {
+  const raw = Deno.env.get(jsonName) ?? "";
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed?.default === "string" && parsed.default) {
+        return parsed.default;
+      }
+      const first = Object.values(parsed ?? {}).find(
+        (value) => typeof value === "string" && value,
+      );
+      if (typeof first === "string") return first;
+    } catch {
+      // Se non e JSON, usa il valore cosi com'e.
+      return raw;
+    }
+  }
+  return Deno.env.get(legacyName) ?? "";
+}
+const SUPABASE_ANON_KEY = envKey(
+  "SUPABASE_PUBLISHABLE_KEYS",
+  "SUPABASE_ANON_KEY",
+);
+const SERVICE_ROLE_KEY = envKey(
+  "SUPABASE_SECRET_KEYS",
+  "SUPABASE_SERVICE_ROLE_KEY",
+);
 const TEAM_EMAIL_DOMAIN =
   Deno.env.get("TEAM_EMAIL_DOMAIN") ?? "teams.fantacastronuovo.it";
 
@@ -253,7 +278,11 @@ Deno.serve(async (req: Request) => {
 
     return json({ error: "Azione non riconosciuta: " + action }, 400);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Errore interno Edge Function.";
+    const message = error instanceof Error
+      ? error.message
+      : typeof (error as { message?: unknown })?.message === "string"
+      ? String((error as { message: string }).message)
+      : "Errore interno Edge Function.";
     console.error("admin-teams error", message);
     return json({ error: message }, 500);
   }
