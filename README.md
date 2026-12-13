@@ -34,6 +34,8 @@ fanta-castronuovo-svincolati/
     ├── policies.sql
     ├── seed-super-admin.sql
     ├── players-template.csv
+    ├── players-import.csv
+    ├── cleanup-access-logs.sql
     └── functions/
         └── admin-teams/
             └── index.ts
@@ -325,3 +327,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   ruolo Super Admin.
 - Password gestite da Supabase Auth, mai salvate in chiaro nel database.
 - Credenziali username=password volute dalla lega: vedi l'avviso sopra.
+
+## Pulizia automatica accessi
+
+Ogni lunedì alle 03:00 UTC, `pg_cron` elimina da `activity_logs` solo gli eventi `login` più vecchi di 30 giorni. Interessi manifestati, giocatori, squadre e altri eventi del registro non vengono toccati. Vedi `supabase/cleanup-access-logs.sql`.
