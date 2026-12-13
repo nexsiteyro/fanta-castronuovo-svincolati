@@ -209,7 +209,7 @@ function renderPlayers() {
     return '<article class="card player-card" data-action="open-player" data-player-id="' + escapeHtml(player.id) +
       '" tabindex="0" role="button" aria-label="Dettaglio ' + escapeHtml(player.name) + '">' +
       '<div class="player-top"><h3 class="player-name">' + escapeHtml(player.name) + '</h3>' +
-      '<span class="role-badge" title="' + escapeHtml(ROLE_NAMES[player.role] || player.role) + '">' + escapeHtml(player.role) + "</span></div>" +
+      '<span class="role-badge role-' + escapeHtml(player.role) + '" title="' + escapeHtml(ROLE_NAMES[player.role] || player.role) + '">' + escapeHtml(player.role) + "</span></div>" +
       '<div class="player-meta">' +
       "<span>Ruolo: <strong>" + escapeHtml(ROLE_NAMES[player.role] || player.role) + " (" + escapeHtml(player.role) + ")</strong></span>" +
       "<span>Squadra di provenienza: <strong>" + escapeHtml(player.team) + "</strong></span>" +
@@ -229,7 +229,7 @@ function renderRanking() {
       '<span class="chip' + (state.profile && name === state.profile.team_name ? " is-mine" : "") + '">' +
       escapeHtml(name) + "</span>").join("");
     return '<div class="ranking-row"><div class="ranking-position">' + (index + 1) + '</div>' +
-      '<div class="ranking-main"><strong>' + escapeHtml(r.player.name) + '</strong>' +
+      '<div class="ranking-main"><strong><span class="role-badge role-badge-small role-' + escapeHtml(r.player.role) + '">' + escapeHtml(r.player.role) + '</span> ' + escapeHtml(r.player.name) + '</strong>' +
       "<p>" + escapeHtml(ROLE_NAMES[r.player.role] || r.player.role) + " (" + escapeHtml(r.player.role) + ") · " +
       escapeHtml(r.player.team) + " · Quotazione " + escapeHtml(formatQuotation(r.player.quotation)) + "</p>" +
       '<div class="chip-list">' + chips + '</div></div>' +
@@ -241,7 +241,7 @@ function renderAdmin() {
   const players = state.players.slice().sort((a, b) => a.name.localeCompare(b.name, "it"));
   $("#admin-players-empty").hidden = players.length > 0;
   $("#admin-players-body").innerHTML = players.map((p) =>
-    "<tr><td><strong>" + escapeHtml(p.name) + "</strong></td><td>" + escapeHtml(p.role) + "</td><td>" +
+    "<tr><td><strong>" + escapeHtml(p.name) + "</strong></td><td><span class=\"role-badge role-badge-small role-" + escapeHtml(p.role) + "\">" + escapeHtml(p.role) + "</span></td><td>" +
     escapeHtml(p.team) + "</td><td>" + escapeHtml(formatQuotation(p.quotation)) + "</td><td>" +
     interestsForPlayer(p.id).length + '</td><td><div class="button-row">' +
     '<button class="btn btn-secondary btn-small" type="button" data-action="edit-player" data-player-id="' + escapeHtml(p.id) + '">Modifica</button>' +
@@ -426,7 +426,9 @@ function fillPlayerModal(playerId) {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) { $("#player-modal").hidden = true; state.modalPlayerId = null; return; }
   const teams = interestedTeamNames(player.id);
-  $("#modal-player-role").textContent = (ROLE_NAMES[player.role] || player.role) + " (" + player.role + ")";
+  const modalRole = $("#modal-player-role");
+  modalRole.textContent = (ROLE_NAMES[player.role] || player.role) + " (" + player.role + ")";
+  modalRole.className = "eyebrow role-text role-" + player.role;
   $("#modal-player-name").textContent = player.name;
   $("#modal-player-team").textContent = player.team;
   $("#modal-player-quotation").textContent = formatQuotation(player.quotation);

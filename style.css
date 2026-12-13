@@ -212,3 +212,22 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 .footer-logo{display:block;width:150px;height:auto;border-radius:12px;margin:0 auto 1rem}
 
 .main-nav a.nav-item{display:inline-block;text-decoration:none}
+
+/* Colori ruolo: P giallo-arancio, D verde, C celeste/blu, A rosso */
+.role-badge.role-P{background:linear-gradient(140deg,#ffd23f,#f97316);color:#3a2400;border-color:#f59e0b}
+.role-badge.role-D{background:linear-gradient(140deg,#22c55e,#15803d);color:#fff;border-color:#16a34a}
+.role-badge.role-C{background:linear-gradient(140deg,#38bdf8,#2563eb);color:#fff;border-color:#0ea5e9}
+.role-badge.role-A{background:linear-gradient(140deg,#ef4444,#b91c1c);color:#fff;border-color:#dc2626}
+.role-badge-small{display:inline-grid;width:28px;height:28px;font-size:.95rem;vertical-align:middle;margin-right:.35rem}
+.role-text.role-P{color:#d97706}
+.role-text.role-D{color:#16a34a}
+.role-text.role-C{color:#0284c7}
+.role-text.role-A{color:#dc2626}
+.filter-btn[data-role-filter="P"]{border-color:#f59e0b;color:#92400e}
+.filter-btn[data-role-filter="D"]{border-color:#22c55e;color:#166534}
+.filter-btn[data-role-filter="C"]{border-color:#38bdf8;color:#075985}
+.filter-btn[data-role-filter="A"]{border-color:#ef4444;color:#991b1b}
+.filter-btn[data-role-filter="P"].is-active{background:linear-gradient(140deg,#ffd23f,#f97316);border-color:#f59e0b;color:#3a2400}
+.filter-btn[data-role-filter="D"].is-active{background:#16a34a;border-color:#16a34a;color:#fff}
+.filter-btn[data-role-filter="C"].is-active{background:linear-gradient(140deg,#38bdf8,#2563eb);border-color:#0ea5e9;color:#fff}
+.filter-btn[data-role-filter="A"].is-active{background:#dc2626;border-color:#dc2626;color:#fff}
