@@ -1,7 +1,7 @@
 # PORTALE INTERATTIVO FANTA CASTRONUOVO
 
 Portale privato delle squadre FANTA CASTRONUOVO: Home organizzata per aree,
-mercato svincolati, valutatore scambi, Probabili per singolo giocatore e
+mercato svincolati, aste indipendenti, valutatore scambi, Probabili per singolo giocatore e
 Formazione consigliata privata. URL e repository restano invariati.
 Manifestare interesse **non** significa acquistare o assegnarsi un giocatore:
 il sistema raccoglie e mostra solo le preferenze delle squadre.
@@ -14,10 +14,11 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=19 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=20 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
+├── aste.html             (aste indipendenti tra società interessate)
 ├── scambi.html           (valutatore scambi tra rose)
 ├── probabili.html        (indice privato per giocatore)
 ├── formazione.html       (miglior undici privato)
@@ -40,6 +41,7 @@ fanta-castronuovo-svincolati/
     ├── players-import.csv
     ├── cleanup-access-logs.sql
     ├── registro-solo-super-admin.sql
+    ├── aste.sql
     └── functions/
         └── admin-teams/
             └── index.ts
@@ -103,6 +105,32 @@ Per self-hostare i font in futuro (opzionale):
      font-display: swap;
    }
    ```
+
+## Sezione Aste
+
+La pagina `aste.html` è indipendente da scambi, Probabili e Formazione
+consigliata. Solo il SUPER ADMIN programma data/ora e giocatore, scegliendo
+solo giocatori con almeno due società interessate; con zero o un interesse
+non si fa l’asta e il giocatore resta in sospeso, senza assegnazione
+automatica. Alla programmazione i partecipanti vengono congelati: interessi
+aggiunti o rimossi dopo non li cambiano automaticamente.
+
+All’orario programmato la sala mostra presenti e assenti. Se sono presenti
+tutte le società coinvolte, una di loro può attivare l’asta; se manca
+qualcuno resta “Rimandata / in attesa”, senza scadenza automatica, e decide
+il SUPER ADMIN, che può sempre avviare, sospendere, riprendere, escludere,
+annullare, non validare, ripetere e validare. Prima offerta 1 credito,
+rilanci +1/+10 o importo totale personalizzato, timer server-side di 25
+secondi riavviato a ogni offerta valida. Il pulsante rosso “Lascia
+giocatore” è definitivo per quell’asta; chi è in testa non può lasciare né
+rilanciare contro se stesso.
+
+Se una società entrata si disconnette, dopo una breve tolleranza l’asta si
+sospende e il timer resta fermo finché rientra oppure interviene il SUPER
+ADMIN. A conclusione il risultato resta in attesa di validazione; solo dopo
+la validazione compare in “Aste finite”. Non viene controllato il saldo
+crediti e la validazione registra solo vincitore/prezzo o invenduta: non
+modifica crediti, rose, giocatori, interessi, scambi o formazioni.
 
 ## Credenziali squadre
 
@@ -168,7 +196,11 @@ In Supabase → SQL Editor:
 5. Esegui tutto `supabase/crediti-scambi.sql` (crediti attuali +
    bonus gennaio; lettura pubblica per gli account autenticati attivi,
    scrittura solo Super Admin, nessuna lettura anonima).
-6. Esegui tutto `supabase/scambi-v2.sql` (fattori rest-of-season:
+6. Esegui tutto `supabase/aste.sql` (sezione indipendente Aste:
+   tabelle `auctions`, `auction_participants`, `auction_presence`,
+   `auction_bids`, `auction_events`, RLS e RPC transazionali; collegata
+   agli interessi solo per congelare i partecipanti alla programmazione).
+7. Esegui tutto `supabase/scambi-v2.sql` (fattori rest-of-season:
    `roster_player_factors`, `player_availability`, `data_sync_log`;
    storage leggero, solo ultimo stato dei 200 giocatori) e deploya
    l'Edge Function `trade-factors-sync`. Lo snapshot iniziale è in
@@ -293,8 +325,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=19`
-  (coerente con `script.js?v=19`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=20`
+  (coerente con `script.js?v=20`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono

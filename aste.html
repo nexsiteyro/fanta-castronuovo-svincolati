@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Aste">
+  <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Aste</title>
+  <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
+  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=20">
+  <link rel="stylesheet" href="style.css?v=20">
+</head>
+<body data-page="auctions">
+  <div id="app-view" hidden>
+    <header class="app-header site-header">
+      <div class="header-inner header-content container">
+        <div class="header-brand brand">
+          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=20" alt="Robottino del Portale Interattivo Fanta Castronuovo" width="512" height="512">
+          <div>
+            <p class="header-eyebrow">PORTALE INTERATTIVO</p>
+            <p class="header-title">FANTA CASTRONUOVO</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="system-status-badge" class="system-status-badge is-loading" role="status" aria-live="polite"><span class="system-status-dot" aria-hidden="true"></span><span id="system-status-text">Verifica sistema…</span></span>
+          <span id="connection-badge" class="connection-badge" title="Stato aggiornamenti in tempo reale">Realtime: …</span>
+          <div class="header-team">
+            <span id="current-team">—</span>
+            <small id="current-role">—</small>
+          </div>
+          <button id="logout-button" class="btn btn-outline-light" type="button">Esci</button>
+        </div>
+      </div>
+    </header>
+    <div class="nav-shell">
+      <nav class="main-nav container" aria-label="Navigazione principale">
+        <a class="nav-item" href="dashboard.html?v=20" data-view="dashboard">Home</a>
+        <a class="nav-item" href="svincolati.html" data-view="players">Svincolati</a>
+        <a class="nav-item" href="classifica.html" data-view="ranking">Classifica interessi</a>
+        <a class="nav-item is-active" href="aste.html" data-view="auctions" aria-current="page">Aste</a>
+        <a class="nav-item" href="scambi.html" data-view="trades">Valutatore scambi</a>
+        <a class="nav-item" href="probabili.html" data-view="lineup">Probabili</a>
+        <a class="nav-item" href="formazione.html" data-view="formation">Formazione consigliata</a>
+        <a id="nav-admin" class="nav-item" href="admin.html" data-view="admin" hidden>Pannello Super Admin</a>
+      </nav>
+    </div>
+    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    <main class="page container">
+      <section id="view-auctions" class="view">
+        <div class="section-heading">
+          <div><h2>Aste</h2><p>Sezione indipendente: partecipano solo le società che hanno manifestato interesse. Con un solo interesse non si fa l’asta e il giocatore resta in sospeso.</p></div>
+          <div class="section-actions"><button id="auction-refresh-button" class="btn btn-secondary" type="button">Aggiorna</button></div>
+        </div>
+
+        <article id="auction-admin-card" class="card auction-admin-card" hidden>
+          <div class="card-heading"><h3>Programma una nuova asta</h3><span class="status-pill">Solo SUPER ADMIN</span></div>
+          <form id="auction-schedule-form" class="auction-schedule-form">
+            <div>
+              <label for="auction-player-select">Giocatore con almeno due interessi</label>
+              <select id="auction-player-select" required></select>
+              <p id="auction-participants-preview" class="form-hint"></p>
+            </div>
+            <div>
+              <label for="auction-schedule-at">Data e ora</label>
+              <input id="auction-schedule-at" type="datetime-local" required>
+              <p class="form-hint">Alla programmazione l’elenco delle società interessate viene congelato.</p>
+            </div>
+            <button class="btn btn-primary" type="submit">Programma asta</button>
+          </form>
+        </article>
+
+        <div id="auction-room"></div>
+
+        <section class="auction-section" aria-labelledby="auction-open-title">
+          <div class="home-area-heading"><h3 id="auction-open-title">Aste programmate e in corso</h3><p>Calendario, sala d’attesa, aste sospese e risultati da validare.</p></div>
+          <div id="auction-open-list" class="auction-list"></div>
+          <div id="auction-open-empty" class="card empty-state" hidden><h3>Nessuna asta programmata</h3><p>Quando il SUPER ADMIN programmerà un’asta comparirà qui.</p></div>
+        </section>
+
+        <section class="auction-section" aria-labelledby="auction-finished-title">
+          <div class="home-area-heading"><h3 id="auction-finished-title">Aste finite</h3><p>Solo risultati validati dal SUPER ADMIN. La validazione registra il risultato e non modifica crediti o rose.</p></div>
+          <div id="auction-finished-list" class="auction-list"></div>
+          <div id="auction-finished-empty" class="card empty-state" hidden><h3>Nessuna asta finita validata</h3><p>I risultati validati compariranno qui.</p></div>
+        </section>
+
+        <section id="auction-cancelled-section" class="auction-section" aria-labelledby="auction-cancelled-title" hidden>
+          <div class="home-area-heading"><h3 id="auction-cancelled-title">Aste annullate o non validate</h3><p>Storico essenziale per il SUPER ADMIN.</p></div>
+          <div id="auction-cancelled-list" class="auction-list"></div>
+        </section>
+      </section>
+    </main>
+    <footer class="app-footer">
+      <img class="footer-logo" src="assets/portale-interattivo.svg?v=20" alt="Portale Interattivo Fanta Castronuovo: robottino in divisa al computer" width="900" height="1125" loading="lazy">
+      <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
+    </footer>
+  </div>
+
+  <div id="player-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-player-name">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card card">
+      <button class="modal-close" type="button" data-close-modal aria-label="Chiudi">×</button>
+      <p class="eyebrow" id="modal-player-role">—</p>
+      <h2 id="modal-player-name">—</h2>
+      <dl class="detail-list">
+        <div><dt>Squadra di provenienza</dt><dd id="modal-player-team">—</dd></div>
+        <div><dt>Quotazione</dt><dd id="modal-player-quotation">—</dd></div>
+        <div><dt>Squadre interessate</dt><dd id="modal-player-count">—</dd></div>
+      </dl>
+      <h3>Chi è interessato</h3>
+      <div id="modal-player-teams" class="chip-list"></div>
+      <button id="modal-interest-button" class="btn btn-primary btn-block" type="button">Manifesta interesse</button>
+    </div>
+  </div>
+
+  <div id="confirm-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-backdrop" data-close-confirm></div>
+    <div class="modal-card card">
+      <h2 id="confirm-title">Confermi?</h2>
+      <p id="confirm-message"></p>
+      <div class="button-row button-row-end">
+        <button id="confirm-cancel" class="btn btn-secondary" type="button">Annulla</button>
+        <button id="confirm-ok" class="btn btn-danger" type="button">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="prompt-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="prompt-title">
+    <div class="modal-backdrop" data-close-prompt></div>
+    <div class="modal-card card">
+      <h2 id="prompt-title">Rinomina squadra</h2>
+      <p id="prompt-message" class="muted"></p>
+      <form id="prompt-form">
+        <label for="prompt-input">Nuovo nome squadra</label>
+        <input id="prompt-input" type="text" required>
+        <div class="button-row button-row-end">
+          <button id="prompt-cancel" class="btn btn-secondary" type="button">Annulla</button>
+          <button class="btn btn-primary" type="submit">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="loading" class="loading" hidden aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loading-text">Caricamento…</p>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js?v=4"></script>
+  <script src="supabase.js?v=4"></script>
+  <script src="trade-model.js?v=5"></script>
+  <script src="script.js?v=20"></script>
+</body>
+</html>

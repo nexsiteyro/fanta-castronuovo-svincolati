@@ -13,16 +13,20 @@ const state = {
   rosterPlayers: [], teamCredits: [], rostersAvailable: false,
   tradeFactors: [], tradeAvailability: [], factorsAvailable: false, lastSync: null, lineupStatus: [],
   tradeInitialized: false, lastTradeResult: null, loadSequence: 0,
-  systemStatus: "loading", lastFormation: null
+  systemStatus: "loading", lastFormation: null,
+  auctions: [], auctionParticipants: [], auctionPresence: [], auctionBids: [], auctionEvents: [],
+  auctionsAvailable: false, selectedAuctionId: new URLSearchParams(window.location.search).get("asta"),
+  auctionBusy: false, auctionServerOffsetMs: 0, auctionHeartbeatTimer: null, auctionClockTimer: null,
+  auctionScheduleSignature: ""
 };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=19: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=20: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=19";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html", ranking: "classifica.html", trades: "scambi.html", lineup: "probabili.html", formation: "formazione.html", admin: "admin.html" };
+const HOME_URL = "dashboard.html?v=20";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html", ranking: "classifica.html", auctions: "aste.html", trades: "scambi.html", lineup: "probabili.html", formation: "formazione.html", admin: "admin.html" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -324,7 +328,7 @@ function renderAdmin() {
 }
 function renderAll() {
   renderHeader(); renderDashboard(); renderPlayers(); renderRanking(); renderAdmin();
-  renderRosterAdmin(); renderTradeAdmin(); renderTrades(); renderProbabili(); renderFormazione();
+  renderRosterAdmin(); renderTradeAdmin(); renderTrades(); renderProbabili(); renderFormazione(); renderAuctions();
   const pm = $("#player-modal");
   if (state.modalPlayerId && pm && !pm.hidden) fillPlayerModal(state.modalPlayerId);
 }
@@ -364,13 +368,19 @@ async function loadAll() {
     state.profiles = profiles.data || [];
     state.market = market.data || { is_open: false };
     state.activity = isSuperAdmin() ? (activity.data || []) : [];
-    const [rosterPlayers, teamCredits, tradeFactors, tradeAvailability, syncLog, lineupStatus] = await Promise.all([
+    const [rosterPlayers, teamCredits, tradeFactors, tradeAvailability, syncLog, lineupStatus,
+      auctions, auctionParticipants, auctionPresence, auctionBids, auctionEvents] = await Promise.all([
       sb.from("roster_players").select("*").order("name", { ascending: true }),
       sb.from("team_credits").select("*"),
       sb.from("roster_player_factors").select("*"),
       sb.from("player_availability").select("*"),
       sb.from("data_sync_log").select("*").order("id", { ascending: false }).limit(1),
-      sb.from("lineup_status").select("*")
+      sb.from("lineup_status").select("*"),
+      sb.from("auctions").select("*").order("scheduled_at", { ascending: true }),
+      sb.from("auction_participants").select("*").order("team_name", { ascending: true }),
+      sb.from("auction_presence").select("*"),
+      sb.from("auction_bids").select("*").order("created_at", { ascending: false }).limit(500),
+      sb.from("auction_events").select("*").order("created_at", { ascending: false }).limit(500)
     ]);
     if (loadId !== state.loadSequence) return; /* caricamento superato */
     if (tradeFactors.error || tradeAvailability.error) {
@@ -394,8 +404,27 @@ async function loadAll() {
       state.teamCredits = teamCredits.data || [];
       state.rostersAvailable = true;
     }
+    if (auctions.error || auctionParticipants.error) {
+      state.auctions = []; state.auctionParticipants = []; state.auctionPresence = [];
+      state.auctionBids = []; state.auctionEvents = []; state.auctionsAvailable = false;
+    } else {
+      state.auctions = auctions.data || [];
+      state.auctionParticipants = auctionParticipants.data || [];
+      state.auctionPresence = auctionPresence.error ? [] : (auctionPresence.data || []);
+      state.auctionBids = auctionBids.error ? [] : (auctionBids.data || []);
+      state.auctionEvents = auctionEvents.error ? [] : (auctionEvents.data || []);
+      state.auctionsAvailable = true;
+      if (!state.selectedAuctionId) {
+        const priority = { live: 0, paused: 1, waiting: 2, awaiting_validation: 3, scheduled: 4 };
+        const first = state.auctions.filter((a) => priority[a.status] !== undefined)
+          .sort((a, b) => priority[a.status] - priority[b.status] ||
+            new Date(a.scheduled_at) - new Date(b.scheduled_at))[0];
+        if (first) state.selectedAuctionId = first.id;
+      }
+    }
     const secondaryOk = !rosterPlayers.error && !teamCredits.error &&
-      !tradeFactors.error && !tradeAvailability.error && !lineupStatus.error;
+      !tradeFactors.error && !tradeAvailability.error && !lineupStatus.error &&
+      !auctions.error && !auctionParticipants.error;
     setSystemStatus(secondaryOk ? "ok" : "error");
     renderAll();
   } catch (error) {
@@ -423,6 +452,8 @@ function subscribeRealtime() {
   if (isSuperAdmin()) tables.push("activity_logs");
   if (state.rostersAvailable) tables.push("roster_players", "team_credits");
   if (state.factorsAvailable) tables.push("roster_player_factors", "player_availability");
+  if (state.auctionsAvailable) tables.push("auctions", "auction_participants",
+    "auction_presence", "auction_bids", "auction_events");
   tables.forEach((table) => {
     channel = channel.on("postgres_changes",
       { event: "*", schema: "public", table }, scheduleReload);
@@ -457,6 +488,7 @@ async function enterApp(logLogin) {
   await loadAll();
   subscribeRealtime();
   showView(PAGE);
+  if (PAGE === "auctions") startAuctionLoops();
 }
 async function handleLogin(event) {
   event.preventDefault();
@@ -495,6 +527,7 @@ async function handleLogin(event) {
 }
 async function handleLogout() {
   setLoading(true, "Uscita…");
+  stopAuctionLoops();
   try {
     if (state.realtimeChannel) await sb.removeChannel(state.realtimeChannel);
     await sb.auth.signOut();
@@ -2823,6 +2856,427 @@ async function teamAction(action, profileId) {
   finally { setLoading(false); }
 }
 
+/* ---------- Aste indipendenti ---------- */
+function auctionServerNow() { return Date.now() + state.auctionServerOffsetMs; }
+function auctionParticipants(auctionId) {
+  return state.auctionParticipants.filter((p) => p.auction_id === auctionId)
+    .sort((a, b) => a.team_name.localeCompare(b.team_name, "it"));
+}
+function auctionMyParticipant(auctionId) {
+  return state.profile ? state.auctionParticipants.find((p) =>
+    p.auction_id === auctionId && p.profile_id === state.profile.id) || null : null;
+}
+function auctionPresenceFor(auctionId, profileId) {
+  return state.auctionPresence.find((p) =>
+    p.auction_id === auctionId && p.profile_id === profileId) || null;
+}
+function auctionParticipantPresence(auction, participant) {
+  if (participant.status === "left") return { key: "left", label: "Ha lasciato" };
+  if (participant.status === "excluded") return { key: "excluded", label: "Esclusa dal SUPER ADMIN" };
+  if (!participant.joined_at) return { key: "absent", label: "Assente" };
+  const presence = auctionPresenceFor(auction.id, participant.profile_id);
+  const lastSeen = presence ? new Date(presence.last_seen_at).getTime() : 0;
+  if (auctionServerNow() - lastSeen <= 12000) return { key: "present", label: "Presente" };
+  return { key: "disconnected", label: "Disconnessa" };
+}
+function auctionStatusLabel(auction) {
+  if (auction.status === "scheduled") return "Programmata";
+  if (auction.status === "waiting") return "Rimandata / in attesa delle società coinvolte";
+  if (auction.status === "live") return "In corso";
+  if (auction.status === "paused") return auction.pause_reason === "disconnect"
+    ? "Sospesa per disconnessione" : "Sospesa dal SUPER ADMIN";
+  if (auction.status === "awaiting_validation") return "Conclusa, in attesa di validazione";
+  if (auction.status === "validated") return auction.outcome === "unsold" ? "Finita: invenduta" : "Finita e validata";
+  if (auction.outcome === "rejected") return "Non validata";
+  return "Annullata";
+}
+function auctionPlayerHtml(auction) {
+  return '<span class="role-badge role-badge-small role-' + escapeHtml(auction.player_role) + '">' +
+    escapeHtml(auction.player_role) + '</span> <strong>' + escapeHtml(auction.player_name) + '</strong>' +
+    '<span class="muted"> · ' + escapeHtml(ROLE_NAMES[auction.player_role] || auction.player_role) +
+    ' · ' + escapeHtml(auction.player_team) +
+    (auction.player_quotation !== null && auction.player_quotation !== undefined
+      ? ' · Quotazione ' + escapeHtml(formatQuotation(auction.player_quotation)) : '') + '</span>';
+}
+function auctionParticipantsHtml(auction, detailed) {
+  const participants = auctionParticipants(auction.id);
+  if (!participants.length) return '<span class="muted">Nessun partecipante.</span>';
+  return participants.map((participant) => {
+    const presence = auctionParticipantPresence(auction, participant);
+    const mine = state.profile && participant.profile_id === state.profile.id;
+    return '<span class="chip auction-participant-chip is-' + presence.key + (mine ? ' is-mine' : '') + '">' +
+      escapeHtml(participant.team_name) + (mine ? ' (tu)' : '') +
+      (detailed ? ' · ' + escapeHtml(presence.label) : '') + '</span>';
+  }).join('');
+}
+function auctionCardHtml(auction) {
+  const mine = auctionMyParticipant(auction.id);
+  const canEnter = isSuperAdmin() || (mine && mine.status === 'active');
+  const result = auction.status === 'validated'
+    ? (auction.outcome === 'unsold'
+      ? '<p class="auction-result">Invenduta</p>'
+      : '<p class="auction-result">' + escapeHtml(auction.winner_team_name || '—') +
+        ' · ' + escapeHtml(auction.final_price) + ' crediti</p>')
+    : auction.current_bid
+      ? '<p class="auction-result">Offerta: ' + escapeHtml(auction.current_bid) + ' crediti · ' +
+        escapeHtml(auction.leader_team_name || '—') + '</p>'
+      : '<p class="muted">Nessuna offerta ancora.</p>';
+  return '<article class="card auction-card status-' + escapeHtml(auction.status) + '">' +
+    '<div class="auction-card-main"><p class="eyebrow">' + escapeHtml(auctionStatusLabel(auction)) + '</p>' +
+    '<h3>' + auctionPlayerHtml(auction) + '</h3>' +
+    '<p>Programmata: <strong>' + escapeHtml(formatDate(auction.scheduled_at)) + '</strong></p>' +
+    result + '<div class="chip-list">' + auctionParticipantsHtml(auction, false) + '</div></div>' +
+    '<button class="btn ' + (canEnter ? 'btn-primary' : 'btn-secondary') + '" type="button" ' +
+    'data-auction-action="open" data-auction-id="' + escapeHtml(auction.id) + '">' +
+    (canEnter ? 'Entra nella sala' : 'Vedi riepilogo') + '</button></article>';
+}
+function renderAuctionScheduleForm() {
+  const card = $('#auction-admin-card');
+  if (!card) return;
+  card.hidden = !isSuperAdmin();
+  if (!isSuperAdmin()) return;
+  const openPlayerIds = new Set(state.auctions
+    .filter((a) => ['scheduled','waiting','live','paused','awaiting_validation'].includes(a.status))
+    .map((a) => a.player_id));
+  const eligible = rankedPlayers().filter((r) => r.count >= 2 && !openPlayerIds.has(r.player.id));
+  const signature = eligible.map((r) => r.player.id + ':' + r.count).join('|');
+  const select = $('#auction-player-select');
+  if (signature !== state.auctionScheduleSignature) {
+    const previous = select.value;
+    select.innerHTML = eligible.length
+      ? eligible.map((r) => '<option value="' + escapeHtml(r.player.id) + '">' +
+          escapeHtml(r.player.name) + ' (' + escapeHtml(r.player.role) + ', ' +
+          escapeHtml(r.player.team) + ') · ' + r.count + ' interessi</option>').join('')
+      : '<option value="">Nessun giocatore con almeno due interessi</option>';
+    if (eligible.some((r) => r.player.id === previous)) select.value = previous;
+    state.auctionScheduleSignature = signature;
+  }
+  const chosen = eligible.find((r) => r.player.id === select.value);
+  $('#auction-participants-preview').textContent = chosen
+    ? 'Parteciperanno: ' + chosen.teams.join(', ') + '.'
+    : 'Con zero o un interesse l’asta non si programma: il giocatore resta in sospeso.';
+  const submit = $('#auction-schedule-form button[type="submit"]');
+  if (submit) submit.disabled = !chosen || state.auctionBusy;
+}
+function auctionTimerText(auction) {
+  if (auction.status === 'paused') {
+    return Math.ceil((auction.paused_remaining_ms || 0) / 1000) + 's (fermo)';
+  }
+  if (auction.status !== 'live' || !auction.bid_deadline_at) return '—';
+  const remaining = Math.max(0, new Date(auction.bid_deadline_at).getTime() - auctionServerNow());
+  return Math.ceil(remaining / 1000) + 's';
+}
+function auctionRoomHtml(auction) {
+  const mine = auctionMyParticipant(auction.id);
+  const isParticipant = Boolean(mine);
+  const canAct = isSuperAdmin() || (mine && mine.status === 'active');
+  const detailed = isSuperAdmin() || isParticipant;
+  const participants = auctionParticipants(auction.id);
+  const active = participants.filter((p) => p.status === 'active');
+  const present = active.filter((p) =>
+    auctionParticipantPresence(auction, p).key === 'present');
+  const disconnected = active.filter((p) =>
+    auctionParticipantPresence(auction, p).key === 'disconnected');
+  const isLeader = state.profile && auction.leader_profile_id === state.profile.id;
+  const minimum = auction.current_bid ? auction.current_bid + 1 : 1;
+  const bids = state.auctionBids.filter((b) => b.auction_id === auction.id).slice(0, 12);
+  const events = state.auctionEvents.filter((e) => e.auction_id === auction.id).slice(0, 8);
+  let banner = '';
+  if (auction.status === 'waiting') {
+    banner = '<div class="alert alert-warning"><strong>Rimandata / in attesa.</strong> ' +
+      'Presenti ' + present.length + ' su ' + active.length +
+      '. Non c’è una scadenza automatica: decide il SUPER ADMIN.</div>';
+  } else if (auction.status === 'paused' && auction.pause_reason === 'disconnect') {
+    banner = '<div class="alert alert-warning"><strong>Asta sospesa per disconnessione.</strong> ' +
+      (disconnected.length ? 'Disconnesse: ' + escapeHtml(disconnected.map((p) => p.team_name).join(', ')) + '. ' : '') +
+      'Il timer è fermo e ripartirà dal tempo rimasto.</div>';
+  } else if (auction.status === 'paused') {
+    banner = '<div class="alert alert-warning"><strong>Asta sospesa dal SUPER ADMIN.</strong> Il timer è fermo.</div>';
+  } else if (auction.status === 'awaiting_validation') {
+    banner = '<div class="alert alert-success"><strong>Conclusa, in attesa di validazione.</strong> ' +
+      (auction.leader_team_name
+        ? escapeHtml(auction.leader_team_name) + ' · ' + escapeHtml(auction.current_bid) + ' crediti.'
+        : 'Nessuna offerta: invenduta.') + '</div>';
+  }
+  let controls = '';
+  if (!canAct) {
+    controls = '<div class="alert">Puoi vedere calendario e risultato, ma solo le società partecipanti possono entrare e agire nella sala.</div>';
+  } else if (['scheduled','waiting'].includes(auction.status)) {
+    const due = auctionServerNow() >= new Date(auction.scheduled_at).getTime();
+    const allPresent = active.length >= 2 && present.length === active.length;
+    controls = '<div class="button-row">' +
+      '<button class="btn btn-primary" type="button" data-auction-action="start" data-auction-id="' + auction.id + '" ' +
+      ((!isSuperAdmin() && (!due || !allPresent)) || state.auctionBusy ? 'disabled' : '') + '>' +
+      (isSuperAdmin() ? 'Avvia asta (SUPER ADMIN)' : 'Attiva asta') + '</button>' +
+      (mine && mine.status === 'active'
+        ? '<button class="btn btn-danger" type="button" data-auction-action="leave" data-auction-id="' + auction.id + '">Lascia giocatore</button>' : '') +
+      '</div>' +
+      (!isSuperAdmin() && !due ? '<p class="form-hint">Le società potranno attivarla all’orario programmato, se saranno presenti tutte.</p>' : '') +
+      (!isSuperAdmin() && due && !allPresent ? '<p class="form-hint">Mancano ancora società coinvolte.</p>' : '');
+  } else if (['live','paused'].includes(auction.status)) {
+    if (mine && mine.status === 'active') {
+      const bidDisabled = auction.status !== 'live' || isLeader || state.auctionBusy;
+      controls = '<div class="auction-bid-controls">' +
+        (auction.current_bid
+          ? '<button class="btn btn-primary" type="button" data-auction-action="bid-plus" data-amount="' + (auction.current_bid + 1) + '" data-auction-id="' + auction.id + '" ' + (bidDisabled ? 'disabled' : '') + '>Rilancia +1 (' + (auction.current_bid + 1) + ')</button>' +
+            '<button class="btn btn-primary" type="button" data-auction-action="bid-plus" data-amount="' + (auction.current_bid + 10) + '" data-auction-id="' + auction.id + '" ' + (bidDisabled ? 'disabled' : '') + '>Rilancia +10 (' + (auction.current_bid + 10) + ')</button>'
+          : '<button class="btn btn-primary" type="button" data-auction-action="bid-plus" data-amount="1" data-auction-id="' + auction.id + '" ' + (bidDisabled ? 'disabled' : '') + '>Offri 1 credito</button>') +
+        '<div class="auction-custom-bid"><label for="auction-custom-amount">Offerta personalizzata (totale)</label>' +
+        '<div class="auction-custom-row"><input id="auction-custom-amount" type="number" min="' + minimum + '" step="1" inputmode="numeric" placeholder="Minimo ' + minimum + '">' +
+        '<button class="btn btn-secondary" type="button" data-auction-action="bid-custom" data-auction-id="' + auction.id + '" ' + (bidDisabled ? 'disabled' : '') + '>Offri totale</button></div>' +
+        '<p class="form-hint">Inserisci l’importo totale, non il solo aumento.</p></div>' +
+        '<button class="btn btn-danger" type="button" data-auction-action="leave" data-auction-id="' + auction.id + '" ' +
+        (isLeader || state.auctionBusy ? 'disabled' : '') + '>Lascia giocatore</button>' +
+        (isLeader ? '<p class="form-hint">Sei in testa: non puoi rilanciare contro te stesso né lasciare il giocatore.</p>' : '') +
+        '</div>';
+    } else if (isSuperAdmin()) {
+      controls = '<p class="muted">Controlli SUPER ADMIN qui sotto.</p>';
+    }
+  }
+  let adminControls = '';
+  if (isSuperAdmin() && auction.status !== 'validated') {
+    adminControls = '<div class="auction-admin-controls"><h3>Controlli SUPER ADMIN</h3>' +
+      '<div class="button-row">' +
+      (auction.status === 'live' ? '<button class="btn btn-secondary" type="button" data-auction-action="admin-pause" data-auction-id="' + auction.id + '">Sospendi</button>' : '') +
+      (auction.status === 'paused' ? '<button class="btn btn-primary" type="button" data-auction-action="admin-resume" data-auction-id="' + auction.id + '">Riprendi ora</button>' : '') +
+      (auction.status === 'awaiting_validation'
+        ? '<button class="btn btn-primary" type="button" data-auction-action="admin-validate" data-auction-id="' + auction.id + '">Valida risultato</button>' +
+          '<button class="btn btn-danger" type="button" data-auction-action="admin-reject" data-auction-id="' + auction.id + '">Non validare</button>' : '') +
+      (auction.status !== 'cancelled'
+        ? '<button class="btn btn-danger" type="button" data-auction-action="admin-cancel" data-auction-id="' + auction.id + '">Annulla asta</button>' : '') +
+      '</div>' +
+      (['scheduled','waiting','awaiting_validation','cancelled'].includes(auction.status)
+        ? '<div class="auction-admin-date"><label for="auction-admin-datetime">' +
+          (['awaiting_validation','cancelled'].includes(auction.status) ? 'Data e ora per ripeterla' : 'Nuova data e ora') +
+          '</label><div class="auction-custom-row"><input id="auction-admin-datetime" type="datetime-local">' +
+          (['scheduled','waiting'].includes(auction.status)
+            ? '<button class="btn btn-secondary" type="button" data-auction-action="admin-reschedule" data-auction-id="' + auction.id + '">Riprogramma</button>' : '') +
+          (['awaiting_validation','cancelled'].includes(auction.status)
+            ? '<button class="btn btn-secondary" type="button" data-auction-action="admin-repeat" data-auction-id="' + auction.id + '">Ripeti asta</button>' : '') +
+          '</div></div>' : '') +
+      '</div>';
+  }
+  const participantRows = participants.map((participant) => {
+    const presence = auctionParticipantPresence(auction, participant);
+    const exclude = isSuperAdmin() && participant.status === 'active' &&
+      auction.leader_profile_id !== participant.profile_id &&
+      !['awaiting_validation','validated','cancelled'].includes(auction.status)
+      ? '<button class="btn btn-danger btn-small" type="button" data-auction-action="admin-exclude" data-auction-id="' + auction.id +
+        '" data-profile-id="' + participant.profile_id + '">Escludi</button>' : '';
+    return '<div class="auction-participant-row"><span><strong>' + escapeHtml(participant.team_name) + '</strong>' +
+      (detailed ? '<small>' + escapeHtml(presence.label) + '</small>' : '') + '</span>' + exclude + '</div>';
+  }).join('');
+  return '<article class="card auction-room status-' + escapeHtml(auction.status) + '">' +
+    '<div class="auction-room-heading"><div><p class="eyebrow">Sala asta · ' + escapeHtml(auctionStatusLabel(auction)) + '</p>' +
+    '<h3>' + auctionPlayerHtml(auction) + '</h3><p>Programmata: <strong>' + escapeHtml(formatDate(auction.scheduled_at)) + '</strong></p></div>' +
+    '<div class="auction-timer" aria-live="polite"><span>Timer</span><strong id="auction-timer-value">' + escapeHtml(auctionTimerText(auction)) + '</strong></div></div>' +
+    banner +
+    '<div class="auction-current"><span>Offerta corrente</span><strong>' +
+      (auction.current_bid ? escapeHtml(auction.current_bid) + ' crediti' : 'Nessuna offerta') + '</strong>' +
+      '<small>' + (auction.leader_team_name ? 'In testa: ' + escapeHtml(auction.leader_team_name) : 'Prima offerta: 1 credito') + '</small></div>' +
+    controls + adminControls +
+    '<div class="auction-room-grid"><section><h3>Società partecipanti</h3><div class="auction-participants">' + participantRows + '</div></section>' +
+    '<section><h3>Storico offerte</h3>' +
+      (detailed
+        ? (bids.length ? '<ol class="auction-bids">' + bids.map((bid) =>
+            '<li><strong>' + escapeHtml(bid.amount) + ' crediti</strong> · ' + escapeHtml(bid.team_name) +
+            '<small>' + escapeHtml(formatDate(bid.created_at)) + '</small></li>').join('') + '</ol>'
+          : '<p class="muted">Nessuna offerta registrata.</p>')
+        : '<p class="muted">Lo storico dettagliato è visibile solo nella sala.</p>') +
+    '</section></div>' +
+    (detailed && events.length
+      ? '<details class="auction-events"><summary>Registro essenziale asta</summary><ul>' +
+        events.map((event) => '<li>' + escapeHtml(formatDate(event.created_at)) + ' · ' +
+          escapeHtml(event.actor_team_name || 'Sistema') + ' · ' +
+          escapeHtml(String(event.action).replaceAll('_', ' ')) + '</li>').join('') + '</ul></details>'
+      : '') +
+    '</article>';
+}
+function renderAuctions() {
+  if (PAGE !== 'auctions' || !$('#auction-open-list')) return;
+  const preserved = {};
+  ['auction-custom-amount','auction-admin-datetime','auction-schedule-at'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el && el.value) preserved[id] = el.value;
+  });
+  renderAuctionScheduleForm();
+  const openStatuses = ['live','paused','waiting','awaiting_validation','scheduled'];
+  const open = state.auctions.filter((a) => openStatuses.includes(a.status))
+    .sort((a, b) => openStatuses.indexOf(a.status) - openStatuses.indexOf(b.status) ||
+      new Date(a.scheduled_at) - new Date(b.scheduled_at));
+  const finished = state.auctions.filter((a) => a.status === 'validated')
+    .sort((a, b) => new Date(b.validated_at || b.finished_at) - new Date(a.validated_at || a.finished_at));
+  const cancelled = state.auctions.filter((a) => a.status === 'cancelled')
+    .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+  $('#auction-open-list').innerHTML = open.map(auctionCardHtml).join('');
+  $('#auction-open-empty').hidden = open.length > 0;
+  $('#auction-finished-list').innerHTML = finished.map(auctionCardHtml).join('');
+  $('#auction-finished-empty').hidden = finished.length > 0;
+  const cancelledSection = $('#auction-cancelled-section');
+  cancelledSection.hidden = !isSuperAdmin() || !cancelled.length;
+  $('#auction-cancelled-list').innerHTML = cancelled.map(auctionCardHtml).join('');
+  const selected = state.auctions.find((a) => a.id === state.selectedAuctionId);
+  $('#auction-room').innerHTML = selected ? auctionRoomHtml(selected) : '';
+  Object.entries(preserved).forEach(([id, value]) => {
+    const el = document.getElementById(id);
+    if (el && !el.value) el.value = value;
+  });
+  updateAuctionClock();
+}
+function updateAuctionClock() {
+  const el = $('#auction-timer-value');
+  if (!el) return;
+  const auction = state.auctions.find((a) => a.id === state.selectedAuctionId);
+  if (auction) el.textContent = auctionTimerText(auction);
+}
+async function auctionRpc(name, args, successMessage) {
+  if (state.auctionBusy) return null;
+  state.auctionBusy = true;
+  renderAuctions();
+  try {
+    const { data, error } = await sb.rpc(name, args || {});
+    if (error) throw error;
+    if (data && data.server_now) {
+      state.auctionServerOffsetMs = new Date(data.server_now).getTime() - Date.now();
+    }
+    if (data && data.auction && data.auction.id) state.selectedAuctionId = data.auction.id;
+    await loadAll();
+    if (successMessage) toast(successMessage, 'success');
+    return data;
+  } catch (error) {
+    toast(friendlyError(error, 'Operazione asta non riuscita.'), 'error');
+    try { await loadAll(); } catch (_) {}
+    return null;
+  } finally {
+    state.auctionBusy = false;
+    renderAuctions();
+  }
+}
+async function auctionHeartbeat() {
+  if (PAGE !== 'auctions' || !state.profile || state.auctionBusy) return;
+  const auction = state.auctions.find((a) => a.id === state.selectedAuctionId);
+  const mine = auction ? auctionMyParticipant(auction.id) : null;
+  const canHeartbeat = auction && (isSuperAdmin() || (mine && mine.status === 'active')) &&
+    !['validated','cancelled'].includes(auction.status);
+  try {
+    const { data, error } = canHeartbeat
+      ? await sb.rpc('auction_heartbeat', { p_auction_id: auction.id })
+      : await sb.rpc('auction_refresh_all');
+    if (error) throw error;
+    if (data && data.server_now) {
+      state.auctionServerOffsetMs = new Date(data.server_now).getTime() - Date.now();
+    }
+    const next = data && data.auction;
+    if (!canHeartbeat || !next || next.status !== auction.status ||
+        next.current_bid !== auction.current_bid ||
+        next.bid_deadline_at !== auction.bid_deadline_at ||
+        next.leader_profile_id !== auction.leader_profile_id) {
+      await loadAll();
+    } else {
+      updateAuctionClock();
+    }
+  } catch (error) {
+    console.warn('Heartbeat asta non riuscito', error);
+  }
+}
+function startAuctionLoops() {
+  stopAuctionLoops();
+  auctionHeartbeat();
+  state.auctionHeartbeatTimer = setInterval(auctionHeartbeat, 3000);
+  state.auctionClockTimer = setInterval(updateAuctionClock, 250);
+}
+function stopAuctionLoops() {
+  if (state.auctionHeartbeatTimer) clearInterval(state.auctionHeartbeatTimer);
+  if (state.auctionClockTimer) clearInterval(state.auctionClockTimer);
+  state.auctionHeartbeatTimer = null;
+  state.auctionClockTimer = null;
+}
+async function handleAuctionAction(actionEl) {
+  const action = actionEl.dataset.auctionAction;
+  const auctionId = actionEl.dataset.auctionId;
+  const auction = state.auctions.find((a) => a.id === auctionId);
+  if (action === 'open') {
+    state.selectedAuctionId = auctionId;
+    const url = new URL(window.location.href);
+    url.searchParams.set('asta', auctionId);
+    window.history.replaceState({}, '', url);
+    renderAuctions();
+    const room = $('#auction-room');
+    if (room) room.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    auctionHeartbeat();
+    return;
+  }
+  if (!auction) return;
+  if (action === 'start') {
+    if (isSuperAdmin()) {
+      const participants = auctionParticipants(auctionId).filter((p) => p.status === 'active');
+      const present = participants.filter((p) =>
+        auctionParticipantPresence(auction, p).key === 'present').length;
+      const early = auctionServerNow() < new Date(auction.scheduled_at).getTime();
+      if ((early || present < participants.length) && !await confirmDialog(
+        'Avviare comunque?',
+        'Come SUPER ADMIN puoi avviare anche ' +
+          (early ? 'prima dell’orario programmato' : 'se manca qualche società') +
+          '. Presenti ora: ' + present + ' su ' + participants.length + '.',
+        'Avvia comunque')) return;
+    }
+    await auctionRpc('auction_start', { p_auction_id: auctionId }, 'Asta avviata: 25 secondi per la prima offerta.');
+  } else if (action === 'bid-plus' || action === 'bid-custom') {
+    const amount = action === 'bid-plus'
+      ? Number(actionEl.dataset.amount)
+      : Number(($('#auction-custom-amount') || {}).value);
+    if (!Number.isInteger(amount) || amount < 1) {
+      toast('Inserisci un importo totale valido in crediti.', 'error');
+      return;
+    }
+    const key = window.crypto && crypto.randomUUID
+      ? crypto.randomUUID()
+      : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+          const r = Math.random() * 16 | 0;
+          return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+        });
+    await auctionRpc('auction_bid', {
+      p_auction_id: auctionId, p_amount: amount, p_idempotency_key: key
+    }, 'Offerta registrata: ' + amount + ' crediti.');
+  } else if (action === 'leave') {
+    if (!await confirmDialog('Lasciare il giocatore?',
+      'La scelta è definitiva per questa asta e non potrai rientrare.', 'Lascia giocatore')) return;
+    await auctionRpc('auction_leave', { p_auction_id: auctionId }, 'Hai lasciato il giocatore.');
+  } else if (action === 'admin-pause') {
+    await auctionRpc('auction_admin_pause', { p_auction_id: auctionId }, 'Asta sospesa.');
+  } else if (action === 'admin-resume') {
+    if (!await confirmDialog('Riprendere ora?',
+      'Il timer ripartirà dal tempo rimasto anche se qualche società risulta disconnessa.', 'Riprendi')) return;
+    await auctionRpc('auction_admin_resume', { p_auction_id: auctionId }, 'Asta ripresa.');
+  } else if (action === 'admin-exclude') {
+    if (!await confirmDialog('Escludere la società?',
+      'La società non potrà più partecipare a questa asta.', 'Escludi')) return;
+    await auctionRpc('auction_admin_exclude', {
+      p_auction_id: auctionId, p_profile_id: actionEl.dataset.profileId
+    }, 'Società esclusa dall’asta.');
+  } else if (action === 'admin-cancel') {
+    if (!await confirmDialog('Annullare l’asta?',
+      'L’asta verrà chiusa senza risultato validato.', 'Annulla asta')) return;
+    await auctionRpc('auction_admin_cancel', { p_auction_id: auctionId, p_note: null }, 'Asta annullata.');
+  } else if (action === 'admin-validate') {
+    if (!await confirmDialog('Validare il risultato?',
+      'Comparirà in Aste finite. Non verranno modificati crediti, rose, scambi o formazioni.', 'Valida')) return;
+    await auctionRpc('auction_admin_validate', { p_auction_id: auctionId }, 'Risultato validato.');
+  } else if (action === 'admin-reject') {
+    if (!await confirmDialog('Non validare il risultato?',
+      'L’asta risulterà non validata e potrai ripeterla.', 'Non validare')) return;
+    await auctionRpc('auction_admin_reject', { p_auction_id: auctionId, p_note: null }, 'Risultato non validato.');
+  } else if (action === 'admin-reschedule' || action === 'admin-repeat') {
+    const input = $('#auction-admin-datetime');
+    if (!input || !input.value) { toast('Scegli data e ora.', 'error'); return; }
+    const scheduledAt = new Date(input.value).toISOString();
+    await auctionRpc(action === 'admin-reschedule' ? 'auction_reschedule' : 'auction_admin_repeat',
+      { p_auction_id: auctionId, p_scheduled_at: scheduledAt },
+      action === 'admin-reschedule' ? 'Asta riprogrammata.' : 'Nuova asta programmata.');
+  }
+}
+
+
 /* ---------- Eventi ---------- */
 function bindEvents() {
   on("#login-form", "submit", handleLogin);
@@ -2939,6 +3393,26 @@ function bindEvents() {
       const card = $("#trade-result-card");
       if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+  });
+  on("#auction-refresh-button", "click", async () => {
+    await auctionHeartbeat();
+    try { await loadAll(); toast("Aste aggiornate.", "success"); }
+    catch (error) { toast(friendlyError(error), "error"); }
+  });
+  on("#auction-player-select", "change", renderAuctionScheduleForm);
+  on("#auction-schedule-form", "submit", async (event) => {
+    event.preventDefault();
+    const playerId = $("#auction-player-select").value;
+    const when = $("#auction-schedule-at").value;
+    if (!playerId || !when) { toast("Scegli giocatore, data e ora.", "error"); return; }
+    const result = await auctionRpc("auction_schedule", {
+      p_player_id: playerId, p_scheduled_at: new Date(when).toISOString()
+    }, "Asta programmata con le società interessate.");
+    if (result) event.target.reset();
+  });
+  document.addEventListener("click", (event) => {
+    const actionEl = event.target.closest("[data-auction-action]");
+    if (actionEl) handleAuctionAction(actionEl);
   });
   on("#refresh-logs-button", "click", async () => {
     setLoading(true, "Aggiornamento registro…");
