@@ -287,3 +287,18 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
   .trade-dashboard-card .btn{width:100%}
   .trade-balance-labels{flex-direction:column;gap:.3rem}
 }
+
+/* Valutatore v2 */
+.status-badge{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.04em;border-radius:999px;padding:.12rem .5rem;vertical-align:middle}
+.status-badge.is-out{background:#fdecec;color:#8c1d26;border:1px solid #f3c2c6}
+.status-badge.is-dubbio{background:#fff7e0;color:#7a5a12;border:1px solid var(--gold-l)}
+.status-badge.is-squalificato{background:#eceff7;color:var(--ink);border:1px solid var(--line)}
+.status-badge.is-ok{background:#e7f6ec;color:#116b35;border:1px solid #bfe6cc}
+.status-badge.is-unknown{background:var(--tint);color:var(--text-2);border:1px solid var(--line)}
+.trade-breakdown-wrap{margin-top:1rem;display:grid;gap:.8rem}
+.trade-player-card{border:1px solid var(--line);border-radius:12px;padding:1rem;background:#fbfcfe}
+.trade-player-card h4{margin-bottom:.4rem}
+.trade-player-value{font-size:1.05rem;color:var(--ink)}
+.trade-breakdown{color:var(--text-2);padding-left:1.2rem;margin:.4rem 0}
+.trade-breakdown li{margin-bottom:.25rem}
+.trade-injury{background:#fff7e0;border:1px solid var(--gold-l);border-radius:10px;padding:.7rem .9rem;color:var(--text-2)}

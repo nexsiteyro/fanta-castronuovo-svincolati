@@ -7,7 +7,7 @@
   <title>FANTA CASTRONUOVO | Valutatore scambi</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body data-page="trades">
   <div id="app-view" hidden>
@@ -45,7 +45,7 @@
         <div class="section-heading">
           <div>
             <h2>Valutatore scambi</h2>
-            <p>Confronta giocatori delle due rose e crediti: il calcolo è immediato e trasparente.</p>
+            <p><strong>Stima orientata al valore fino a fine stagione</strong>: rendimento stagionale, minuti attesi, disponibilità/rischio infortuni e calendario residuo. Forma breve e prossime partite pesano poco.</p>
           </div>
           <div class="section-actions">
             <button id="trade-reset-button" class="btn btn-secondary" type="button">Azzera</button>
@@ -58,6 +58,7 @@
           <p id="trade-empty-admin" hidden><a class="btn btn-primary" href="admin.html">Vai al Pannello Super Admin per importare le rose</a></p>
         </div>
 
+        <div id="trade-data-info" class="alert" hidden></div>
         <div id="trade-app" hidden>
           <article class="card trade-teams-card">
             <div class="trade-teams-grid">
@@ -129,18 +130,20 @@
               <button id="trade-evaluate-button" class="btn btn-primary" type="button">Valuta scambio</button>
               <button id="trade-copy-button" class="btn btn-secondary" type="button">Copia riepilogo</button>
             </div>
+            <div id="trade-breakdown" class="trade-breakdown-wrap"></div>
             <hr>
             <h3>Come viene calcolato</h3>
             <ul class="trade-formula">
-              <li>Ogni giocatore vale la <strong>quotazione/valore presente nelle rose caricate</strong>; nessun coefficiente nascosto per ruolo.</li>
-              <li>I <strong>crediti valgono 1 a 1</strong> e si sommano al valore ricevuto da ciascuna squadra.</li>
-              <li>Le percentuali sono la quota del valore totale ricevuto da ciascun lato.</li>
-              <li>Verdetto: differenza fino a <strong>5 punti percentuali</strong> = equilibrato; fino a <strong>15</strong> = leggermente vantaggioso; oltre <strong>15</strong> = sbilanciato.</li>
-              <li>Il conguaglio consigliato è la differenza di valore arrotondata in crediti, da aggiungere al lato che riceve meno.</li>
+              <li><strong>Valore stagionale</strong> = 45% costo acquisto + 55% valore del rendimento stagionale stimato (minuti/titolarità attesi da qui a fine stagione, gol/assist o clean sheet/parate, cartellini; con pochi minuti la produzione viene ridimensionata verso la media di ruolo, così un exploit breve non fa esplodere il valore). Non è la fantamedia ufficiale: è un rendimento stimato da dati fattuali pubblici.</li>
+              <li><strong>Disponibilità e rischio infortuni</strong>: la penalità è proporzionata alle giornate residue perse e all'incertezza del rientro (un'assenza breve o una squalifica di 1 giornata incidono poco; un out lungo pesa molto). Rischio infortuni alto −6%, moderato −3%, solo con evidenze; se lo storico non è disponibile è scritto "Dati insufficienti".</li>
+              <li><strong>Calendario</strong>: calendario residuo fino a ±5%; aggiustamento breve termine sulle prossime 5 partite fino a ±3,5%. Contano di più valore stagionale e minuti attesi.</li>
+              <li>I <strong>crediti valgono 1 a 1</strong>. Verdetto: differenza fino a 5 punti percentuali = equilibrato; fino a 15 = leggermente vantaggioso; oltre 15 = sbilanciato. Il conguaglio consigliato pareggia i valori stimati.</li>
+              <li>Giocatori senza dati attuali abbinati: valore = costo acquisto, con badge esplicito e nessun fattore inventato.</li>
             </ul>
+            <p class="muted">Fonti dati: statistiche stagionali da dataset pubblico Kaggle (snapshot fattuale), calendario Serie A da openfootball (CC0), disponibilità/rischio da snapshot fattuali con fonte e data nel dettaglio giocatore, correggibili dal Super Admin. Le quotazioni ufficiali Fantacalcio.it (QA/FVM) non sono importate automaticamente per termini d'uso/account: per l'approfondimento di attualità usa <a href="https://www.fantacalcio.it" target="_blank" rel="noopener">Fantacalcio.it</a> e <a href="https://www.soccernews.com/soccer-stats/serie-a/injuries-suspensions/" target="_blank" rel="noopener">elenco infortunati/squalificati</a>.</p>
             <div class="alert alert-warning">
-              <strong>Valutazione orientativa e non vincolante.</strong>
-              Non considera forma, infortuni, calendario, titolarità o esigenze di rosa. La decisione resta alle squadre e alle regole ufficiali della lega: questo strumento non propone né registra scambi.
+              <strong>Valutazione orientativa e non vincolante, orientata al valore fino a fine stagione.</strong>
+              Non sostituisce le quotazioni ufficiali né considera esigenze di rosa o trattative. La decisione resta alle squadre e alle regole ufficiali della lega: questo strumento non propone né registra scambi.
             </div>
           </article>
         </div>
@@ -161,6 +164,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="config.js?v=4"></script>
   <script src="supabase.js?v=4"></script>
-  <script src="script.js?v=6"></script>
+  <script src="trade-model.js?v=1"></script>
+  <script src="script.js?v=7"></script>
 </body>
 </html>

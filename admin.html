@@ -7,7 +7,7 @@
   <title>FANTA CASTRONUOVO | Pannello Super Admin</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body data-page="admin">
   <div id="app-view" hidden>
@@ -138,6 +138,51 @@
           <div id="roster-summary" class="compact-list"></div>
         </article>
 
+
+        <article class="card">
+          <div class="card-heading">
+            <h3>Fattori Valutatore scambi v2</h3>
+            <button id="trade-sync-button" class="btn btn-primary" type="button">Aggiorna fattori (statistiche + calendario)</button>
+          </div>
+          <p class="muted">Aggiorna in place statistiche stagionali e calendario da fonti pubbliche lecite (dataset Kaggle, openfootball CC0). Disponibilità e rischio infortuni non vengono sovrascritti: correggili qui sotto quando cambiano le notizie. Storage leggero: solo ultimo stato dei 200 giocatori.</p>
+          <div id="trade-admin-summary" class="compact-list"></div>
+          <hr>
+          <h3>Disponibilità e rischio infortuni</h3>
+          <form id="availability-form">
+            <label for="availability-player">Giocatore in rosa</label>
+            <select id="availability-player"></select>
+            <div class="form-row">
+              <div><label for="availability-status">Stato</label>
+                <select id="availability-status">
+                  <option value="ok">Disponibile</option>
+                  <option value="dubbio">In dubbio</option>
+                  <option value="out">Out (infortunato/assente)</option>
+                  <option value="squalificato">Squalificato</option>
+                </select></div>
+              <div><label for="availability-missed">Giornate residue stimate da saltare</label>
+                <input id="availability-missed" type="number" min="0" max="38" step="0.5" value="0"></div>
+            </div>
+            <div class="form-row">
+              <div><label for="availability-return">Rientro stimato (testo breve)</label>
+                <input id="availability-return" type="text" placeholder="Es. in dubbio 19ª / fine gennaio"></div>
+              <div><label for="availability-risk">Rischio infortuni</label>
+                <select id="availability-risk">
+                  <option value="basso">Basso</option>
+                  <option value="moderato">Moderato</option>
+                  <option value="alto">Alto</option>
+                  <option value="dati_insufficienti">Dati insufficienti</option>
+                </select></div>
+            </div>
+            <label for="availability-note">Nota fattuale breve (tipo infortunio se noto)</label>
+            <input id="availability-note" type="text" placeholder="Es. Lesione bicipite femorale dx">
+            <label for="availability-risk-note">Motivazione rischio (evidenze, non etichette)</label>
+            <input id="availability-risk-note" type="text" placeholder="Es. Intervento al menisco, assenza lunga / storico non disponibile">
+            <label for="availability-source">Fonte URL</label>
+            <input id="availability-source" type="url" placeholder="https://…">
+            <div class="button-row"><button class="btn btn-primary" type="submit">Salva disponibilità</button></div>
+          </form>
+        </article>
+
         <article class="card">
           <div class="card-heading">
             <h3>Registro attività</h3>
@@ -207,6 +252,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="config.js?v=4"></script>
   <script src="supabase.js?v=4"></script>
-  <script src="script.js?v=6"></script>
+  <script src="trade-model.js?v=1"></script>
+  <script src="script.js?v=7"></script>
 </body>
 </html>

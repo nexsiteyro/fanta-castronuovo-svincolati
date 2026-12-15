@@ -157,6 +157,14 @@ In Supabase → SQL Editor:
    `team_credits` per il Valutatore scambi, con RLS: lettura per le
    squadre attive, scrittura solo Super Admin, e RPC atomica
    `import_rosters`).
+4. Esegui tutto `supabase/scambi-v2.sql` (fattori rest-of-season:
+   `roster_player_factors`, `player_availability`, `data_sync_log`;
+   storage leggero, solo ultimo stato dei 200 giocatori) e deploya
+   l'Edge Function `trade-factors-sync`. Lo snapshot iniziale è in
+   `data/trade-factors.json`; il pulsante Super Admin "Aggiorna fattori"
+   aggiorna statistiche (dataset pubblico Kaggle) e calendario
+   (openfootball, CC0) in place. Disponibilità/rischio infortuni si
+   correggono dall'editor nel Pannello Super Admin.
 
 `schema.sql` crea `profiles`, `players`, `interests` (con vincolo
 `UNIQUE(player_id, admin_id)`), `market_settings` (riga singola, mercato
@@ -276,14 +284,31 @@ caricare. Nessun repository è stato pubblicato automaticamente.
 - Pulsante "Scarica immagine interessi" in Dashboard e Classifica: genera
   un PNG verticale da 1080 px con riepilogo per ruolo e per squadra,
   statistiche, data di generazione e nota sulla preferenza non vincolante.
-- Valutatore scambi (`scambi.html`): la squadra loggata è bloccata come
-  una delle due parti (il Super Admin può scegliere entrambe), i giocatori
-  sono selezionabili solo dalle rose reali caricate e i crediti valgono
-  1 a 1. Mostra valori ricevuti, percentuali, verdetto (equilibrato fino
-  a 5 punti percentuali di differenza, leggermente vantaggioso fino a 15,
-  sbilanciato oltre), conguaglio consigliato in crediti, crediti residui
-  stimati dopo lo scambio se noti e riepilogo copiabile per il gruppo.
-  Finché le rose non sono caricate mostra uno stato vuoto chiaro.
+- Valutatore scambi v2 (`scambi.html`, modello in `trade-model.js`,
+  test in `tests/trade-model.test.js`): **stima orientata al valore
+  fino a fine stagione**. Valore stagionale = 45% costo acquisto + 55%
+  rendimento stagionale stimato (minuti/titolarità attesi residui,
+  gol/assist o clean sheet/parate, cartellini, shrinkage per pochi
+  minuti; scala di ruolo calibrata sulla distribuzione dei costi:
+  somma valori stimati ≈ somma costi). Disponibilità penalizzata in
+  proporzione alle giornate residue perse (squalifica/assenza breve:
+  impatto minimo; out lungo: forte), rischio infortuni testuale
+  Basso/Moderato/Alto/Dati insufficienti con motivazione e fonte
+  (alto −6%, moderato −3%, fascia più larga), calendario residuo
+  ±5% e prossime 5 partite ±3,5% (forma breve secondaria). Scomposizione
+  per giocatore, badge OUT/DUBBIO/SQUALIFICATO/RISCHIO ALTO, riepilogo
+  copiabile con avvisi e data dati. La squadra loggata è bloccata
+  (Super Admin sceglie entrambe), solo giocatori in rosa, crediti 1 a 1,
+  verdetto 5/15 punti percentuali e conguaglio come prima.
+  Fonti: statistiche da dataset pubblico Kaggle (snapshot fattuale
+  14/12/2026), calendario openfootball CC0, disponibilità da snapshot
+  fattuali SoccerNews/TuttoFantacalcio 15/12/2026 + editor Super Admin.
+  Quotazioni ufficiali Fantacalcio.it (QA/FVM) NON importate
+  automaticamente (termini/account): solo link di approfondimento.
+  Aggiornamento: pulsante Super Admin via Edge Function
+  `trade-factors-sync` (nessuna chiave nel frontend); cron automatico
+  non attivo perché richiederebbe di conservare una credenziale di
+  servizio per la chiamata schedulata.
 - Importazione rose dal Pannello Super Admin con CSV
   `Squadra,Giocatore,Ruolo,Club,Quotazione` e colonna facoltativa
   `CreditiResidui`: sostituzione integrale e atomica tramite RPC

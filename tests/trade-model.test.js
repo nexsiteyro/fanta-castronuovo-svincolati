@@ -1,0 +1,71 @@
+"use strict";
+/* Test Node: node tests/trade-model.test.js */
+const assert = require("assert");
+const model = require("../trade-model.js");
+const snap = require("../data/trade-factors.json");
+const byName = {};
+snap.players.forEach((p) => { byName[p.roster_name] = p; });
+const est = (name, cost, role, avOverride) => model.estimatePlayerValue({
+  cost, role, factor: byName[name],
+  availability: avOverride || byName[name].availability, remainingRounds: 23
+});
+let n = 0; const ok = (cond, msg) => { assert(cond, msg); n++; console.log("ok -", msg); };
+
+// Copertura matching snapshot
+ok(snap.players.length === 200, "snapshot 200 giocatori");
+ok(snap.players.filter((p) => !p.stats_present).length === 5, "5 zero-minuti noti, identita' abbinata");
+ok(snap.players.every((p) => p.club), "club presente per tutti i 200");
+
+// Non abbinato: valore = costo
+const un = model.estimatePlayerValue({ cost: 37, role: "A", factor: null });
+ok(un.value === 37 && !un.matched, "non abbinato: valore=costo, badge");
+
+// Esempio reale Ramos G. vs Pulisic
+const ramos = est("Ramos G.", 106, "A"), pulisic = est("Pulisic", 40, "C");
+console.log("Ramos G.", ramos.value, "Pulisic", pulisic.value, "conguaglio", Math.abs(ramos.value - pulisic.value));
+ok(ramos.value > pulisic.value, "Ramos G. stimato sopra Pulisic");
+ok(ramos.value < 106, "Ramos G. sotto il costo (3 gol, rendimento sotto attese)");
+
+// Infortunato/squalificato reale in rosa
+const comuzzo = est("Comuzzo", 4, "D");
+const comuzzoOk = est("Comuzzo", 4, "D", { status: "ok", missed_rounds: 0, risk_level: "dati_insufficienti" });
+ok(comuzzo.value >= comuzzoOk.value - 1, "squalifica 1 giornata: impatto minimo");
+const locatelli = est("Locatelli", 1, "C");
+ok(byName["Locatelli"].availability.risk_level === "alto", "Locatelli rischio ALTO con evidenza");
+ok(locatelli.availabilityMultiplier < 0.65, "out lungo: penalita' forte disponibilita'");
+
+// Forte con infortunio breve non crolla
+const rab = est("Rabiot", 93, "C");
+const rabOk = est("Rabiot", 93, "C", { status: "ok", missed_rounds: 0, risk_level: "dati_insufficienti" });
+ok(rab.value >= rabOk.value * 0.9, "infortunio breve (1 giornata): niente crollo");
+
+// Exploit pochi minuti non esplode (shrinkage)
+const exploit = model.estimatePlayerValue({ cost: 1, role: "A", remainingRounds: 23,
+  factor: { mp: 2, starts: 0, minutes: 60, goals: 2, assists: 0, yellow: 0, red: 0,
+    team_ga_pg: 1.3, rest_ease: 0, next_ease: 0, stats_present: true },
+  availability: { status: "ok", missed_rounds: 0, risk_level: "dati_insufficienti" } });
+ok(exploit.value < 25, "exploit 60 minuti/2 gol: valore contenuto (" + exploit.value + ")");
+
+// Calendario facile/difficile limitato
+const base = { mp: 15, starts: 15, minutes: 1300, goals: 5, assists: 3, yellow: 1, red: 0,
+  team_ga_pg: 1.2, stats_present: true };
+const easy = model.estimatePlayerValue({ cost: 50, role: "A", remainingRounds: 23,
+  factor: { ...base, rest_ease: 1, next_ease: 1 },
+  availability: { status: "ok", missed_rounds: 0, risk_level: "basso" } });
+const hard = model.estimatePlayerValue({ cost: 50, role: "A", remainingRounds: 23,
+  factor: { ...base, rest_ease: -1, next_ease: -1 },
+  availability: { status: "ok", missed_rounds: 0, risk_level: "basso" } });
+ok(easy.value > hard.value && easy.value / hard.value < 1.2,
+  "calendario: effetto presente ma limitato (" + hard.value + " vs " + easy.value + ")");
+
+// Out stagione finita penalizzato forte
+const seasonOut = est("Rabiot", 93, "C",
+  { status: "out", missed_rounds: 23, return_label: "stagione finita", risk_level: "alto", risk_note: "test" });
+ok(seasonOut.value < rabOk.value * 0.3, "out fino a fine stagione: penalita' forte");
+
+// Rischio alto: fascia piu' larga
+const rabAlto = est("Rabiot", 93, "C", { status: "ok", missed_rounds: 0, risk_level: "alto", risk_note: "test" });
+ok((rabAlto.rangeHigh - rabAlto.rangeLow) / rabAlto.value > 0.3,
+  "rischio alto: fascia confidenza piu' larga");
+
+console.log("\n" + n + " test superati");
