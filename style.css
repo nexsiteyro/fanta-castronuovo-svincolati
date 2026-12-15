@@ -1,4 +1,4 @@
-/* FANTA CASTRONUOVO - Portale Mercato Svincolati
+/* PORTALE INTERATTIVO FANTA CASTRONUOVO
    Identita visiva dal CSS ufficiale FANTA CASTRONUOVO 2026/2027.
    Font Google rimossi su richiesta: stack con fallback di sistema.
    Per self-hostare i font, vedi README (assets/fonts/ + @font-face locale). */
@@ -377,3 +377,43 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 .trade-credit-row small{display:block;color:var(--muted);font-weight:600}
 .trade-credit-available{font-family:var(--display);font-size:1.45rem;font-weight:700;color:var(--ink);white-space:nowrap}
 @media (max-width:640px){.trade-credits-list{grid-template-columns:1fr}}
+
+/* Portale Interattivo: stato sistema + Home organizzata */
+.system-status-badge{display:inline-flex;align-items:center;gap:.5rem;font-size:.86rem;font-weight:800;border-radius:999px;padding:.42rem .78rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;white-space:nowrap}
+.system-status-dot{flex:0 0 auto;width:11px;height:11px;border-radius:50%;background:#f5c542;box-shadow:0 0 0 4px rgba(245,197,66,.18)}
+.system-status-badge.is-ok{background:rgba(0,146,70,.28);border-color:rgba(74,222,128,.85);color:#dcfce7}
+.system-status-badge.is-ok .system-status-dot{background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.22)}
+.system-status-badge.is-error{background:rgba(206,43,55,.3);border-color:rgba(248,113,113,.9);color:#fee2e2}
+.system-status-badge.is-error .system-status-dot{background:#ef4444;box-shadow:0 0 0 4px rgba(239,68,68,.22)}
+.home-system-status{display:flex;align-items:center;gap:1rem;margin-bottom:1rem;border-left:6px solid #f5c542;background:#fffbeb}
+.home-system-status .system-status-dot{width:18px;height:18px}
+.home-system-status h3{margin:0;font-size:1.9rem}
+.home-system-status p{margin:.15rem 0 0;color:var(--text-2)}
+.home-system-status.is-ok{border-left-color:#16a34a;background:#e7f6ec}
+.home-system-status.is-ok h3{color:#116b35}
+.home-system-status.is-ok .system-status-dot{background:#16a34a;box-shadow:0 0 0 6px rgba(22,163,74,.16)}
+.home-system-status.is-error{border-left-color:#ce2b37;background:#fdecec}
+.home-system-status.is-error h3{color:#8c1d26}
+.home-system-status.is-error .system-status-dot{background:#ce2b37;box-shadow:0 0 0 6px rgba(206,43,55,.16)}
+.stat-value.is-market-open{color:#116b35}
+.stat-value.is-market-closed{color:#8c1d26}
+.home-area{margin:1.6rem 0}
+.home-area-heading{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:.8rem}
+.home-area-heading h3{margin:0;font-size:2rem}
+.home-area-heading p{margin:0;color:var(--muted)}
+.home-action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.home-action-card{display:flex;flex-direction:column;gap:.35rem;min-height:132px;text-align:left;text-decoration:none;color:var(--text);font:inherit;cursor:pointer;border-top:4px solid var(--royal);transition:transform .15s ease,box-shadow .15s ease}
+.home-action-card:hover{transform:translateY(-2px);box-shadow:var(--shadow);color:var(--text)}
+.home-action-card strong{font-family:var(--display);font-size:1.65rem;line-height:1.05;text-transform:uppercase;color:var(--ink)}
+.home-action-card span{color:var(--text-2)}
+.home-action-grid-admin{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:1rem}
+.home-activity-card{margin-top:1rem}
+.home-formation-link-card{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;border-top:4px solid var(--gold);margin-bottom:1rem}
+.home-formation-link-card h3{margin-bottom:.3rem}
+.home-formation-link-card p{margin:0}
+@media (max-width:900px){
+  .home-action-grid{grid-template-columns:1fr}
+  .home-action-card{min-height:0}
+  .home-system-status{align-items:flex-start}
+  .system-status-badge{white-space:normal}
+}

@@ -1,5 +1,5 @@
 "use strict";
-/* FANTA CASTRONUOVO - Portale Mercato Svincolati
+/* PORTALE INTERATTIVO FANTA CASTRONUOVO
    Frontend vanilla. I permessi reali sono imposti da RLS lato Supabase:
    i controlli qui servono solo a mostrare/nascondere le azioni. */
 
@@ -12,13 +12,14 @@ const state = {
   confirmResolve: null, promptResolve: null, busy: false,
   rosterPlayers: [], teamCredits: [], rostersAvailable: false,
   tradeFactors: [], tradeAvailability: [], factorsAvailable: false, lastSync: null, lineupStatus: [],
-  tradeInitialized: false, lastTradeResult: null, loadSequence: 0
+  tradeInitialized: false, lastTradeResult: null, loadSequence: 0,
+  systemStatus: "loading", lastFormation: null
 };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-const PAGE_FILES = { dashboard: "dashboard.html", players: "svincolati.html", ranking: "classifica.html", trades: "scambi.html", lineup: "probabili.html", admin: "admin.html" };
+const PAGE_FILES = { dashboard: "dashboard.html", players: "svincolati.html", ranking: "classifica.html", trades: "scambi.html", lineup: "probabili.html", formation: "formazione.html", admin: "admin.html" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -131,13 +132,35 @@ function centerActiveNav() {
   const left = active.offsetLeft - Math.max(0, (nav.clientWidth - active.offsetWidth) / 2);
   nav.scrollTo({ left: Math.max(0, left), behavior: "auto" });
 }
+function renderSystemStatus() {
+  const labels = {
+    loading: "Verifica sistema…",
+    ok: "Sistema operativo funzionante",
+    error: "Sistema non disponibile"
+  };
+  const label = labels[state.systemStatus] || labels.loading;
+  const badge = $("#system-status-badge");
+  if (badge) {
+    badge.className = "system-status-badge is-" + state.systemStatus;
+    const text = $("#system-status-text");
+    if (text) text.textContent = label;
+  }
+  const home = $("#home-system-status");
+  if (home) {
+    home.className = "card home-system-status is-" + state.systemStatus;
+    const title = $("#home-system-status-title");
+    if (title) title.textContent = label;
+  }
+}
+function setSystemStatus(status) {
+  state.systemStatus = status;
+  renderSystemStatus();
+}
 function renderHeader() {
   if (!state.profile || !$("#current-team")) return;
   $("#current-team").textContent = state.profile.team_name || state.profile.username;
   $("#current-role").textContent = isSuperAdmin() ? "Super Admin" : "Admin squadra";
-  const badge = $("#market-badge");
-  badge.textContent = marketOpen() ? "Mercato: APERTO" : "Mercato: CHIUSO";
-  badge.className = "market-badge " + (marketOpen() ? "is-open" : "is-closed");
+  renderSystemStatus();
   const navAdmin = $("#nav-admin"); if (navAdmin) navAdmin.hidden = !isSuperAdmin();
   requestAnimationFrame(centerActiveNav);
   const adminState = $("#admin-market-state");
@@ -165,26 +188,35 @@ function renderActivityInto(el, items) {
 }
 function renderDashboard() {
   if (!$("#stat-players")) return;
-  const ranked = rankedPlayers();
-  const top = ranked.find((r) => r.count > 0);
+  renderSystemStatus();
+  const marketState = $("#stat-market-state");
+  if (marketState) {
+    marketState.textContent = marketOpen() ? "APERTO" : "CHIUSO";
+    marketState.className = "stat-value stat-value-name " +
+      (marketOpen() ? "is-market-open" : "is-market-closed");
+  }
   $("#stat-players").textContent = state.players.length;
   $("#stat-my-interests").textContent = state.profile
     ? state.interests.filter((i) => i.admin_id === state.profile.id).length : 0;
   $("#stat-total-interests").textContent = state.interests.length;
-  $("#stat-top-player").textContent = top ? top.player.name : "—";
-  $("#stat-top-player-note").textContent = top
-    ? top.count + (top.count === 1 ? " squadra interessata" : " squadre interessate")
-    : "Nessun interesse registrato";
-  $("#dashboard-subtitle").textContent = marketOpen()
-    ? "Mercato aperto: puoi manifestare o ritirare i tuoi interessi."
-    : "Mercato chiuso: puoi consultare gli svincolati, gli interessi non sono modificabili.";
-  const topList = ranked.filter((r) => r.count > 0).slice(0, 5);
-  $("#dashboard-top-list").innerHTML = topList.length ? topList.map((r) =>
-    '<div class="compact-row"><div><strong>' + escapeHtml(r.player.name) + '</strong><br><small>' +
-    escapeHtml(ROLE_NAMES[r.player.role] || r.player.role) + " · " + escapeHtml(r.player.team) +
-    '</small></div><span class="interest-count">' + r.count + "</span></div>"
-  ).join("") : '<div class="empty-state"><p>Nessun interesse registrato.</p></div>';
-  renderActivityInto($("#activity-list"), state.activity.slice(0, 10));
+  const updated = typeof tradeDataUpdatedAt === "function" ? tradeDataUpdatedAt() : null;
+  const updatedEl = $("#home-data-updated");
+  if (updatedEl) {
+    updatedEl.textContent = state.systemStatus === "ok"
+      ? "Dati caricati correttamente" +
+        (updated ? " · fattori aggiornati il " + formatDate(updated) + "." : ".")
+      : state.systemStatus === "error"
+        ? "Caricamento non riuscito: ricarica la pagina o riprova tra poco."
+        : "Caricamento dei dati in corso.";
+  }
+  const adminSection = $("#home-admin-section");
+  if (adminSection) adminSection.hidden = !isSuperAdmin();
+  if (isSuperAdmin()) {
+    renderActivityInto($("#home-activity-list"), state.activity.slice(0, 10));
+  } else {
+    const homeActivity = $("#home-activity-list");
+    if (homeActivity) homeActivity.innerHTML = "";
+  }
 }
 function filteredPlayers() {
   const q = normalizeKey(state.search);
@@ -289,7 +321,7 @@ function renderAdmin() {
 }
 function renderAll() {
   renderHeader(); renderDashboard(); renderPlayers(); renderRanking(); renderAdmin();
-  renderRosterAdmin(); renderTradeAdmin(); renderTrades(); renderProbabili();
+  renderRosterAdmin(); renderTradeAdmin(); renderTrades(); renderProbabili(); renderFormazione();
   const pm = $("#player-modal");
   if (state.modalPlayerId && pm && !pm.hidden) fillPlayerModal(state.modalPlayerId);
 }
@@ -309,53 +341,67 @@ async function loadProfile() {
 }
 async function loadAll() {
   const loadId = ++state.loadSequence;
-  const [players, interests, profiles, market, activity] = await Promise.all([
-    sb.from("players").select("*").order("name", { ascending: true }),
-    sb.from("interests").select("*").order("created_at", { ascending: true }),
-    sb.from("profiles").select("*").order("team_name", { ascending: true }),
-    sb.from("market_settings").select("*").eq("id", 1).single(),
-    sb.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(100)
-  ]);
-  if (loadId !== state.loadSequence) return; /* caricamento superato */
-  for (const result of [players, interests, profiles, market, activity]) {
-    if (result.error) throw result.error;
+  try {
+    const activityQuery = isSuperAdmin()
+      ? sb.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(100)
+      : Promise.resolve({ data: [], error: null });
+    const [players, interests, profiles, market, activity] = await Promise.all([
+      sb.from("players").select("*").order("name", { ascending: true }),
+      sb.from("interests").select("*").order("created_at", { ascending: true }),
+      sb.from("profiles").select("*").order("team_name", { ascending: true }),
+      sb.from("market_settings").select("*").eq("id", 1).single(),
+      activityQuery
+    ]);
+    if (loadId !== state.loadSequence) return; /* caricamento superato */
+    for (const result of [players, interests, profiles, market, activity]) {
+      if (result.error) throw result.error;
+    }
+    state.players = players.data || [];
+    state.interests = interests.data || [];
+    state.profiles = profiles.data || [];
+    state.market = market.data || { is_open: false };
+    state.activity = isSuperAdmin() ? (activity.data || []) : [];
+    const [rosterPlayers, teamCredits, tradeFactors, tradeAvailability, syncLog, lineupStatus] = await Promise.all([
+      sb.from("roster_players").select("*").order("name", { ascending: true }),
+      sb.from("team_credits").select("*"),
+      sb.from("roster_player_factors").select("*"),
+      sb.from("player_availability").select("*"),
+      sb.from("data_sync_log").select("*").order("id", { ascending: false }).limit(1),
+      sb.from("lineup_status").select("*")
+    ]);
+    if (loadId !== state.loadSequence) return; /* caricamento superato */
+    if (tradeFactors.error || tradeAvailability.error) {
+      state.tradeFactors = []; state.tradeAvailability = []; state.factorsAvailable = false;
+    } else {
+      state.tradeFactors = tradeFactors.data || [];
+      state.tradeAvailability = tradeAvailability.data || [];
+      state.factorsAvailable = state.tradeFactors.length > 0;
+    }
+    state.lastSync = (!syncLog.error && syncLog.data && syncLog.data[0]) || null;
+    /* RLS: un account squadra riceve solo gli stati della propria rosa. */
+    state.lineupStatus = lineupStatus.error ? [] : (lineupStatus.data || []);
+    if (rosterPlayers.error || teamCredits.error) {
+      /* Tabelle rose non ancora create: il portale resta funzionante e il
+         valutatore mostra lo stato vuoto. */
+      state.rosterPlayers = [];
+      state.teamCredits = [];
+      state.rostersAvailable = false;
+    } else {
+      state.rosterPlayers = rosterPlayers.data || [];
+      state.teamCredits = teamCredits.data || [];
+      state.rostersAvailable = true;
+    }
+    const secondaryOk = !rosterPlayers.error && !teamCredits.error &&
+      !tradeFactors.error && !tradeAvailability.error && !lineupStatus.error;
+    setSystemStatus(secondaryOk ? "ok" : "error");
+    renderAll();
+  } catch (error) {
+    if (loadId === state.loadSequence) {
+      setSystemStatus("error");
+      renderDashboard();
+    }
+    throw error;
   }
-  state.players = players.data || [];
-  state.interests = interests.data || [];
-  state.profiles = profiles.data || [];
-  state.market = market.data || { is_open: false };
-  state.activity = activity.data || [];
-  const [rosterPlayers, teamCredits, tradeFactors, tradeAvailability, syncLog, lineupStatus] = await Promise.all([
-    sb.from("roster_players").select("*").order("name", { ascending: true }),
-    sb.from("team_credits").select("*"),
-    sb.from("roster_player_factors").select("*"),
-    sb.from("player_availability").select("*"),
-    sb.from("data_sync_log").select("*").order("id", { ascending: false }).limit(1),
-    sb.from("lineup_status").select("*")
-  ]);
-  if (loadId !== state.loadSequence) return; /* caricamento superato */
-  if (tradeFactors.error || tradeAvailability.error) {
-    state.tradeFactors = []; state.tradeAvailability = []; state.factorsAvailable = false;
-  } else {
-    state.tradeFactors = tradeFactors.data || [];
-    state.tradeAvailability = tradeAvailability.data || [];
-    state.factorsAvailable = state.tradeFactors.length > 0;
-  }
-  state.lastSync = (!syncLog.error && syncLog.data && syncLog.data[0]) || null;
-  /* RLS: un account squadra riceve solo gli stati della propria rosa. */
-  state.lineupStatus = lineupStatus.error ? [] : (lineupStatus.data || []);
-  if (rosterPlayers.error || teamCredits.error) {
-    /* Tabelle rose non ancora create: il portale resta funzionante e il
-       valutatore mostra lo stato vuoto. */
-    state.rosterPlayers = [];
-    state.teamCredits = [];
-    state.rostersAvailable = false;
-  } else {
-    state.rosterPlayers = rosterPlayers.data || [];
-    state.teamCredits = teamCredits.data || [];
-    state.rostersAvailable = true;
-  }
-  renderAll();
 }
 function scheduleReload() {
   clearTimeout(state.reloadTimer);
@@ -370,7 +416,8 @@ function subscribeRealtime() {
   const badge = $("#connection-badge");
   badge.textContent = "Realtime: connessione…";
   let channel = sb.channel("fanta-market");
-  const tables = ["interests", "players", "market_settings", "activity_logs", "profiles"];
+  const tables = ["interests", "players", "market_settings", "profiles"];
+  if (isSuperAdmin()) tables.push("activity_logs");
   if (state.rostersAvailable) tables.push("roster_players", "team_credits");
   if (state.factorsAvailable) tables.push("roster_player_factors", "player_availability");
   tables.forEach((table) => {
@@ -378,9 +425,13 @@ function subscribeRealtime() {
       { event: "*", schema: "public", table }, scheduleReload);
   });
   state.realtimeChannel = channel.subscribe((status) => {
-    if (status === "SUBSCRIBED") badge.textContent = "Realtime: attivo";
-    else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+    if (status === "SUBSCRIBED") {
+      badge.textContent = "Realtime: attivo";
+      if (state.systemStatus !== "error") setSystemStatus("ok");
+    } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
       badge.textContent = "Realtime: errore, riconnessione…";
+      setSystemStatus("error");
+      renderDashboard();
       toast("Connessione in tempo reale interrotta: Supabase sta riprovando. Puoi ricaricare la pagina se non si ripristina.", "error");
     } else badge.textContent = "Realtime: " + status.toLowerCase();
   });
@@ -722,7 +773,7 @@ function createInterestsImageCanvas(source, scaleOverride) {
   ctx.textAlign = "left";
   ctx.fillStyle = GOLD;
   ctx.font = "700 24px " + BODY;
-  ctx.fillText("FANTA CASTRONUOVO  •  EDIZIONE 2026/2027", M, 38);
+  ctx.fillText("PORTALE INTERATTIVO FANTA CASTRONUOVO  •  2026/2027", M, 38);
   ctx.fillStyle = "#ffffff";
   ctx.font = "700 64px " + DISPLAY;
   ctx.fillText("MERCATO SVINCOLATI", M, 72);
@@ -1655,7 +1706,7 @@ function tradeSummaryText(result) {
   };
   const updated = tradeDataUpdatedAt();
   return [
-    "⚖️ VALUTATORE SCAMBI — FANTA CASTRONUOVO",
+    "⚖️ VALUTATORE SCAMBI — PORTALE INTERATTIVO FANTA CASTRONUOVO",
     "Stima orientata al valore fino a fine stagione (dati aggiornati il " +
       (updated ? formatDate(updated) : "—") + ")",
     "",
@@ -1840,23 +1891,46 @@ function lineupPlayerRow(x, roster) {
     (f && f.next_fixtures ? "<br><small>Prossima: " + escapeHtml(f.next_fixtures.split(";")[0]) + "</small>" : "") +
     '</div><span class="lineup-player-index is-' + x.semaphore + '">' + x.index + "</span></div>";
 }
+function lineupTeamIdForPage(prefix) {
+  let teamId = state.profile.id;
+  if (!isSuperAdmin()) return teamId;
+  const adminBox = $("#" + prefix + "-admin-team");
+  if (adminBox) adminBox.hidden = false;
+  const select = $("#" + prefix + "-team-select");
+  if (!select) return teamId;
+  const teams = tradeTeams().filter((team) => rosterForTeam(team.id).length);
+  const current = select.value;
+  select.innerHTML = teams.map((team) =>
+    '<option value="' + escapeHtml(team.id) + '">' + escapeHtml(team.team_name) + "</option>").join("");
+  if (teams.some((team) => team.id === current)) select.value = current;
+  return select.value || (teams[0] && teams[0].id) || teamId;
+}
+function computeLineup(teamId) {
+  const roster = rosterForTeam(teamId);
+  const model = window.FantaTradeModel;
+  if (!roster.length || !model) return null;
+  const inputs = roster.map((pl) => ({
+    name: pl.name, role: pl.role, factor: factorForPlayer(pl),
+    availability: availabilityForPlayer(pl), override: lineupOverrideFor(pl)
+  }));
+  const best = model.bestLineup(inputs);
+  const counts = { titolare: 0, ballottaggio: 0, panchina: 0, indisponibile: 0 };
+  best.scored.forEach((x) => { counts[x.category]++; });
+  return { roster, best, counts };
+}
+function lineupUpdatedText() {
+  const dates = state.lineupStatus.map((r) => r.updated_at).filter(Boolean).sort();
+  const updated = tradeDataUpdatedAt();
+  return "Dati aggiornati il " + (updated ? formatDate(updated) : "—") +
+    (dates.length ? " · correzioni probabili aggiornate il " + formatDate(dates[dates.length - 1]) + "." : ".");
+}
 function renderProbabili() {
   const groupsEl = $("#lineup-groups");
   if (!groupsEl || !state.profile) return;
-  const model = window.FantaTradeModel;
-  const adminBox = $("#lineup-admin-team");
+  const teamId = lineupTeamIdForPage("lineup");
   const editor = $("#lineup-editor");
-  let teamId = state.profile.id;
   if (isSuperAdmin()) {
-    if (adminBox) adminBox.hidden = false;
     if (editor) editor.hidden = false;
-    const select = $("#lineup-team-select");
-    const teams = tradeTeams().filter((t) => rosterForTeam(t.id).length);
-    const current = select.value;
-    select.innerHTML = teams.map((t) =>
-      '<option value="' + escapeHtml(t.id) + '">' + escapeHtml(t.team_name) + "</option>").join("");
-    if (teams.some((t) => t.id === current)) select.value = current;
-    teamId = select.value || (teams[0] && teams[0].id);
     const playerSelect = $("#lineup-player");
     if (playerSelect) {
       const previousTeamId = playerSelect.dataset.teamId || "";
@@ -1879,21 +1953,16 @@ function renderProbabili() {
         "Giocatore in rosa — " + teamNameById(teamId);
     }
   } else {
+    const adminBox = $("#lineup-admin-team");
     if (adminBox) adminBox.hidden = true;
     if (editor) editor.hidden = true;
   }
-  const roster = rosterForTeam(teamId);
-  if (!roster.length || !model) {
+  const computed = computeLineup(teamId);
+  if (!computed) {
     groupsEl.innerHTML = '<article class="card"><p class="muted">Rosa non ancora caricata.</p></article>';
     return;
   }
-  const inputs = roster.map((pl) => ({
-    name: pl.name, role: pl.role, factor: factorForPlayer(pl),
-    availability: availabilityForPlayer(pl), override: lineupOverrideFor(pl)
-  }));
-  const best = model.bestLineup(inputs);
-  const counts = { titolare: 0, ballottaggio: 0, panchina: 0, indisponibile: 0 };
-  best.scored.forEach((x) => { counts[x.category]++; });
+  const { roster, best, counts } = computed;
   $("#lineup-counts").innerHTML =
     [["titolare", "titolari probabili"], ["ballottaggio", "ballottaggi"],
      ["panchina", "panchina"], ["indisponibile", "indisponibili"]]
@@ -1906,31 +1975,99 @@ function renderProbabili() {
       " (" + rows.length + ")</h3>" +
       rows.map((x) => lineupPlayerRow(x, roster)).join("") + "</article>";
   }).join("");
-  $("#lineup-best-note").textContent = "Modulo " + best.module + " · " +
+  const updatedEl = $("#lineup-updated");
+  if (updatedEl) updatedEl.textContent = lineupUpdatedText();
+}
+function renderFormazione() {
+  const bestEl = $("#formation-best");
+  if (!bestEl || !state.profile) return;
+  const teamId = lineupTeamIdForPage("formation");
+  if (!isSuperAdmin()) {
+    const adminBox = $("#formation-admin-team");
+    if (adminBox) adminBox.hidden = true;
+  }
+  const computed = computeLineup(teamId);
+  if (!computed) {
+    bestEl.innerHTML = '<p class="muted">Rosa non ancora caricata.</p>';
+    state.lastFormation = null;
+    return;
+  }
+  const { roster, best } = computed;
+  state.lastFormation = { teamId, roster, best };
+  const roleLabels = { P: "Portieri", D: "Difensori", C: "Centrocampisti", A: "Attaccanti" };
+  $("#formation-best-note").textContent = "Modulo " + best.module + " · " +
     teamNameById(teamId) + " · scelti per indice personale, indisponibili evitati se ci sono alternative.";
-  $("#lineup-best").innerHTML = ["P", "D", "C", "A"].map((role) => {
+  bestEl.innerHTML = ["P", "D", "C", "A"].map((role) => {
     const rows = best.xi.filter((x) => x.role === role)
       .sort((a, b) => b.index - a.index);
     return "<h4>" + roleLabels[role] + "</h4>" +
       rows.map((x) => lineupPlayerRow(x, roster)).join("");
   }).join("");
-  $("#lineup-best-risks").innerHTML = best.risks.length
+  $("#formation-best-risks").innerHTML = best.risks.length
     ? '<p class="alert alert-warning">Rischi nell\'undici: ' +
       best.risks.map((x) => escapeHtml(x.player.name) + " (" + x.index + ", " +
         escapeHtml(x.category) + ")").join(", ") + ".</p>"
     : '<p class="muted">Nessun rischio evidente nell\'undici consigliato.</p>';
-  $("#lineup-alternatives").innerHTML = ["P", "D", "C", "A"].map((role) => {
+  $("#formation-alternatives").innerHTML = ["P", "D", "C", "A"].map((role) => {
     const rows = best.alternatives[role] || [];
     if (!rows.length) return "";
     return "<p><strong>" + role + ":</strong> " + rows.map((x) =>
       escapeHtml(x.player.name) + ' <span class="lineup-player-index is-' +
       x.semaphore + '">' + x.index + "</span>").join(" · ") + "</p>";
   }).join("");
-  const dates = state.lineupStatus.map((r) => r.updated_at).filter(Boolean).sort();
-  const updated = tradeDataUpdatedAt();
-  $("#lineup-updated").textContent =
-    "Dati aggiornati il " + (updated ? formatDate(updated) : "—") +
-    (dates.length ? " · correzioni probabili aggiornate il " + formatDate(dates[dates.length - 1]) + "." : ".");
+  const updatedEl = $("#formation-updated");
+  if (updatedEl) updatedEl.textContent = lineupUpdatedText();
+}
+function formationSummaryText() {
+  const current = state.lastFormation;
+  if (!current) return "";
+  const { teamId, roster, best } = current;
+  const roleLabels = { P: "Portieri", D: "Difensori", C: "Centrocampisti", A: "Attaccanti" };
+  const lines = [
+    "FORMAZIONE CONSIGLIATA — PORTALE INTERATTIVO FANTA CASTRONUOVO",
+    teamNameById(teamId) + " · Modulo " + best.module,
+    ""
+  ];
+  ["P", "D", "C", "A"].forEach((role) => {
+    lines.push(roleLabels[role] + ":");
+    best.xi.filter((x) => x.role === role)
+      .sort((a, b) => b.index - a.index)
+      .forEach((x) => {
+        const pl = roster.find((r) => r.name === x.player.name);
+        const f = pl ? factorForPlayer(pl) : null;
+        lines.push("• " + x.player.name + " — indice " + x.index +
+          (f && f.fantamedia !== null && f.fantamedia !== undefined
+            ? " · fantamedia " + String(f.fantamedia).replace(".", ",") : ""));
+      });
+    lines.push("");
+  });
+  if (best.risks.length) {
+    lines.push("Rischi: " + best.risks.map((x) =>
+      x.player.name + " (" + x.index + ", " + x.category + ")").join(", ") + ".");
+  }
+  lines.push(lineupUpdatedText());
+  return lines.join("\n");
+}
+async function copyFormationSummary() {
+  const text = formationSummaryText();
+  if (!text) { toast("Formazione non ancora disponibile.", "error"); return; }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    toast("Formazione copiata: incollala dove vuoi.", "success");
+  } catch (_) {
+    toast("Copia non riuscita in questo browser.", "error");
+  }
 }
 async function handleLineupSave(event) {
   event.preventDefault();
@@ -2769,6 +2906,8 @@ function bindEvents() {
     renderProbabili();
   });
   on("#lineup-form", "submit", handleLineupSave);
+  on("#formation-team-select", "change", renderFormazione);
+  on("#formation-copy-button", "click", copyFormationSummary);
   on("#trade-team-a", "change", handleTradeTeamChange);
   on("#trade-team-b", "change", handleTradeTeamChange);
   on("#trade-candidates", "click", (event) => {

@@ -155,10 +155,11 @@ create policy market_update_super on public.market_settings
   using (public.is_super_admin())
   with check (public.is_super_admin() and id = 1);
 
--- activity_logs: lettura per utenti attivi (attivita recenti in dashboard e
--- registro Super Admin). Nessun insert/update/delete diretto dal client:
--- scrivono solo trigger e funzioni security definer.
+-- activity_logs: registro accessi/azioni leggibile SOLO dal Super Admin.
+-- Le squadre generano log tramite trigger/log_login security definer ma
+-- non possono leggerli. Nessun insert/update/delete diretto dal client.
 drop policy if exists activity_select_active on public.activity_logs;
-create policy activity_select_active on public.activity_logs
+drop policy if exists activity_select_super_admin on public.activity_logs;
+create policy activity_select_super_admin on public.activity_logs
   for select to authenticated
-  using (public.is_active_user());
+  using (public.is_super_admin());

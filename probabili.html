@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="FANTA CASTRONUOVO - Probabili: indice di schierabilita per giocatore e miglior undici consigliato, privati">
-  <title>FANTA CASTRONUOVO | Probabili</title>
+  <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Probabili">
+  <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Probabili</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body data-page="lineup">
   <div id="app-view" hidden>
@@ -16,12 +16,12 @@
         <div class="header-brand brand">
           <img class="brand-logo" src="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png" alt="Fanta Castronuovo 2026/2027">
           <div>
-            <p class="header-eyebrow">FANTA CASTRONUOVO</p>
-            <p class="header-title">MERCATO SVINCOLATI</p>
+            <p class="header-eyebrow">PORTALE INTERATTIVO</p>
+            <p class="header-title">FANTA CASTRONUOVO</p>
           </div>
         </div>
         <div class="header-actions">
-          <span id="market-badge" class="market-badge">Mercato: …</span>
+          <span id="system-status-badge" class="system-status-badge is-loading" role="status" aria-live="polite"><span class="system-status-dot" aria-hidden="true"></span><span id="system-status-text">Verifica sistema…</span></span>
           <span id="connection-badge" class="connection-badge" title="Stato aggiornamenti in tempo reale">Realtime: …</span>
           <div class="header-team">
             <span id="current-team">—</span>
@@ -33,11 +33,12 @@
     </header>
     <div class="nav-shell">
       <nav class="main-nav container" aria-label="Navigazione principale">
-        <a class="nav-item" href="dashboard.html" data-view="dashboard">Dashboard</a>
+        <a class="nav-item" href="dashboard.html" data-view="dashboard">Home</a>
         <a class="nav-item" href="svincolati.html" data-view="players">Svincolati</a>
         <a class="nav-item" href="classifica.html" data-view="ranking">Classifica interessi</a>
         <a class="nav-item" href="scambi.html" data-view="trades">Valutatore scambi</a>
         <a class="nav-item is-active" href="probabili.html" data-view="lineup" aria-current="page">Probabili</a>
+        <a class="nav-item" href="formazione.html" data-view="formation">Formazione consigliata</a>
         <a id="nav-admin" class="nav-item" href="admin.html" data-view="admin" hidden>Pannello Super Admin</a>
       </nav>
     </div>
@@ -48,7 +49,7 @@
         <div class="section-heading">
           <div>
             <h2>Probabili: indice per giocatore</h2>
-            <p><strong>Privato</strong>: ogni giocatore della tua rosa ha il suo indice 0–100 con semaforo. Sotto trovi il miglior undici consigliato. Nessuna squadra vede rosa, indici o undici delle altre.</p>
+            <p><strong>Privato</strong>: ogni giocatore della tua rosa ha il suo indice 0–100 con semaforo. Nessuna squadra vede rosa o indici delle altre.</p>
           </div>
         </div>
         <div id="lineup-admin-team" class="card" hidden>
@@ -60,13 +61,9 @@
           <div id="lineup-counts" class="chip-list"></div>
         </article>
         <div id="lineup-groups"></div>
-        <article class="card lineup-best-card">
-          <h3>Miglior undici consigliato</h3>
-          <p class="muted" id="lineup-best-note">Caricamento…</p>
-          <div id="lineup-best"></div>
-          <div id="lineup-best-risks"></div>
-          <h4>Prime alternative in panchina</h4>
-          <div id="lineup-alternatives"></div>
+        <article class="card home-formation-link-card">
+          <div><h3>Formazione consigliata</h3><p class="muted">Il miglior undici ora ha una pagina dedicata.</p></div>
+          <a class="btn btn-primary" href="formazione.html">Apri formazione consigliata</a>
         </article>
         <details class="card trade-details">
           <summary>Perché? Dettagli e fonti</summary>
@@ -96,7 +93,7 @@
 
     <footer class="app-footer">
       <img class="footer-logo" src="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png" alt="Fanta Castronuovo 2026/2027">
-      <p>FANTA CASTRONUOVO — Portale Mercato Svincolati. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
+      <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
     </footer>
   </div>
 
@@ -110,6 +107,6 @@
   <script src="config.js?v=4"></script>
   <script src="supabase.js?v=4"></script>
   <script src="trade-model.js?v=5"></script>
-  <script src="script.js?v=15"></script>
+  <script src="script.js?v=16"></script>
 </body>
 </html>

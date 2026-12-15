@@ -1,8 +1,8 @@
-# FANTA CASTRONUOVO — Portale Mercato Svincolati
+# PORTALE INTERATTIVO FANTA CASTRONUOVO
 
-Portale privato per la gestione degli svincolati del FANTA CASTRONUOVO:
-le squadre accedono con le proprie credenziali, consultano gli svincolati,
-filtrano per ruolo, cercano giocatori e manifestano interesse in tempo reale.
+Portale privato delle squadre FANTA CASTRONUOVO: Home organizzata per aree,
+mercato svincolati, valutatore scambi, Probabili per singolo giocatore e
+Formazione consigliata privata. URL e repository restano invariati.
 Manifestare interesse **non** significa acquistare o assegnarsi un giocatore:
 il sistema raccoglie e mostra solo le preferenze delle squadre.
 
@@ -15,10 +15,12 @@ Pubblicabile su GitHub Pages.
 ```text
 fanta-castronuovo-svincolati/
 ├── index.html            (login, redirect a dashboard.html dopo accesso)
-├── dashboard.html
+├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
 ├── scambi.html           (valutatore scambi tra rose)
+├── probabili.html        (indice privato per giocatore)
+├── formazione.html       (miglior undici privato)
 ├── admin.html            (solo Super Admin)
 ├── style.css
 ├── script.js
@@ -37,6 +39,7 @@ fanta-castronuovo-svincolati/
     ├── players-template.csv
     ├── players-import.csv
     ├── cleanup-access-logs.sql
+    ├── registro-solo-super-admin.sql
     └── functions/
         └── admin-teams/
             └── index.ts
@@ -50,7 +53,7 @@ principale `#1f6fe5`, blu scuro pulsanti `#0f4fb8`, azzurro `#6aa8ff`,
 sfondo `#f3f6fb`, sezioni `#e8eef8`, testo `#0e1b33` / `#3a4863` /
 `#667590`, bordi `#d8e1ef`, oro `#c9a24a` / `#ecd28a`, verde italiano
 `#009246`, rosso italiano `#ce2b37`; header sticky blu istituzionale alto
-72px con blur, brand a sinistra, navigazione, stato mercato/squadra/esci a
+72px con blur, brand a sinistra, navigazione, stato sistema/squadra/esci a
 destra, striscia tricolore sotto l'header, card bianche con ombre leggere,
 pulsanti blu royal e dettagli dorati moderati.
 
@@ -188,8 +191,8 @@ Realtime → Publications) e controlla che `interests`, `players`,
 funzioni helper `is_super_admin()`, `is_active_user()` e
 `market_is_open()`:
 
-- utenti autenticati attivi leggono giocatori, profili, interessi, stato
-  mercato e attività recenti;
+- utenti autenticati attivi leggono giocatori, profili, interessi e stato
+  mercato; il registro accessi/azioni è leggibile solo dal Super Admin;
 - ogni Admin crea/elimina solo i propri interessi, solo a mercato aperto;
 - solo il Super Admin modifica giocatori, mercato e profili, e può
   resettare tutti gli interessi;
@@ -279,16 +282,27 @@ caricare. Nessun repository è stato pubblicato automaticamente.
 
 ## Funzionalità
 
+- `activity_logs` è leggibile solo dal Super Admin
+  (`supabase/registro-solo-super-admin.sql`): le squadre generano log tramite
+  trigger/`log_login()` security definer ma ricevono 0 righe in SELECT;
+  anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
+  solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente.
-- Dashboard con giocatori disponibili, miei interessi, totale interessi,
-  giocatore più richiesto e attività recenti in tempo reale.
+- Home (`dashboard.html`) organizzata per aree: stato sistema
+  “Sistema operativo funzionante” in verde con pallino quando i dati sono
+  caricati correttamente (rosso “Sistema non disponibile” in caso di errore),
+  stato reale mercato, svincolati disponibili, miei/totale interessi e data
+  aggiornamento fattori; card Mercato (Svincolati, Classifica interessi,
+  Scarica immagine interessi) e Strumenti squadra (Valutatore scambi,
+  Probabili, Formazione consigliata). Registro accessi/azioni e attività
+  recenti sono visibili solo al Super Admin.
 - Elenco svincolati con ricerca, filtri Tutti/P/D/C/A, ordinamento per
   nome, quotazione o numero di interessi.
 - Pulsante MANIFESTA INTERESSE / RIMUOVI INTERESSE, un solo interesse per
   squadra e giocatore, disabilitato a mercato chiuso.
 - Dettaglio giocatore con squadre interessate.
 - Classifica degli interessi aggiornata in tempo reale.
-- Pulsante "Scarica immagine interessi" in Dashboard e Classifica: genera
+- Pulsante "Scarica immagine interessi" in Home e Classifica: genera
   un PNG verticale da 1080 px con riepilogo per ruolo e per squadra,
   statistiche, data di generazione e nota sulla preferenza non vincolante.
 - Valutatore scambi (`scambi.html`, modello in `trade-model.js`, test in
@@ -361,8 +375,10 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   propria rosa, con indice di schierabilità 0–100 PER OGNI SINGOLO
   GIOCATORE (semaforo rosso <50, giallo 50–74, verde ≥75; 75%
   probabilità titolare + 25% rendimento), lista per ruolo ordinata
-  per indice e, sotto, "Miglior undici consigliato" con modulo reale,
-  rischi/ballottaggi e prime alternative. Nessun indice generale di
+  per indice. Il "Miglior undici consigliato" è nella pagina separata
+  Formazione consigliata (`formazione.html`), con modulo reale,
+  rischi/ballottaggi, prime alternative e pulsante Copia formazione.
+  Nessun indice generale di
   rosa protagonista, nessuna classifica pubblica. Probabilità titolare
   e indice personale sono stime derivate nel portale da titolarità/minuti
   stagionali osservati + disponibilità, con correzioni manuali Super
