@@ -346,3 +346,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 .lineup-player-index.is-giallo{background:#fff7e0;color:#7a5a12;border-color:var(--gold-l)}
 .lineup-player-index.is-rosso{background:#fdecec;color:#8c1d26;border-color:#f3c2c6}
 .lineup-best-card{border-top:4px solid var(--gold)}
+
+/* Crediti squadre pubblici agli account autenticati */
+.trade-credits-card{margin-bottom:1rem;border-top:4px solid var(--gold)}
+.trade-credits-card>summary{cursor:pointer;font-weight:800;color:var(--royal-d);font-size:1.05rem;padding:.25rem 0}
+.trade-credits-card p{margin:.6rem 0 .8rem}
+.trade-credits-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.trade-credit-row{display:flex;justify-content:space-between;gap:1rem;align-items:center;border:1px solid var(--line);border-radius:10px;padding:.55rem .75rem;background:#fbfcfe}
+.trade-credit-row small{display:block;color:var(--muted);font-weight:600}
+.trade-credit-available{font-family:var(--display);font-size:1.45rem;font-weight:700;color:var(--ink);white-space:nowrap}
+@media (max-width:640px){.trade-credits-list{grid-template-columns:1fr}}

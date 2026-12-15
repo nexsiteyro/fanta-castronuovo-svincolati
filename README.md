@@ -158,7 +158,10 @@ In Supabase → SQL Editor:
    squadre attive, scrittura solo Super Admin, e RPC atomica
    `import_rosters`).
 4. Esegui `supabase/probabili.sql` (indice schierabilità privato).
-5. Esegui tutto `supabase/scambi-v2.sql` (fattori rest-of-season:
+5. Esegui tutto `supabase/crediti-scambi.sql` (crediti attuali +
+   bonus gennaio; lettura pubblica per gli account autenticati attivi,
+   scrittura solo Super Admin, nessuna lettura anonima).
+6. Esegui tutto `supabase/scambi-v2.sql` (fattori rest-of-season:
    `roster_player_factors`, `player_availability`, `data_sync_log`;
    storage leggero, solo ultimo stato dei 200 giocatori) e deploya
    l'Edge Function `trade-factors-sync`. Lo snapshot iniziale è in
@@ -318,10 +321,13 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   BULFARO 202, CAZZ 159, FC MANCA 132, LUKANIA 182, MESSI MALEN 115).
   Il conguaglio consigliato è cappato alla disponibilità di chi paga
   (schema `supabase/crediti-scambi.sql`): se il pareggio teorico la
-  supera, mostra massimo pagabile e sbilancio residuo. Privacy
-  prudente: squadra vede i propri crediti esatti e residuo dopo lo
-  scambio; dell'avversaria solo fattibilità/massimo necessario via
-  RPC; Super Admin vede tutto.
+  supera, mostra massimo pagabile e sbilancio residuo. I crediti sono
+  pubblici nel portale per gli account autenticati attivi: nel
+  Valutatore si vedono attuali, +100 gennaio e disponibili della
+  propria squadra e dell'avversaria, più l'elenco compatto di tutte le
+  8 squadre in sezione chiusa; scrittura solo Super Admin e nessuna
+  esposizione anonima. Restano invece privati Probabili/indici e
+  consigli "Chi potresti scambiare".
   Provenienza: dati osservati (presenze, titolarità, minuti,
   gol/assist o clean sheet/parate, cartellini) da dataset pubblico
   Kaggle; calendario openfootball CC0; disponibilità/rischio da

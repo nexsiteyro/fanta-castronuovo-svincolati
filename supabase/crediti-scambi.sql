@@ -1,7 +1,9 @@
 -- FANTA CASTRONUOVO - Crediti disponibili per conguagli scambi
 -- Disponibili effettivi = crediti attuali dichiarati + bonus gennaio (+100).
--- Privacy: ogni squadra legge solo i propri crediti esatti; Super Admin tutto.
--- Per l'avversaria esiste solo RPC fattibilita'/massimo pagabile necessario.
+-- I crediti sono pubblici nel portale per gli account autenticati attivi:
+-- ogni squadra puo leggere attuali, bonus e disponibili di tutte le squadre.
+-- Scrittura solo Super Admin; nessuna esposizione anonima.
+-- Probabili/indici e consigli restano privati nelle rispettive tabelle/UI.
 alter table public.team_credits
   add column if not exists current_credits numeric(10,2) check (current_credits >= 0),
   add column if not exists january_bonus numeric(10,2) not null default 100 check (january_bonus >= 0),
@@ -12,50 +14,35 @@ comment on column public.team_credits.credits is
 comment on column public.team_credits.current_credits is
   'Crediti attuali dichiarati da ste';
 
+alter table public.team_credits enable row level security;
+revoke all on public.team_credits from anon;
+grant select, insert, update, delete on public.team_credits to authenticated;
+grant select, insert, update, delete on public.team_credits to service_role;
+
 drop policy if exists team_credits_select_active on public.team_credits;
 drop policy if exists team_credits_select_own_or_super on public.team_credits;
-create policy team_credits_select_own_or_super on public.team_credits
+create policy team_credits_select_active on public.team_credits
   for select to authenticated
-  using (profile_id = auth.uid() or public.is_super_admin());
+  using (public.is_active_user());
 
-create or replace function public.trade_credit_feasibility(
-  p_payer uuid,
-  p_needed numeric,
-  p_already_gives numeric default 0,
-  p_already_receives numeric default 0
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_available numeric;
-  v_net numeric;
-  v_payable numeric;
-begin
-  if not public.is_active_user() then
-    raise exception 'Sessione non valida';
-  end if;
-  select credits into v_available
-  from public.team_credits where profile_id = p_payer;
-  if v_available is null then
-    return jsonb_build_object('known', false);
-  end if;
-  v_net := v_available - coalesce(p_already_gives, 0) + coalesce(p_already_receives, 0);
-  v_payable := greatest(0, least(floor(coalesce(p_needed, 0)), floor(v_net)));
-  return jsonb_build_object(
-    'known', true,
-    'feasible', v_payable >= coalesce(p_needed, 0),
-    'max_payable', v_payable,
-    'shortfall', greatest(0, coalesce(p_needed, 0) - v_payable)
-  );
-end;
-$$;
-revoke all on function public.trade_credit_feasibility(uuid, numeric, numeric, numeric)
-  from public, anon;
-grant execute on function public.trade_credit_feasibility(uuid, numeric, numeric, numeric)
-  to authenticated;
+drop policy if exists team_credits_insert_super on public.team_credits;
+create policy team_credits_insert_super on public.team_credits
+  for insert to authenticated
+  with check (public.is_super_admin());
+drop policy if exists team_credits_update_super on public.team_credits;
+create policy team_credits_update_super on public.team_credits
+  for update to authenticated
+  using (public.is_super_admin())
+  with check (public.is_super_admin());
+drop policy if exists team_credits_delete_super on public.team_credits;
+create policy team_credits_delete_super on public.team_credits
+  for delete to authenticated
+  using (public.is_super_admin());
+
+-- Non serve piu la RPC di sola fattibilita: i crediti esatti sono leggibili
+-- dagli account autenticati attivi e il tetto al conguaglio e calcolato in UI
+-- con il modello condiviso (trade-model.js).
+drop function if exists public.trade_credit_feasibility(uuid, numeric, numeric, numeric);
 
 -- Import CSV rose: la colonna crediti contiene gli ATTUALI dichiarati;
 -- disponibili salvati = attuali + 100 gennaio.

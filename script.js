@@ -10,7 +10,7 @@ const state = {
   roleFilter: "ALL", search: "", sort: "name",
   modalPlayerId: null, realtimeChannel: null, reloadTimer: null,
   confirmResolve: null, promptResolve: null, busy: false,
-  rosterPlayers: [], teamCredits: [], creditFeasibility: {}, rostersAvailable: false,
+  rosterPlayers: [], teamCredits: [], rostersAvailable: false,
   tradeFactors: [], tradeAvailability: [], factorsAvailable: false, lastSync: null, lineupStatus: [],
   tradeInitialized: false, lastTradeResult: null
 };
@@ -1367,20 +1367,34 @@ function updateTradeRowDetails() {
     });
   });
 }
+function renderTradeCreditsList() {
+  const box = $("#trade-credits-list");
+  if (!box) return;
+  box.innerHTML = tradeTeams().map((team) => {
+    const row = creditRowFor(team.id);
+    const available = residualCreditsFor(team.id);
+    const detail = row && row.current_credits !== null && row.current_credits !== undefined
+      ? "Attuali " + formatTradeValue(row.current_credits) + " + " +
+        formatTradeValue(row.january_bonus ?? 100) + " gennaio"
+      : "Crediti non ancora caricati";
+    return '<div class="trade-credit-row"><div><strong>' +
+      escapeHtml(team.team_name) + '</strong><small>' + escapeHtml(detail) +
+      '</small></div><span class="trade-credit-available">' +
+      (available === null ? "—" : escapeHtml(formatTradeValue(available))) +
+      "</span></div>";
+  }).join("");
+}
 function renderTradeResidual(side, result, adjustment) {
   const el = $("#trade-residual-" + side);
   if (!el) return;
-  if (!isSuperAdmin() && side !== "a") { el.hidden = true; return; }
   const profileId = side === "a" ? result.aId : result.bId;
+  const teamName = side === "a" ? result.aName : result.bName;
   const available = residualCreditsFor(profileId);
+  el.hidden = false;
   if (available === null || !Number.isFinite(available)) {
-    el.hidden = side !== "a";
-    if (side === "a") {
-      el.className = "trade-residual";
-      el.textContent = isSuperAdmin()
-        ? "Crediti disponibili non ancora caricati: il conguaglio resta teorico."
-        : "I tuoi crediti disponibili non sono ancora caricati (attuali + 100 di gennaio): il conguaglio resta teorico.";
-    }
+    el.className = "trade-residual";
+    el.textContent = "Crediti disponibili di " + teamName +
+      " non ancora caricati (attuali + 100 di gennaio): il conguaglio resta teorico.";
     return;
   }
   const row = creditRowFor(profileId);
@@ -1392,9 +1406,8 @@ function renderTradeResidual(side, result, adjustment) {
     if (side === payerSide) after -= adjustment.payable;
     else after += adjustment.payable;
   }
-  el.hidden = false;
   el.className = "trade-residual" + (after < 0 ? " is-warning" : "");
-  el.textContent = (isSuperAdmin() ? "Crediti disponibili " : "Tuoi crediti disponibili ") +
+  el.textContent = "Crediti disponibili " + teamName + ": " +
     formatTradeValue(available) +
     (row && row.current_credits !== null && row.current_credits !== undefined
       ? " (attuali " + formatTradeValue(row.current_credits) + " + " +
@@ -1403,41 +1416,14 @@ function renderTradeResidual(side, result, adjustment) {
     " · residuo dopo lo scambio: " + formatTradeValue(after) +
     (after < 0 ? " — non fattibile con i crediti disponibili." : ".");
 }
-async function ensureCreditFeasibility(result) {
-  if (!result.conguaglio || !result.conguaglioTo || isSuperAdmin()) return;
-  if (result.conguaglioTo !== "A") return; // paga l'avversaria
-  const key = result.bId + ":" + result.conguaglio + ":" + result.aCredits + ":" + result.bCredits;
-  if (state.creditFeasibility[key]) return;
-  state.creditFeasibility[key] = { pending: true };
-  try {
-    const { data, error } = await sb.rpc("trade_credit_feasibility", {
-      p_payer: result.bId, p_needed: result.conguaglio,
-      p_already_gives: result.aCredits, p_already_receives: result.bCredits
-    });
-    state.creditFeasibility[key] = error ? { known: false } : (data || { known: false });
-  } catch { state.creditFeasibility[key] = { known: false }; }
-  updateTradeResult();
-}
 function conguaglioAdjustment(result) {
   const model = window.FantaTradeModel;
   if (!result.conguaglio || !result.conguaglioTo || !model) return null;
   const payerId = result.conguaglioTo === "A" ? result.bId : result.aId;
   const alreadyGives = result.conguaglioTo === "A" ? result.aCredits : result.bCredits;
   const alreadyReceives = result.conguaglioTo === "A" ? result.bCredits : result.aCredits;
-  const available = residualCreditsFor(payerId);
-  if (available !== null && Number.isFinite(available)) {
-    return model.creditAdjustment({ theoretical: result.conguaglio,
-      available, alreadyGives, alreadyReceives });
-  }
-  const key = result.bId + ":" + result.conguaglio + ":" + result.aCredits + ":" + result.bCredits;
-  const feas = state.creditFeasibility[key];
-  if (feas && feas.known) {
-    return { known: true, theoretical: result.conguaglio,
-      payable: Number(feas.max_payable || 0),
-      shortfall: Number(feas.shortfall || 0),
-      feasible: Boolean(feas.feasible), residualAfter: null };
-  }
-  return model.creditAdjustment({ theoretical: result.conguaglio, available: null });
+  return model.creditAdjustment({ theoretical: result.conguaglio,
+    available: residualCreditsFor(payerId), alreadyGives, alreadyReceives });
 }
 function tradeDataUpdatedAt() {
   const dates = state.tradeFactors.map((f) => f.updated_at).filter(Boolean).sort();
@@ -1554,9 +1540,9 @@ function updateTradeResult() {
   $("#trade-balance-a").style.width = result.aShare + "%";
   $("#trade-balance-b").style.width = result.bShare + "%";
   const adjustment = conguaglioAdjustment(result);
+  renderTradeCreditsList();
   renderTradeResidual("a", result, adjustment);
   renderTradeResidual("b", result, adjustment);
-  ensureCreditFeasibility(result);
 
   const breakdown = $("#trade-breakdown");
   if (breakdown) {
