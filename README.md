@@ -163,9 +163,12 @@ In Supabase → SQL Editor:
    storage leggero, solo ultimo stato dei 200 giocatori) e deploya
    l'Edge Function `trade-factors-sync`. Lo snapshot iniziale è in
    `data/trade-factors.json`; il pulsante Super Admin "Aggiorna fattori"
-   aggiorna statistiche (dataset pubblico Kaggle) e calendario
-   (openfootball, CC0) in place. Disponibilità/rischio infortuni si
-   correggono dall'editor nel Pannello Super Admin.
+   scarica in streaming il solo file light del dataset pubblico Kaggle
+   (mai zip/CSV intero in memoria: conserva solo aggregati Serie A e i
+   200 giocatori in rosa) e aggiorna statistiche e calendario
+   (openfootball, CC0) in place a blocchi. Disponibilità, rischio
+   infortuni e probabilità manuali non vengono sovrascritti e si
+   correggono dagli editor Super Admin.
 
 `schema.sql` crea `profiles`, `players`, `interests` (con vincolo
 `UNIQUE(player_id, admin_id)`), `market_settings` (riga singola, mercato
@@ -285,39 +288,52 @@ caricare. Nessun repository è stato pubblicato automaticamente.
 - Pulsante "Scarica immagine interessi" in Dashboard e Classifica: genera
   un PNG verticale da 1080 px con riepilogo per ruolo e per squadra,
   statistiche, data di generazione e nota sulla preferenza non vincolante.
-- Valutatore scambi v2 (`scambi.html`, modello in `trade-model.js`,
-  test in `tests/trade-model.test.js`): **stima orientata al valore
-  fino a fine stagione**. Valore stagionale = 45% costo acquisto + 55%
-  rendimento stagionale stimato (minuti/titolarità attesi residui,
-  gol/assist o clean sheet/parate, cartellini, shrinkage per pochi
-  minuti; scala di ruolo calibrata sulla distribuzione dei costi:
-  somma valori stimati ≈ somma costi). Disponibilità penalizzata in
-  proporzione alle giornate residue perse (squalifica/assenza breve:
-  impatto minimo; out lungo: forte), rischio infortuni testuale
-  Basso/Moderato/Alto/Dati insufficienti con motivazione e fonte
-  (alto −6%, moderato −3%, fascia più larga), calendario residuo
-  ±5% e prossime 5 partite ±3,5% (forma breve secondaria). Scomposizione
-  per giocatore, badge OUT/DUBBIO/SQUALIFICATO/RISCHIO ALTO, riepilogo
-  copiabile con avvisi e data dati. La squadra loggata è bloccata
-  (Super Admin sceglie entrambe), solo giocatori in rosa, crediti 1 a 1,
-  verdetto 5/15 punti percentuali e conguaglio come prima.
-  Fonti: statistiche da dataset pubblico Kaggle (snapshot fattuale
-  14/12/2026), calendario openfootball CC0, disponibilità da snapshot
-  fattuali SoccerNews/TuttoFantacalcio 15/12/2026 + editor Super Admin.
-  Quotazioni ufficiali Fantacalcio.it (QA/FVM) NON importate
-  automaticamente (termini/account): solo link di approfondimento.
-  Aggiornamento: pulsante Super Admin via Edge Function
-  `trade-factors-sync` (nessuna chiave nel frontend); cron automatico
-  non attivo perché richiederebbe di conservare una credenziale di
-  servizio per la chiamata schedulata.
+- Valutatore scambi (`scambi.html`, modello in `trade-model.js`, test in
+  `tests/trade-model.test.js`): vista semplice mobile-first. La squadra
+  loggata è bloccata (Super Admin sceglie entrambe), sceglie avversaria,
+  giocatori che dà/riceve solo dalle rose reali e crediti con etichette
+  "Crediti che dai / Crediti che ricevi" (1 a 1). Risultato immediato:
+  verdetto semplice (Equilibrato / Conviene a te / Conviene all'altra
+  squadra / Sbilanciato), valori stimati, percentuali, conguaglio e
+  massimo 3 motivi brevi. Scomposizione tecnica, statistiche, fonti,
+  date, fascia prudente e metodo stanno nella sezione chiusa
+  "Perché? Dettagli". Azzera ripristina avversaria predefinita,
+  selezioni e crediti.
+  Modello dietro le quinte invariato e orientato a fine stagione:
+  valore stagionale = 45% costo acquisto + 55% rendimento stagionale
+  stimato (minuti/titolarità attesi residui, gol/assist o clean
+  sheet/parate, cartellini, shrinkage per pochi minuti); disponibilità
+  penalizzata in proporzione alle giornate residue perse; rischio
+  infortuni testuale Basso/Moderato/Alto/Dati insufficienti con
+  motivazione e fonte (alto −6%, moderato −3%); calendario residuo
+  ±5%, prossime 5 partite ±3,5%. Verdetto 5/15 punti percentuali.
+  Sezione privata "Chi potresti scambiare": solo rosa della squadra
+  loggata (Super Admin seleziona la squadra), massimo 5 giocatori che
+  finora non hanno reso rispetto al costo, con frase semplice, pochi
+  numeri e pulsante "Valuta scambio" che precompila il lato "dai".
+  Etichette prudenti "Valuta uno scambio", "Da monitorare" e
+  "Non svendere" per stop brevi, pochi dati o valore residuo buono.
+  Provenienza: dati osservati (presenze, titolarità, minuti,
+  gol/assist o clean sheet/parate, cartellini) da dataset pubblico
+  Kaggle; calendario openfootball CC0; disponibilità/rischio da
+  snapshot fattuali SoccerNews/TuttoFantacalcio + editor Super Admin.
+  Minuti attesi, rendimento, valore, probabilità titolare e indice
+  sono stime derivate nel portale. Nessun dato Fantacalcio.it viene
+  importato automaticamente (niente quotazioni/FVM/fantamedia
+  ufficiali, per termini/account): solo link di approfondimento.
+  Aggiornamento con pulsante Super Admin via Edge Function
+  `trade-factors-sync` in streaming sul solo file Kaggle light;
+  cron automatico non attivo perché richiederebbe una credenziale
+  di servizio per la chiamata schedulata.
 - Probabili e indice di schierabilità PRIVATO (`probabili.html`):
   ogni squadra vede solo la propria rosa e il proprio indice 0–100
   (semaforo rosso <50, giallo 50–74, verde ≥75) per la prossima
-  giornata; nessuna classifica pubblica. Probabilità titolare da
-  titolarità/minuti stagionali + disponibilità, con correzioni Super
+  giornata; nessuna classifica pubblica. Probabilità titolare e
+  indice sono stime derivate nel portale da titolarità/minuti
+  stagionali osservati + disponibilità, con correzioni manuali Super
   Admin (titolare/ballottaggio/panchina/indisponibile) dai probabili
   ufficiali https://www.fantacalcio.it/probabili-formazioni-serie-a
-  (link fonte; contenuti non copiati né scrapati per termini d'uso).
+  (link fonte; contenuti non copiati né importati automaticamente).
   Tabella `lineup_status` con RLS: lettura solo per la rosa propria,
   Super Admin vista gestione; storage leggero, solo ultimo stato.
 - Importazione rose dal Pannello Super Admin con CSV

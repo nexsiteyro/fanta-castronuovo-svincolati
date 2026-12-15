@@ -187,12 +187,92 @@
       module: best.module, xi: best.xi, scored: scored, counts: counts };
   }
 
+  /* Consigli privati "Chi potresti scambiare": solo rosa propria.
+     players: [{name, role, cost, factor, availability}]
+     Restituisce max 5 priorita' con una frase semplice. Prudenza:
+     infortunio breve, pochi dati o valore residuo buono = non svendere. */
+  function tradeCandidates(players, remainingRounds) {
+    var remaining = Number(remainingRounds || 23);
+    var scored = (players || []).map(function (pl) {
+      var cost = Math.max(0, Number(pl.cost || 0));
+      var f = pl.factor || null;
+      var av = pl.availability || (f && f.availability) || null;
+      var est = estimatePlayerValue({ cost: cost, role: pl.role, factor: f,
+        availability: av, remainingRounds: remaining });
+      if (!est.matched || !f) return null;
+      var drop = cost - est.value;
+      var dropPct = cost > 0 ? drop / cost : 0;
+      var mp = Number(f.mp || 0), minutes = Number(f.minutes || 0);
+      var minutesPerMatch = mp > 0 ? Math.round(minutes / mp) : 0;
+      var startShare = clamp(Number(f.starts || 0) / PLAYED_ROUNDS, 0, 1);
+      var playing = Number(est.playing || 0);
+      var prod = Number(est.prod || 0);
+      var status = av ? av.status : "ok";
+      var missed = av ? Number(av.missed_rounds || 0) : 0;
+      var risk = av ? av.risk_level : "dati_insufficienti";
+      var calendar = Math.min(est.restCalendarMultiplier || 1,
+        est.nextCalendarMultiplier || 1);
+      var eligible = cost >= 8 && (
+        (drop >= 5 && dropPct >= 0.18) ||
+        (cost >= 15 && playing < 0.38) ||
+        (cost >= 10 && (status === "out" || status === "dubbio" || risk === "alto"))
+      );
+      if (!eligible) return null;
+      var score = clamp(dropPct, 0, 1) * 46 +
+        clamp(drop / 60, 0, 1) * 18 +
+        clamp(0.55 - playing, 0, 0.55) * 34 +
+        clamp(0.45 - prod, 0, 0.45) * 22 +
+        (status === "out" ? clamp(missed / remaining, 0, 1) * 18 : 0) +
+        (status === "dubbio" ? 4 : 0) +
+        (risk === "alto" ? 9 : risk === "moderato" ? 4 : 0) +
+        clamp(1 - calendar, 0, 0.09) * 45;
+      var temporary = (status === "out" || status === "dubbio") && missed <= 2;
+      var fewData = minutes < 450;
+      var residualGood = est.value >= cost * 0.75 && playing >= 0.5;
+      var label, reason;
+      if (temporary || fewData || residualGood) {
+        label = "Non svendere";
+        reason = temporary
+          ? "Stop breve o rientro vicino: il calo puo' essere temporaneo, puo' riprendersi."
+          : fewData
+            ? "Pochi minuti finora: dati insufficienti per liberarsene in fretta."
+            : "Valore residuo ancora buono: valuta solo offerte adeguate, senza svendere.";
+      } else if ((dropPct >= 0.3 && drop >= 8) ||
+          (playing < 0.38 && cost >= 15) || missed >= 5 ||
+          (risk === "alto" && dropPct >= 0.18)) {
+        label = "Valuta uno scambio";
+        reason = missed >= 5
+          ? "Assenza lunga: pesa molto sul valore fino a fine stagione."
+          : risk === "alto"
+            ? "Rischio infortuni alto e valore stimato sotto il costo pagato."
+            : playing < 0.38
+              ? "Poca titolarita' e minuti incerti rispetto a quanto e' costato."
+              : "Finora ha reso sotto le attese: valore stimato nettamente sotto il costo.";
+      } else {
+        label = "Da monitorare";
+        reason = calendar < 0.97
+          ? "Calendario sfavorevole e rendimento finora sotto il costo pagato."
+          : "Rendimento finora sotto il costo pagato: da tenere d'occhio.";
+      }
+      return {
+        name: pl.name, role: pl.role, cost: cost, value: est.value,
+        drop: drop, dropPct: Math.round(dropPct * 100),
+        minutesPerMatch: minutesPerMatch,
+        startPct: Math.round(startShare * 100),
+        status: status, riskLevel: risk, label: label, reason: reason,
+        score: Math.round(score * 10) / 10, estimate: est
+      };
+    }).filter(Boolean);
+    return scored.sort(function (a, b) { return b.score - a.score; }).slice(0, 5);
+  }
+
   var api = {
     ROLE_CAP: ROLE_CAP, performanceIndex: performanceIndex,
     starterProbability: starterProbability, lineupCategory: lineupCategory,
     schierabilitaIndex: schierabilitaIndex,
     availabilityMultiplier: availabilityMultiplier,
-    riskMultiplier: riskMultiplier, estimatePlayerValue: estimatePlayerValue
+    riskMultiplier: riskMultiplier, estimatePlayerValue: estimatePlayerValue,
+    tradeCandidates: tradeCandidates
   };
   global.FantaTradeModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -83,4 +83,27 @@ ok(idxWeak.index < idxStrong.index, "rosa decimata: indice piu' basso");
 ok(model.starterProbability({ override: "ballottaggio" }) === 0.55, "override ballottaggio 55%");
 ok(model.starterProbability({ availability: { status: "out" } }) === 0, "out: probabilita' 0");
 
+// Consigli privati "Chi potresti scambiare": max 5, prudenza su stop brevi
+const candidateInputs = [
+  { name: "CostosoDeludente", role: "A", cost: 100,
+    factor: { mp: 15, starts: 14, minutes: 1200, goals: 1, assists: 0, yellow: 2, red: 0,
+      team_ga_pg: 1.2, rest_ease: 0, next_ease: 0, stats_present: true },
+    availability: { status: "ok", missed_rounds: 0, risk_level: "basso" } },
+  { name: "StopBreve", role: "C", cost: 80,
+    factor: { mp: 12, starts: 10, minutes: 850, goals: 2, assists: 2, yellow: 1, red: 0,
+      team_ga_pg: 1.1, rest_ease: 0, next_ease: 0, stats_present: true },
+    availability: { status: "out", missed_rounds: 1, risk_level: "dati_insufficienti" } },
+  { name: "Economico", role: "D", cost: 1,
+    factor: { mp: 15, starts: 2, minutes: 300, goals: 0, assists: 0, yellow: 1, red: 0,
+      team_ga_pg: 1.5, rest_ease: 0, next_ease: 0, stats_present: true },
+    availability: { status: "ok", missed_rounds: 0, risk_level: "basso" } }
+];
+const candidates = model.tradeCandidates(candidateInputs, 23);
+ok(candidates.length <= 5, "consigli scambio: massimo 5");
+ok(candidates.some((c) => c.name === "CostosoDeludente" && c.label === "Valuta uno scambio"),
+  "costoso deludente: valuta uno scambio");
+ok(candidates.some((c) => c.name === "StopBreve" && c.label === "Non svendere"),
+  "stop breve: non svendere");
+ok(!candidates.some((c) => c.name === "Economico"), "giocatore economico escluso dai consigli");
+
 console.log("\n" + n + " test superati");

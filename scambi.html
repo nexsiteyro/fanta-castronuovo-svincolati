@@ -7,7 +7,7 @@
   <title>FANTA CASTRONUOVO | Valutatore scambi</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body data-page="trades">
   <div id="app-view" hidden>
@@ -46,7 +46,7 @@
         <div class="section-heading">
           <div>
             <h2>Valutatore scambi</h2>
-            <p><strong>Stima orientata al valore fino a fine stagione</strong>: rendimento stagionale, minuti attesi, disponibilità/rischio infortuni e calendario residuo. Forma breve e prossime partite pesano poco.</p>
+            <p>Scegli chi <strong>dai</strong>, chi <strong>ricevi</strong> e gli eventuali crediti: il verdetto è immediato e guarda al valore fino a fine stagione.</p>
           </div>
           <div class="section-actions">
             <button id="trade-reset-button" class="btn btn-secondary" type="button">Azzera</button>
@@ -72,7 +72,7 @@
               <div>
                 <label for="trade-team-b">Squadra avversaria</label>
                 <select id="trade-team-b"></select>
-                <p class="form-hint">Cambiando avversario, le selezioni vengono azzerate per evitare incoerenze.</p>
+                <p class="form-hint">Solo giocatori delle due rose reali.</p>
               </div>
             </div>
           </article>
@@ -81,39 +81,49 @@
             <article class="card trade-side trade-side-a">
               <div class="card-heading">
                 <div>
-                  <h3 id="trade-side-a-title">Squadra A riceve</h3>
-                  <p class="muted" id="trade-side-a-source">Giocatori selezionabili dalla rosa avversaria.</p>
+                  <h3 id="trade-side-a-title">Tu ricevi</h3>
+                  <p class="muted" id="trade-side-a-source">Dalla rosa avversaria.</p>
                 </div>
                 <span class="trade-side-total" id="trade-total-a">0</span>
               </div>
               <div id="trade-rows-a" class="trade-rows"></div>
               <button id="trade-add-a" class="btn btn-secondary btn-block" type="button">+ Aggiungi giocatore</button>
-              <label for="trade-credits-a">Crediti ricevuti da <span data-trade-name-a>Squadra A</span></label>
+              <label for="trade-credits-a" id="trade-credits-a-label">Crediti che ricevi</label>
               <input id="trade-credits-a" class="trade-credits" type="number" min="0" step="1" inputmode="numeric" value="0">
-              <p class="form-hint">Crediti che l'avversario aggiunge allo scambio a favore di <span data-trade-name-a>Squadra A</span>. Valgono 1 a 1 nel calcolo.</p>
+              <p class="form-hint" id="trade-credits-a-hint">Crediti aggiunti dall'altra squadra a tuo favore.</p>
               <p class="trade-residual" id="trade-residual-a" hidden></p>
             </article>
 
             <article class="card trade-side trade-side-b">
               <div class="card-heading">
                 <div>
-                  <h3 id="trade-side-b-title">Squadra B riceve</h3>
-                  <p class="muted" id="trade-side-b-source">Giocatori selezionabili dalla tua rosa.</p>
+                  <h3 id="trade-side-b-title">Tu dai</h3>
+                  <p class="muted" id="trade-side-b-source">Dalla tua rosa.</p>
                 </div>
                 <span class="trade-side-total" id="trade-total-b">0</span>
               </div>
               <div id="trade-rows-b" class="trade-rows"></div>
               <button id="trade-add-b" class="btn btn-secondary btn-block" type="button">+ Aggiungi giocatore</button>
-              <label for="trade-credits-b">Crediti ricevuti da <span data-trade-name-b>Squadra B</span></label>
+              <label for="trade-credits-b" id="trade-credits-b-label">Crediti che dai</label>
               <input id="trade-credits-b" class="trade-credits" type="number" min="0" step="1" inputmode="numeric" value="0">
-              <p class="form-hint">Crediti che <span data-trade-name-a>Squadra A</span> aggiunge allo scambio a favore dell'avversario. Valgono 1 a 1 nel calcolo.</p>
+              <p class="form-hint" id="trade-credits-b-hint">Crediti che aggiungi tu a favore dell'altra squadra.</p>
               <p class="trade-residual" id="trade-residual-b" hidden></p>
             </article>
           </div>
 
+          <article class="card trade-candidates-card" id="trade-candidates-card">
+            <div class="card-heading">
+              <div>
+                <h3>Chi potresti scambiare</h3>
+                <p class="muted" id="trade-candidates-note">Privato: solo la tua rosa. Chi finora non ha reso rispetto a quanto è costato.</p>
+              </div>
+            </div>
+            <div id="trade-candidates" class="trade-candidates"></div>
+          </article>
+
           <article class="card trade-result-card" id="trade-result-card">
             <div class="card-heading">
-              <h3>Risultato</h3>
+              <h3>Verdetto</h3>
               <span class="trade-verdict-pill" id="trade-verdict-pill">In attesa di selezioni</span>
             </div>
             <div id="trade-error" class="alert alert-warning" hidden></div>
@@ -127,13 +137,16 @@
             </div>
             <p class="trade-verdict" id="trade-verdict">Seleziona almeno un giocatore o dei crediti per ciascun lato.</p>
             <p class="trade-conguaglio" id="trade-conguaglio"></p>
+            <ul class="trade-reasons" id="trade-reasons"></ul>
             <div class="button-row">
               <button id="trade-evaluate-button" class="btn btn-primary" type="button">Valuta scambio</button>
               <button id="trade-copy-button" class="btn btn-secondary" type="button">Copia riepilogo</button>
+              <button id="trade-reset-button-2" class="btn btn-secondary" type="button">Azzera</button>
             </div>
-            <div id="trade-breakdown" class="trade-breakdown-wrap"></div>
-            <hr>
-            <h3>Come viene calcolato</h3>
+            <details class="trade-details" id="trade-details">
+              <summary>Perché? Dettagli</summary>
+              <div id="trade-breakdown" class="trade-breakdown-wrap"></div>
+              <h3>Come viene calcolato</h3>
             <ul class="trade-formula">
               <li><strong>Valore stagionale</strong> = 45% costo acquisto + 55% valore del rendimento stagionale stimato (minuti/titolarità attesi da qui a fine stagione, gol/assist o clean sheet/parate, cartellini; con pochi minuti la produzione viene ridimensionata verso la media di ruolo, così un exploit breve non fa esplodere il valore). Non è la fantamedia ufficiale: è un rendimento stimato da dati fattuali pubblici.</li>
               <li><strong>Disponibilità e rischio infortuni</strong>: la penalità è proporzionata alle giornate residue perse e all'incertezza del rientro (un'assenza breve o una squalifica di 1 giornata incidono poco; un out lungo pesa molto). Rischio infortuni alto −6%, moderato −3%, solo con evidenze; se lo storico non è disponibile è scritto "Dati insufficienti".</li>
@@ -141,11 +154,12 @@
               <li>I <strong>crediti valgono 1 a 1</strong>. Verdetto: differenza fino a 5 punti percentuali = equilibrato; fino a 15 = leggermente vantaggioso; oltre 15 = sbilanciato. Il conguaglio consigliato pareggia i valori stimati.</li>
               <li>Giocatori senza dati attuali abbinati: valore = costo acquisto, con badge esplicito e nessun fattore inventato.</li>
             </ul>
-            <p class="muted">Fonti dati: statistiche stagionali da dataset pubblico Kaggle (snapshot fattuale), calendario Serie A da openfootball (CC0), disponibilità/rischio da snapshot fattuali con fonte e data nel dettaglio giocatore, correggibili dal Super Admin. Le quotazioni ufficiali Fantacalcio.it (QA/FVM) non sono importate automaticamente per termini d'uso/account: per l'approfondimento di attualità usa <a href="https://www.fantacalcio.it" target="_blank" rel="noopener">Fantacalcio.it</a> e <a href="https://www.soccernews.com/soccer-stats/serie-a/injuries-suspensions/" target="_blank" rel="noopener">elenco infortunati/squalificati</a>.</p>
+            <p class="muted"><strong>Provenienza dei dati.</strong> Dati osservati: presenze, titolarità, minuti, gol/assist o clean sheet/parate e cartellini dal dataset pubblico Kaggle; calendario da openfootball (CC0). Disponibilità e rischio infortuni: snapshot fattuale SoccerNews/TuttoFantacalcio, correggibile dal Super Admin. Sono invece <strong>stime derivate nel portale</strong>: minuti attesi, rendimento stimato, valore fino a fine stagione, probabilità titolare e indice di schierabilità. <strong>Nessun dato Fantacalcio.it è importato automaticamente</strong> (niente quotazioni, FVM o fantamedia ufficiali): Fantacalcio.it è solo link di approfondimento, per termini d'uso/account. <span id="trade-data-updated"></span></p>
             <div class="alert alert-warning">
               <strong>Valutazione orientativa e non vincolante, orientata al valore fino a fine stagione.</strong>
               Non sostituisce le quotazioni ufficiali né considera esigenze di rosa o trattative. La decisione resta alle squadre e alle regole ufficiali della lega: questo strumento non propone né registra scambi.
             </div>
+            </details>
           </article>
         </div>
       </section>
@@ -165,7 +179,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="config.js?v=4"></script>
   <script src="supabase.js?v=4"></script>
-  <script src="trade-model.js?v=2"></script>
-  <script src="script.js?v=8"></script>
+  <script src="trade-model.js?v=3"></script>
+  <script src="script.js?v=9"></script>
 </body>
 </html>

@@ -14,7 +14,7 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;scroll-padding-top:168px}
 body{margin:0;font-family:var(--body);font-size:16px;line-height:1.6;background:var(--paper);color:var(--text);-webkit-font-smoothing:antialiased}
 h1,h2,h3,h4{font-family:var(--display);font-weight:700;line-height:1.02;color:var(--ink);margin:0 0 .5rem;text-transform:uppercase;letter-spacing:.02em}
 h1{font-size:clamp(2.6rem,6vw,4rem)} h2{font-size:clamp(2rem,4vw,2.8rem)} h3{font-size:1.55rem}
@@ -70,7 +70,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 .login-intro{color:var(--text-2)} .login-note{font-size:.9rem;color:var(--muted);margin-top:1.2rem}
 
 /* Header ufficiale adattato */
-.site-header{position:sticky;top:0;z-index:1000;background:rgba(4,25,58,.94);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08);color:#fff}
+.site-header{position:sticky;top:0;z-index:1000;background:#04193a;border-bottom:1px solid rgba(255,255,255,.08);color:#fff}
 .header-content{display:flex;align-items:center;justify-content:space-between;min-height:var(--header-h);gap:24px;padding-block:.6rem}
 .brand{display:flex;align-items:center;gap:14px;color:#fff;min-width:0}
 .brand img{width:46px;height:46px;border-radius:10px;object-fit:cover}
@@ -82,8 +82,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 .market-badge,.connection-badge{font-size:.8rem;font-weight:700;border-radius:999px;padding:.35rem .7rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22)}
 .market-badge.is-open{background:rgba(0,146,70,.25);border-color:rgba(0,146,70,.7)}
 .market-badge.is-closed{background:rgba(206,43,55,.25);border-color:rgba(206,43,55,.7)}
-.main-nav{display:flex;gap:.3rem;flex-wrap:wrap;padding-bottom:.7rem}
-.main-nav .nav-item{appearance:none;background:transparent;border:0;border-bottom:2px solid transparent;color:rgba(255,255,255,.78);font:500 14px var(--body);padding:8px 12px;border-radius:8px 8px 0 0;cursor:pointer}
+.main-nav{display:flex;gap:.3rem;flex-wrap:wrap;padding-bottom:.7rem;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.55) transparent}
+.main-nav .nav-item{flex:0 0 auto;appearance:none;background:transparent;border:0;border-bottom:2px solid transparent;color:rgba(255,255,255,.78);font:500 14px var(--body);padding:8px 12px;border-radius:8px 8px 0 0;cursor:pointer}
 .main-nav .nav-item:hover{color:#fff;background:rgba(255,255,255,.08)}
 .main-nav .nav-item.is-active{color:#fff;border-bottom-color:var(--royal)}
 .menu-toggle{display:none;width:46px;height:46px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:1.4rem}
@@ -180,8 +180,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
   .header-content{align-items:flex-start;flex-direction:column;gap:.8rem}
   .header-actions{justify-content:flex-start}
   .header-team{text-align:left}
-  .main-nav{overflow-x:auto;flex-wrap:nowrap;padding-bottom:.5rem}
-  .main-nav .nav-item{font-size:17px;white-space:nowrap}
+  html{scroll-padding-top:218px}
+  .main-nav{overflow-x:auto;flex-wrap:nowrap;padding-bottom:.65rem;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;
+    mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 34px),transparent 100%)}
+  .main-nav::-webkit-scrollbar{height:6px}
+  .main-nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.55);border-radius:999px}
+  .main-nav .nav-item{font-size:17px;white-space:nowrap;scroll-snap-align:start}
   .stats-grid{grid-template-columns:repeat(2,1fr)}
   .dashboard-grid,.admin-grid{grid-template-columns:1fr}
 }
@@ -314,3 +318,26 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 .semaphore.is-verde{background:#1d9e4b}.semaphore.is-giallo{background:#e0a800}.semaphore.is-rosso{background:#ce2b37}
 .lineup-group{margin-bottom:1rem}
 .lineup-player{display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:.7rem .9rem;border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:.5rem;flex-wrap:wrap}
+
+/* Valutatore semplice + consigli privati */
+.section-heading,.card,.trade-details{scroll-margin-top:168px}
+.trade-verdict{font-family:var(--display);font-size:clamp(2rem,6vw,3.2rem);font-weight:700;line-height:1;color:var(--ink);margin:.4rem 0}
+.trade-conguaglio{font-size:1.12rem}
+.trade-reasons{margin:.8rem 0 1rem;padding-left:1.25rem;color:var(--text-2)}
+.trade-reasons li{margin:.3rem 0}
+.trade-details{margin-top:1.2rem;border-top:1px solid var(--line);padding-top:.8rem}
+.trade-details>summary{cursor:pointer;font-weight:800;color:var(--royal-d);font-size:1.05rem;padding:.5rem 0}
+.trade-candidates-card{border-top:4px solid var(--gold);margin-bottom:1rem}
+.trade-candidates{display:grid;gap:.7rem}
+.trade-candidate{border:1px solid var(--line);border-radius:12px;padding:.9rem;background:#fbfcfe}
+.trade-candidate-main{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.trade-candidate p{margin:.35rem 0;color:var(--text-2)}
+.trade-candidate small{color:var(--muted);font-weight:600}
+.candidate-label{display:inline-block;font-size:.78rem;font-weight:800;border-radius:999px;padding:.15rem .55rem;background:var(--tint);color:var(--ink);border:1px solid var(--line)}
+@media (max-width:900px){.section-heading,.card,.trade-details{scroll-margin-top:218px}}
+@media (max-width:640px){
+  .trade-candidate-main{align-items:stretch;flex-direction:column}
+  .trade-candidate-main .btn{width:100%}
+  .trade-result-card .button-row .btn{flex:1 1 100%}
+  .trade-side-total{font-size:2.1rem}
+}
