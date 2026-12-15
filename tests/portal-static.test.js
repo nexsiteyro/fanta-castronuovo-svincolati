@@ -14,20 +14,20 @@ const pages = ["index.html", "dashboard.html", "svincolati.html", "classifica.ht
 for (const page of pages) {
   const html = read(page);
   check(page + " title portal name", html.includes("<title>PORTALE INTERATTIVO FANTA CASTRONUOVO |"));
-  check(page + " cache busting", html.includes("style.css?v=20") && html.includes("script.js?v=20"));
-  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=20"'));
+  check(page + " cache busting", html.includes("style.css?v=21") && html.includes("script.js?v=21"));
+  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=21"'));
   check(page + " no official-site image", !html.includes("raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO"));
   if (page === "index.html") {
-    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=20"'));
+    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=21"'));
   } else {
-    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=20"'));
-    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=20"'));
+    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=21"'));
+    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=21"'));
   }
   if (page !== "index.html") {
     check(page + " header portal name", html.includes("PORTALE INTERATTIVO") && html.includes("FANTA CASTRONUOVO"));
     check(page + " system badge", html.includes('id="system-status-badge"') && html.includes("Verifica sistema"));
     check(page + " no prominent market badge", !html.includes('id="market-badge"') && !html.includes("Mercato: APERTO"));
-    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=20"') &&
+    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=21"') &&
       !html.includes('href="dashboard.html"'));
     for (const label of ["Home", "Svincolati", "Classifica interessi", "Aste", "Valutatore scambi",
       "Probabili", "Formazione consigliata", "Pannello Super Admin"]) {
@@ -59,7 +59,7 @@ for (const text of ["Formazione consigliata", "Miglior undici consigliato",
   check("formazione contains " + text, formazione.includes(text));
 }
 const script = read("script.js");
-check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=20"') &&
+check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=21"') &&
   script.includes("dashboard: HOME_URL"));
 check("login/admin redirects cache-busted",
   (script.match(/window\.location\.replace\(HOME_URL\)/g) || []).length === 2 &&
@@ -104,9 +104,10 @@ check("auction nav after ranking", home.indexOf(">Classifica interessi</a>") <
   home.indexOf(">Aste</a>") && home.indexOf(">Aste</a>") <
   home.indexOf(">Valutatore scambi</a>"));
 check("home auction card", home.includes('href="aste.html"><strong>Aste</strong>'));
-for (const text of ["function renderAuctions()", "auction_schedule", "auction_heartbeat",
+for (const text of ["function renderAuctions()", "auction_schedule", "auction_join", "auction_heartbeat",
   "auction_bid", "auction_leave", "auction_admin_validate", "Lascia giocatore",
-  "Offerta personalizzata (totale)", "Rimandata / in attesa"]) {
+  "Offerta personalizzata (totale)", "Rimandata / in attesa",
+  "Manifestare interesse e partecipare", "Asta iniziata: non è più possibile aggiungersi"]) {
   check("script auction " + text, script.includes(text));
 }
 const auctionSql = read("supabase/aste.sql");
@@ -115,7 +116,8 @@ for (const text of ["create table if not exists public.auctions",
   "create table if not exists public.auction_presence",
   "create table if not exists public.auction_bids",
   "create table if not exists public.auction_events",
-  "auction_schedule", "auction_start", "auction_bid", "auction_leave",
+  "auction_schedule", "auction_join", "auction_start", "auction_bid", "auction_leave",
+  "interests_auction_participants_sync", "auction_reconcile_participants",
   "auction_admin_validate", "interval '25 seconds'",
   "servono almeno due società interessate",
   "revoke all on public.auctions", "supabase_realtime"]) {

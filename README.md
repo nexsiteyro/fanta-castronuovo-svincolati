@@ -14,7 +14,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=20 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=21 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -112,8 +112,14 @@ La pagina `aste.html` è indipendente da scambi, Probabili e Formazione
 consigliata. Solo il SUPER ADMIN programma data/ora e giocatore, scegliendo
 solo giocatori con almeno due società interessate; con zero o un interesse
 non si fa l’asta e il giocatore resta in sospeso, senza assegnazione
-automatica. Alla programmazione i partecipanti vengono congelati: interessi
-aggiunti o rimossi dopo non li cambiano automaticamente.
+automatica. Dopo la programmazione altre società possono aggiungersi
+manifestando interesse, anche dal pulsante “Manifestare interesse e
+partecipare” nella sezione Aste, fino all'avvio effettivo; se una società
+rimuove l'interesse prima dell'avvio viene rimossa dai partecipanti. Se
+restano meno di due partecipanti attivi l'asta resta in sospeso e non può
+partire, nemmeno con override del SUPER ADMIN. Nell'istante dell'avvio
+l'elenco viene bloccato: interessi o tentativi di aggiunta successivi non
+abilitano presenza o offerte.
 
 All’orario programmato la sala mostra presenti e assenti. Se sono presenti
 tutte le società coinvolte, una di loro può attivare l’asta; se manca
@@ -199,7 +205,7 @@ In Supabase → SQL Editor:
 6. Esegui tutto `supabase/aste.sql` (sezione indipendente Aste:
    tabelle `auctions`, `auction_participants`, `auction_presence`,
    `auction_bids`, `auction_events`, RLS e RPC transazionali; collegata
-   agli interessi solo per congelare i partecipanti alla programmazione).
+   agli interessi per sincronizzare i partecipanti fino all'avvio e bloccarli all'avvio).
 7. Esegui tutto `supabase/scambi-v2.sql` (fattori rest-of-season:
    `roster_player_factors`, `player_availability`, `data_sync_log`;
    storage leggero, solo ultimo stato dei 200 giocatori) e deploya
@@ -325,8 +331,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=20`
-  (coerente con `script.js?v=20`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=21`
+  (coerente con `script.js?v=21`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono

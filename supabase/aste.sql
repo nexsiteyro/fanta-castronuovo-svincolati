@@ -1,6 +1,7 @@
 -- FANTA CASTRONUOVO - Sezione indipendente Aste
--- Migrazione idempotente. Collegata agli interessi solo per lo snapshot dei
--- partecipanti alla programmazione. Non legge/modifica crediti, rose, scambi,
+-- Migrazione idempotente. Collegata agli interessi per sincronizzare i
+-- partecipanti fino all'avvio effettivo; all'avvio l'elenco viene bloccato.
+-- Non legge/modifica crediti, rose, scambi,
 -- probabili o formazioni. Tutte le scritture passano da RPC transazionali.
 
 create extension if not exists pgcrypto;
@@ -49,11 +50,12 @@ create table if not exists public.auction_participants (
   auction_id uuid not null references public.auctions(id) on delete cascade,
   profile_id uuid references public.profiles(id) on delete set null,
   team_name text not null,
-  status text not null default 'active' check (status in ('active','left','excluded')),
+  status text not null default 'active' check (status in ('active','left','excluded','removed')),
   joined_at timestamptz,
   left_at timestamptz,
   excluded_at timestamptz,
   excluded_by uuid references public.profiles(id) on delete set null,
+  removed_at timestamptz,
   created_at timestamptz not null default now(),
   unique (auction_id, profile_id)
 );
@@ -61,6 +63,13 @@ create index if not exists auction_participants_auction_idx
   on public.auction_participants(auction_id, status);
 create index if not exists auction_participants_profile_idx
   on public.auction_participants(profile_id);
+alter table public.auction_participants
+  add column if not exists removed_at timestamptz;
+alter table public.auction_participants
+  drop constraint if exists auction_participants_status_check;
+alter table public.auction_participants
+  add constraint auction_participants_status_check
+  check (status in ('active','left','excluded','removed'));
 
 create table if not exists public.auction_presence (
   auction_id uuid not null references public.auctions(id) on delete cascade,
@@ -126,6 +135,7 @@ as $$
   select exists (
     select 1 from public.auction_participants
     where auction_id = p_auction_id and profile_id = auth.uid()
+      and status <> 'removed'
   );
 $$;
 revoke all on function public.auction_is_participant(uuid) from public, anon;
@@ -200,6 +210,116 @@ as $$
   select jsonb_build_object('server_now', now(), 'auction', to_jsonb(p_auction));
 $$;
 
+
+create or replace function public.auction_lock_player(p_player_id uuid)
+returns void
+language sql security definer set search_path = public
+as $$
+  select pg_advisory_xact_lock(hashtextextended(p_player_id::text, 0))
+   where p_player_id is not null;
+$$;
+
+-- Sincronizza i partecipanti con gli interessi correnti finché l'asta non è
+-- stata avviata. Il chiamante deve avere il lock sulla riga asta; le RPC e il
+-- trigger sugli interessi acquisiscono prima il lock consultivo sul giocatore,
+-- così join e avvio simultanei vengono serializzati.
+create or replace function public.auction_reconcile_participants(p_auction_id uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_auction public.auctions;
+  v_row record;
+begin
+  select * into v_auction from public.auctions where id = p_auction_id;
+  if not found or v_auction.player_id is null
+     or v_auction.status not in ('scheduled','waiting')
+     or v_auction.started_at is not null then
+    return;
+  end if;
+
+  for v_row in
+    with desired as (
+      select p.id as profile_id, p.team_name
+        from public.interests i
+        join public.profiles p on p.id = i.admin_id
+       where i.player_id = v_auction.player_id
+         and p.active = true and p.role = 'admin'
+    ), upserted as (
+      insert into public.auction_participants(auction_id, profile_id, team_name, status)
+      select p_auction_id, profile_id, team_name, 'active' from desired
+      on conflict (auction_id, profile_id) do update
+         set team_name = excluded.team_name,
+             status = 'active',
+             joined_at = null,
+             left_at = null,
+             removed_at = null,
+             excluded_at = null,
+             excluded_by = null
+       where public.auction_participants.status = 'removed'
+      returning profile_id, team_name
+    )
+    select * from upserted
+  loop
+    insert into public.auction_events(
+      auction_id, actor_profile_id, actor_team_name, action, details)
+    values (p_auction_id, v_row.profile_id, v_row.team_name,
+      'participant_joined', jsonb_build_object('source', 'interest'));
+  end loop;
+
+  for v_row in
+    update public.auction_participants ap
+       set status = 'removed', joined_at = null, removed_at = now()
+     where ap.auction_id = p_auction_id
+       and ap.status = 'active'
+       and not exists (
+         select 1
+           from public.interests i
+           join public.profiles p on p.id = i.admin_id
+          where i.player_id = v_auction.player_id
+            and i.admin_id = ap.profile_id
+            and p.active = true and p.role = 'admin'
+       )
+    returning ap.profile_id, ap.team_name
+  loop
+    delete from public.auction_presence
+     where auction_id = p_auction_id and profile_id = v_row.profile_id;
+    insert into public.auction_events(
+      auction_id, actor_profile_id, actor_team_name, action, details)
+    values (p_auction_id, v_row.profile_id, v_row.team_name,
+      'participant_removed', jsonb_build_object('source', 'interest_removed'));
+  end loop;
+end;
+$$;
+
+create or replace function public.auction_sync_interest_trigger()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_player_id uuid := coalesce(new.player_id, old.player_id);
+  v_auction_id uuid;
+begin
+  perform public.auction_lock_player(v_player_id);
+  for v_auction_id in
+    select id from public.auctions
+     where player_id = v_player_id
+       and status in ('scheduled','waiting')
+       and started_at is null
+     order by scheduled_at, created_at
+     for update
+  loop
+    perform public.auction_reconcile_participants(v_auction_id);
+  end loop;
+  return coalesce(new, old);
+end;
+$$;
+
+drop trigger if exists interests_auction_participants_sync on public.interests;
+create trigger interests_auction_participants_sync
+  after insert or delete on public.interests
+  for each row execute function public.auction_sync_interest_trigger();
+
 create or replace function public.auction_finish_internal(p_auction_id uuid)
 returns public.auctions
 language plpgsql security definer set search_path = public
@@ -240,6 +360,7 @@ declare
 begin
   select * into v_auction from public.auctions where id = p_auction_id for update;
   if not found then raise exception 'Asta non trovata.'; end if;
+  perform public.auction_reconcile_participants(p_auction_id);
 
   if v_auction.status = 'scheduled' and v_now >= v_auction.scheduled_at then
     update public.auctions set status = 'waiting' where id = p_auction_id
@@ -328,6 +449,9 @@ $$;
 revoke all on function public.auction_actor() from public, anon, authenticated;
 revoke all on function public.auction_require_super() from public, anon, authenticated;
 revoke all on function public.auction_log(uuid, public.profiles, text, jsonb) from public, anon, authenticated;
+revoke all on function public.auction_lock_player(uuid) from public, anon, authenticated;
+revoke all on function public.auction_reconcile_participants(uuid) from public, anon, authenticated;
+revoke all on function public.auction_sync_interest_trigger() from public, anon, authenticated;
 revoke all on function public.auction_result(public.auctions) from public, anon, authenticated;
 revoke all on function public.auction_finish_internal(uuid) from public, anon, authenticated;
 revoke all on function public.auction_refresh_internal(uuid) from public, anon, authenticated;
@@ -346,6 +470,7 @@ declare
   v_count integer;
 begin
   if p_scheduled_at is null then raise exception 'Scegli data e ora dell’asta.'; end if;
+  perform public.auction_lock_player(p_player_id);
   select * into v_player from public.players where id = p_player_id for share;
   if not found then raise exception 'Giocatore non trovato.'; end if;
   select count(distinct i.admin_id) into v_count
@@ -388,17 +513,77 @@ declare
   v_auction public.auctions;
 begin
   if p_scheduled_at is null then raise exception 'Scegli la nuova data e ora.'; end if;
+  select player_id into v_auction.player_id from public.auctions where id = p_auction_id;
+  perform public.auction_lock_player(v_auction.player_id);
   select * into v_auction from public.auctions where id = p_auction_id for update;
   if not found then raise exception 'Asta non trovata.'; end if;
-  if v_auction.status not in ('scheduled','waiting') then
+  if v_auction.status not in ('scheduled','waiting') or v_auction.started_at is not null then
     raise exception 'Puoi riprogrammare solo un’asta non ancora avviata.';
   end if;
+  perform public.auction_reconcile_participants(p_auction_id);
   update public.auctions
      set scheduled_at = p_scheduled_at,
          status = case when p_scheduled_at <= now() then 'waiting' else 'scheduled' end
    where id = p_auction_id returning * into v_auction;
   perform public.auction_log(p_auction_id, v_actor, 'rescheduled',
     jsonb_build_object('scheduled_at', p_scheduled_at));
+  return public.auction_result(v_auction);
+end;
+$$;
+
+
+create or replace function public.auction_join(p_auction_id uuid)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_actor public.profiles := public.auction_actor();
+  v_auction public.auctions;
+  v_participant public.auction_participants;
+  v_has_interest boolean;
+begin
+  if v_actor.role <> 'admin' then
+    raise exception 'Solo una società può manifestare interesse e partecipare.' using errcode = '42501';
+  end if;
+  select player_id into v_auction.player_id
+    from public.auctions where id = p_auction_id;
+  if not found or v_auction.player_id is null then
+    raise exception 'Asta non trovata.';
+  end if;
+  perform public.auction_lock_player(v_auction.player_id);
+  select * into v_auction from public.auctions where id = p_auction_id for update;
+  if v_auction.status not in ('scheduled','waiting') or v_auction.started_at is not null then
+    raise exception 'Asta iniziata: non è più possibile aggiungersi.';
+  end if;
+  perform public.auction_reconcile_participants(p_auction_id);
+  select * into v_participant from public.auction_participants
+   where auction_id = p_auction_id and profile_id = v_actor.id;
+  if found and v_participant.status = 'active' then
+    v_auction := public.auction_refresh_internal(p_auction_id);
+    return public.auction_result(v_auction);
+  end if;
+  if found and v_participant.status in ('left','excluded') then
+    raise exception 'Non puoi rientrare in questa asta.';
+  end if;
+  select exists (
+    select 1 from public.interests
+     where player_id = v_auction.player_id and admin_id = v_actor.id
+  ) into v_has_interest;
+  if not v_has_interest then
+    if not public.market_is_open() then
+      raise exception 'Mercato chiuso: non è possibile manifestare un nuovo interesse.';
+    end if;
+    insert into public.interests(player_id, admin_id)
+    values (v_auction.player_id, v_actor.id)
+    on conflict (player_id, admin_id) do nothing;
+  end if;
+  perform public.auction_reconcile_participants(p_auction_id);
+  select * into v_participant from public.auction_participants
+   where auction_id = p_auction_id and profile_id = v_actor.id;
+  if not found or v_participant.status <> 'active' then
+    raise exception 'Non è stato possibile aggiungerti all’asta.';
+  end if;
+  v_auction := public.auction_refresh_internal(p_auction_id);
   return public.auction_result(v_auction);
 end;
 $$;
@@ -456,8 +641,12 @@ declare
   v_active integer;
   v_present integer;
 begin
+  select player_id into v_auction.player_id
+    from public.auctions where id = p_auction_id;
+  perform public.auction_lock_player(v_auction.player_id);
   select * into v_auction from public.auctions where id = p_auction_id for update;
   if not found then raise exception 'Asta non trovata.'; end if;
+  perform public.auction_reconcile_participants(p_auction_id);
   if v_actor.role <> 'super_admin' then
     select * into v_participant from public.auction_participants
      where auction_id = p_auction_id and profile_id = v_actor.id;
@@ -473,7 +662,7 @@ begin
   select count(*) into v_active from public.auction_participants
    where auction_id = p_auction_id and status = 'active';
   if v_active < 2 then
-    raise exception 'Asta sospesa: servono almeno due società partecipanti attive.';
+    raise exception 'Asta in sospeso: servono almeno due società partecipanti attive.';
   end if;
   if v_actor.role <> 'super_admin' then
     if now() < v_auction.scheduled_at then
@@ -780,14 +969,20 @@ declare
   v_count integer;
 begin
   if p_scheduled_at is null then raise exception 'Scegli data e ora della nuova asta.'; end if;
+  select player_id into v_old.player_id from public.auctions where id = p_auction_id;
+  perform public.auction_lock_player(v_old.player_id);
   select * into v_old from public.auctions where id = p_auction_id for update;
   if not found then raise exception 'Asta non trovata.'; end if;
   if v_old.status not in ('awaiting_validation','cancelled') then
     raise exception 'Puoi ripetere solo un’asta conclusa non validata o annullata.';
   end if;
-  select count(*) into v_count from public.auction_participants
-   where auction_id = p_auction_id and profile_id is not null;
-  if v_count < 2 then raise exception 'Partecipanti insufficienti per ripetere l’asta.'; end if;
+  select count(distinct i.admin_id) into v_count
+    from public.interests i
+    join public.profiles p on p.id = i.admin_id
+   where i.player_id = v_old.player_id and p.active = true and p.role = 'admin';
+  if v_count < 2 then
+    raise exception 'Asta non ripetibile: servono almeno due società interessate.';
+  end if;
   if v_old.player_id is not null then
     select * into v_player from public.players where id = v_old.player_id;
   end if;
@@ -808,9 +1003,10 @@ begin
     raise exception 'Esiste già un’asta aperta o da validare per questo giocatore.';
   end;
   insert into public.auction_participants(auction_id, profile_id, team_name)
-  select v_new.id, profile_id, team_name
-    from public.auction_participants
-   where auction_id = p_auction_id and profile_id is not null;
+  select v_new.id, p.id, p.team_name
+    from public.interests i
+    join public.profiles p on p.id = i.admin_id
+   where i.player_id = v_old.player_id and p.active = true and p.role = 'admin';
   perform public.auction_log(v_new.id, v_actor, 'repeated_from',
     jsonb_build_object('parent_auction_id', p_auction_id, 'scheduled_at', p_scheduled_at));
   return public.auction_result(v_new);
@@ -819,6 +1015,7 @@ $$;
 
 revoke all on function public.auction_schedule(uuid, timestamptz) from public, anon;
 revoke all on function public.auction_reschedule(uuid, timestamptz) from public, anon;
+revoke all on function public.auction_join(uuid) from public, anon;
 revoke all on function public.auction_heartbeat(uuid) from public, anon;
 revoke all on function public.auction_refresh_all() from public, anon;
 revoke all on function public.auction_start(uuid) from public, anon;
@@ -833,6 +1030,7 @@ revoke all on function public.auction_admin_reject(uuid, text) from public, anon
 revoke all on function public.auction_admin_repeat(uuid, timestamptz) from public, anon;
 grant execute on function public.auction_schedule(uuid, timestamptz) to authenticated;
 grant execute on function public.auction_reschedule(uuid, timestamptz) to authenticated;
+grant execute on function public.auction_join(uuid) to authenticated;
 grant execute on function public.auction_heartbeat(uuid) to authenticated;
 grant execute on function public.auction_refresh_all() to authenticated;
 grant execute on function public.auction_start(uuid) to authenticated;

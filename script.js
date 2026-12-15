@@ -23,9 +23,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=20: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=21: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=20";
+const HOME_URL = "dashboard.html?v=21";
 const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html", ranking: "classifica.html", auctions: "aste.html", trades: "scambi.html", lineup: "probabili.html", formation: "formazione.html", admin: "admin.html" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
@@ -2861,7 +2861,7 @@ async function teamAction(action, profileId) {
 /* ---------- Aste indipendenti ---------- */
 function auctionServerNow() { return Date.now() + state.auctionServerOffsetMs; }
 function auctionParticipants(auctionId) {
-  return state.auctionParticipants.filter((p) => p.auction_id === auctionId)
+  return state.auctionParticipants.filter((p) => p.auction_id === auctionId && p.status !== 'removed')
     .sort((a, b) => a.team_name.localeCompare(b.team_name, "it"));
 }
 function auctionMyParticipant(auctionId) {
@@ -2875,6 +2875,7 @@ function auctionPresenceFor(auctionId, profileId) {
 function auctionParticipantPresence(auction, participant) {
   if (participant.status === "left") return { key: "left", label: "Ha lasciato" };
   if (participant.status === "excluded") return { key: "excluded", label: "Esclusa dal SUPER ADMIN" };
+  if (participant.status === "removed") return { key: "removed", label: "Interesse rimosso" };
   if (!participant.joined_at) return { key: "absent", label: "Assente" };
   const presence = auctionPresenceFor(auction.id, participant.profile_id);
   const lastSeen = presence ? new Date(presence.last_seen_at).getTime() : 0;
@@ -2914,6 +2915,9 @@ function auctionParticipantsHtml(auction, detailed) {
 function auctionCardHtml(auction) {
   const mine = auctionMyParticipant(auction.id);
   const canEnter = isSuperAdmin() || (mine && mine.status === 'active');
+  const canJoin = !isSuperAdmin() && (!mine || mine.status === 'removed') &&
+    ['scheduled','waiting'].includes(auction.status) && !auction.started_at;
+  const started = ['live','paused','awaiting_validation'].includes(auction.status) || auction.started_at;
   const result = auction.status === 'validated'
     ? (auction.outcome === 'unsold'
       ? '<p class="auction-result">Invenduta</p>'
@@ -2927,10 +2931,16 @@ function auctionCardHtml(auction) {
     '<div class="auction-card-main"><p class="eyebrow">' + escapeHtml(auctionStatusLabel(auction)) + '</p>' +
     '<h3>' + auctionPlayerHtml(auction) + '</h3>' +
     '<p>Programmata: <strong>' + escapeHtml(formatDate(auction.scheduled_at)) + '</strong></p>' +
-    result + '<div class="chip-list">' + auctionParticipantsHtml(auction, false) + '</div></div>' +
+    result + '<div class="chip-list">' + auctionParticipantsHtml(auction, false) + '</div>' +
+    (canJoin ? '<p class="form-hint">Puoi aggiungerti finché l’asta non viene avviata.</p>' : '') +
+    (!canEnter && !canJoin && started ? '<p class="form-hint"><strong>Asta iniziata: non è più possibile aggiungersi.</strong></p>' : '') +
+    '</div><div class="button-row">' +
+    (canJoin ? '<button class="btn btn-primary" type="button" data-auction-action="join" data-auction-id="' +
+      escapeHtml(auction.id) + '" ' + (state.auctionBusy || !marketOpen() ? 'disabled' : '') +
+      '>Manifestare interesse e partecipare</button>' : '') +
     '<button class="btn ' + (canEnter ? 'btn-primary' : 'btn-secondary') + '" type="button" ' +
     'data-auction-action="open" data-auction-id="' + escapeHtml(auction.id) + '">' +
-    (canEnter ? 'Entra nella sala' : 'Vedi riepilogo') + '</button></article>';
+    (canEnter ? 'Entra nella sala' : 'Vedi riepilogo') + '</button></div></article>';
 }
 function renderAuctionScheduleForm() {
   const card = $('#auction-admin-card');
@@ -2955,7 +2965,8 @@ function renderAuctionScheduleForm() {
   }
   const chosen = eligible.find((r) => r.player.id === select.value);
   $('#auction-participants-preview').textContent = chosen
-    ? 'Parteciperanno: ' + chosen.teams.join(', ') + '.'
+    ? 'Partecipanti iniziali: ' + chosen.teams.join(', ') +
+      '. Altre società potranno aggiungersi manifestando interesse fino all’avvio; dopo l’avvio l’elenco sarà bloccato.'
     : 'Con zero o un interesse l’asta non si programma: il giocatore resta in sospeso.';
   const submit = $('#auction-schedule-form button[type="submit"]');
   if (submit) submit.disabled = !chosen || state.auctionBusy;
@@ -2984,7 +2995,11 @@ function auctionRoomHtml(auction) {
   const bids = state.auctionBids.filter((b) => b.auction_id === auction.id).slice(0, 12);
   const events = state.auctionEvents.filter((e) => e.auction_id === auction.id).slice(0, 8);
   let banner = '';
-  if (auction.status === 'waiting') {
+  if (['scheduled','waiting'].includes(auction.status) && active.length < 2) {
+    banner = '<div class="alert alert-warning"><strong>Asta in sospeso.</strong> ' +
+      'Servono almeno due società partecipanti attive per avviarla. ' +
+      'Altre società possono aggiungersi manifestando interesse prima dell’avvio.</div>';
+  } else if (auction.status === 'waiting') {
     banner = '<div class="alert alert-warning"><strong>Rimandata / in attesa.</strong> ' +
       'Presenti ' + present.length + ' su ' + active.length +
       '. Non c’è una scadenza automatica: decide il SUPER ADMIN.</div>';
@@ -3000,20 +3015,33 @@ function auctionRoomHtml(auction) {
         ? escapeHtml(auction.leader_team_name) + ' · ' + escapeHtml(auction.current_bid) + ' crediti.'
         : 'Nessuna offerta: invenduta.') + '</div>';
   }
+  const canJoin = !isSuperAdmin() && (!mine || mine.status === 'removed') &&
+    ['scheduled','waiting'].includes(auction.status) && !auction.started_at;
+  const started = ['live','paused','awaiting_validation'].includes(auction.status) || auction.started_at;
   let controls = '';
-  if (!canAct) {
-    controls = '<div class="alert">Puoi vedere calendario e risultato, ma solo le società partecipanti possono entrare e agire nella sala.</div>';
+  if (canJoin) {
+    controls = '<div class="alert"><strong>Non sei ancora tra le società partecipanti.</strong> ' +
+      'Puoi aggiungerti manifestando interesse finché l’asta non viene avviata.</div>' +
+      '<div class="button-row"><button class="btn btn-primary" type="button" data-auction-action="join" data-auction-id="' +
+      auction.id + '" ' + (state.auctionBusy || !marketOpen() ? 'disabled' : '') +
+      '>Manifestare interesse e partecipare</button></div>' +
+      (!marketOpen() ? '<p class="form-hint">Mercato chiuso: non è possibile manifestare un nuovo interesse.</p>' : '');
+  } else if (!canAct) {
+    controls = '<div class="alert">' + (started
+      ? '<strong>Asta iniziata: non è più possibile aggiungersi.</strong> '
+      : '') + 'Puoi vedere calendario e risultato, ma solo le società partecipanti possono entrare e agire nella sala.</div>';
   } else if (['scheduled','waiting'].includes(auction.status)) {
     const due = auctionServerNow() >= new Date(auction.scheduled_at).getTime();
     const allPresent = active.length >= 2 && present.length === active.length;
     controls = '<div class="button-row">' +
       '<button class="btn btn-primary" type="button" data-auction-action="start" data-auction-id="' + auction.id + '" ' +
-      ((!isSuperAdmin() && (!due || !allPresent)) || state.auctionBusy ? 'disabled' : '') + '>' +
+      (active.length < 2 || (!isSuperAdmin() && (!due || !allPresent)) || state.auctionBusy ? 'disabled' : '') + '>' +
       (isSuperAdmin() ? 'Avvia asta (SUPER ADMIN)' : 'Attiva asta') + '</button>' +
       (mine && mine.status === 'active'
         ? '<button class="btn btn-danger" type="button" data-auction-action="leave" data-auction-id="' + auction.id + '">Lascia giocatore</button>' : '') +
       '</div>' +
       (!isSuperAdmin() && !due ? '<p class="form-hint">Le società potranno attivarla all’orario programmato, se saranno presenti tutte.</p>' : '') +
+      (active.length < 2 ? '<p class="form-hint">Avvio bloccato finché non ci saranno almeno due società partecipanti attive.</p>' : '') +
       (!isSuperAdmin() && due && !allPresent ? '<p class="form-hint">Mancano ancora società coinvolte.</p>' : '');
   } else if (['live','paused'].includes(auction.status)) {
     if (mine && mine.status === 'active') {
@@ -3211,7 +3239,14 @@ async function handleAuctionAction(actionEl) {
     return;
   }
   if (!auction) return;
-  if (action === 'start') {
+  if (action === 'join') {
+    if (!await confirmDialog('Manifestare interesse e partecipare?',
+      'Verrà registrato il tuo interesse per questo giocatore e sarai aggiunta alle società partecipanti finché l’asta non viene avviata.',
+      'Partecipa')) return;
+    state.selectedAuctionId = auctionId;
+    await auctionRpc('auction_join', { p_auction_id: auctionId },
+      'Interesse manifestato: ora sei tra le società partecipanti.');
+  } else if (action === 'start') {
     if (isSuperAdmin()) {
       const participants = auctionParticipants(auctionId).filter((p) => p.status === 'active');
       const present = participants.filter((p) =>
