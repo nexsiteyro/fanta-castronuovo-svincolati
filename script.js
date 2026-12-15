@@ -12,7 +12,7 @@ const state = {
   confirmResolve: null, promptResolve: null, busy: false,
   rosterPlayers: [], teamCredits: [], rostersAvailable: false,
   tradeFactors: [], tradeAvailability: [], factorsAvailable: false, lastSync: null, lineupStatus: [],
-  tradeInitialized: false, lastTradeResult: null
+  tradeInitialized: false, lastTradeResult: null, loadSequence: 0
 };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -45,11 +45,17 @@ function marketOpen() { return Boolean(state.market && state.market.is_open); }
 function toast(message, type = "info") {
   const box = $("#toasts");
   if (!box) return;
+  /* Compatto e non invasivo: niente duplicati, massimo due messaggi,
+     scomparsa automatica più rapida per info/successo. */
+  Array.from(box.children).forEach((child) => {
+    if (child.textContent === message) child.remove();
+  });
+  while (box.children.length >= 2) box.firstElementChild.remove();
   const el = document.createElement("div");
   el.className = "toast" + (type === "success" ? " is-success" : type === "error" ? " is-error" : "");
   el.textContent = message;
   box.appendChild(el);
-  setTimeout(() => el.remove(), 5200);
+  setTimeout(() => el.remove(), type === "error" ? 5200 : 3200);
 }
 function setLoading(on, text = "Caricamento…") {
   const lt = $("#loading-text"); const l = $("#loading");
@@ -302,6 +308,7 @@ async function loadProfile() {
   return data;
 }
 async function loadAll() {
+  const loadId = ++state.loadSequence;
   const [players, interests, profiles, market, activity] = await Promise.all([
     sb.from("players").select("*").order("name", { ascending: true }),
     sb.from("interests").select("*").order("created_at", { ascending: true }),
@@ -309,6 +316,7 @@ async function loadAll() {
     sb.from("market_settings").select("*").eq("id", 1).single(),
     sb.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(100)
   ]);
+  if (loadId !== state.loadSequence) return; /* caricamento superato */
   for (const result of [players, interests, profiles, market, activity]) {
     if (result.error) throw result.error;
   }
@@ -325,6 +333,7 @@ async function loadAll() {
     sb.from("data_sync_log").select("*").order("id", { ascending: false }).limit(1),
     sb.from("lineup_status").select("*")
   ]);
+  if (loadId !== state.loadSequence) return; /* caricamento superato */
   if (tradeFactors.error || tradeAvailability.error) {
     state.tradeFactors = []; state.tradeAvailability = []; state.factorsAvailable = false;
   } else {
@@ -1198,9 +1207,14 @@ function tradeSourceTeamId(side) {
 function optionSuffix(p) {
   const est = estimateForPlayer(p);
   const club = (est.factor && est.factor.club) || p.club || "";
-  const badge = statusBadgeText(est.availability);
-  return (club ? club + " · " : "") + "valore stimato " + est.value +
-    (badge ? " · " + badge : "") + (!est.matched ? " · dati non abbinati" : "");
+  const badge = statusBadgeText(est.availability)
+    .replace("IN DUBBIO", "DUBBIO")
+    .replace("SQUALIFICATO", "SQUALIF.")
+    .replace("RISCHIO INFORTUNI ALTO", "RISCHIO ALTO");
+  /* Label corta per select mobile: "Pulisic (Milan) · 37".
+     Il significato del numero resta spiegato da titolo/dettagli. */
+  return (club ? "(" + club + ") · " : "· ") + formatTradeValue(est.value) +
+    (badge ? " · " + badge : "") + (!est.matched ? " · ?" : "");
 }
 function tradeRowOptionsHtml(side, selectedId) {
   const roster = rosterForTeam(tradeSourceTeamId(side));
@@ -1209,9 +1223,10 @@ function tradeRowOptionsHtml(side, selectedId) {
     if (!players.length) return "";
     return '<optgroup label="' + escapeHtml(ROLE_PLURALS[role]) + '">' +
       players.map((p) =>
-        '<option value="' + escapeHtml(p.id) + '"' +
+        '<option value="' + escapeHtml(p.id) + '" title="' +
+        escapeHtml(p.name + " — valore stagionale stimato") + '"' +
         (p.id === selectedId ? " selected" : "") + ">" +
-        escapeHtml(p.name) + " · " + escapeHtml(optionSuffix(p)) + "</option>"
+        escapeHtml(p.name) + " " + escapeHtml(optionSuffix(p)) + "</option>"
       ).join("") + "</optgroup>";
   }).join("");
   return '<option value="">Seleziona un giocatore…</option>' + groups;
@@ -1271,7 +1286,7 @@ function resetTradeAll() {
   const details = $("#trade-details");
   if (details) details.open = false;
   resetTradeSelections();
-  toast("Valutatore azzerato: scegli avversaria e giocatori.");
+  toast("Valutatore azzerato.");
 }
 function tradeCandidateInputs(teamId) {
   return rosterForTeam(teamId).map((player) => ({
@@ -1322,7 +1337,7 @@ function prefillTradeCandidate(playerId) {
   if (creditsA) creditsA.value = "0";
   if (creditsB) creditsB.value = "0";
   updateTradeResult();
-  toast(player.name + " inserito tra quelli che dai: ora scegli chi ricevi.");
+  toast(player.name + " inserito in «Tu dai».");
   const grid = $(".trade-grid");
   if (grid) grid.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -1701,14 +1716,16 @@ async function copyTradeSummary() {
 }
 function fillTradeTeamSelect(select, teams, selectedId, disabled) {
   if (!select) return;
-  const current = selectedId || select.value;
   select.innerHTML = teams.map((team) =>
     '<option value="' + escapeHtml(team.id) + '">' +
     escapeHtml(team.team_name || team.username) + "</option>").join("");
-  if (teams.some((team) => team.id === current)) select.value = current;
+  /* Selezione sempre esplicita: mai affidarsi al primo option scelto
+     implicitamente dal browser o a un valore ripristinato non valido. */
+  select.value = teams.some((team) => team.id === selectedId)
+    ? selectedId : (teams[0] ? teams[0].id : "");
   select.disabled = Boolean(disabled);
 }
-function renderTrades() {
+function renderTrades(options = {}) {
   const app = $("#trade-app");
   const empty = $("#trade-empty");
   if (!app || !empty || !state.profile) return;
@@ -1734,61 +1751,73 @@ function renderTrades() {
     $("#trade-empty-admin").hidden = !isSuperAdmin();
     return;
   }
-  empty.hidden = true;
-  app.hidden = false;
 
   const selectA = $("#trade-team-a");
   const selectB = $("#trade-team-b");
   const previousA = selectA.value;
   const previousB = selectB.value;
+  /* Prima si decidono entrambe le squadre in modo deterministico, poi
+     si costruiscono le liste giocatori. L'app viene mostrata solo alla
+     fine: al primo render non esistono liste momentaneamente incoerenti. */
+  const desiredA = isSuperAdmin()
+    ? (teamsWithRoster.some((team) => team.id === options.teamA) ? options.teamA
+      : teamsWithRoster.some((team) => team.id === previousA) ? previousA
+      : teamsWithRoster[0].id)
+    : ownTeam.id;
+  const opponents = teamsWithRoster.filter((team) => team.id !== desiredA);
+  const desiredB = opponents.some((team) => team.id === options.teamB) ? options.teamB
+    : opponents.some((team) => team.id === previousB) ? previousB
+    : opponents[0].id;
+
   if (isSuperAdmin()) {
-    fillTradeTeamSelect(selectA, teamsWithRoster, previousA, false);
-    if (!selectA.value) selectA.value = teamsWithRoster[0].id;
+    fillTradeTeamSelect(selectA, teamsWithRoster, desiredA, false);
     $("#trade-team-a-hint").textContent =
       "Come Super Admin puoi scegliere entrambe le squadre per test e gestione.";
   } else {
-    fillTradeTeamSelect(selectA, [ownTeam], ownTeam.id, true);
+    fillTradeTeamSelect(selectA, [ownTeam], desiredA, true);
     $("#trade-team-a-hint").textContent =
       "Lato bloccato sulla squadra con cui hai effettuato l'accesso.";
   }
-  const opponents = teamsWithRoster.filter((team) => team.id !== selectA.value);
-  fillTradeTeamSelect(selectB, opponents, previousB, false);
-  if (!selectB.value || selectB.value === selectA.value) {
-    selectB.value = opponents[0] ? opponents[0].id : "";
-  }
+  fillTradeTeamSelect(selectB, opponents, desiredB, false);
 
-  if (!state.tradeInitialized) {
+  if (!state.tradeInitialized || options.resetSelections) {
     state.tradeInitialized = true;
-    resetTradeSelections();
-    return;
-  }
-  /* Aggiornamento dati/realtime: conserva le selezioni ancora coerenti,
-     azzera quelle che non appartengono più alla rosa sorgente. */
-  ["a", "b"].forEach((side) => {
-    const container = $("#trade-rows-" + side);
-    if (!container || !container.querySelector(".trade-row")) {
-      if (container) container.innerHTML = "";
-      addTradeRow(side);
-      return;
-    }
-    $$("#trade-rows-" + side + " .trade-player-select").forEach((select) => {
-      const selected = select.value;
-      const player = state.rosterPlayers.find((p) => p.id === selected);
-      const valid = player && player.profile_id === tradeSourceTeamId(side);
-      select.innerHTML = tradeRowOptionsHtml(side, valid ? selected : "");
-      select.value = valid ? selected : "";
+    const wasHidden = app.hidden;
+    app.hidden = true;
+    resetTradeSelections(); /* updateTradeResult è no-op finché è nascosta */
+    app.hidden = wasHidden;
+  } else {
+    /* Aggiornamento dati/realtime: conserva le selezioni ancora coerenti,
+       azzera quelle che non appartengono più alla rosa sorgente. */
+    ["a", "b"].forEach((side) => {
+      const container = $("#trade-rows-" + side);
+      if (!container || !container.querySelector(".trade-row")) {
+        if (container) container.innerHTML = "";
+        addTradeRow(side);
+        return;
+      }
+      $$("#trade-rows-" + side + " .trade-player-select").forEach((select) => {
+        const selected = select.value;
+        const player = state.rosterPlayers.find((p) => p.id === selected);
+        const valid = player && player.profile_id === tradeSourceTeamId(side);
+        select.innerHTML = tradeRowOptionsHtml(side, valid ? selected : "");
+        select.value = valid ? selected : "";
+      });
     });
-  });
+  }
+  empty.hidden = true;
+  app.hidden = false;
   updateTradeResult();
 }
 function handleTradeTeamChange() {
-  /* Cambiando una delle due squadre, le selezioni precedenti non sono
-     più coerenti con le rose: si riparte puliti. */
-  renderTrades();
-  resetTradeSelections();
-  toast("Squadre aggiornate: selezioni azzerate, scegli i giocatori dalle rose corrette.");
+  /* Un solo render sincrono con le squadre appena scelte e selezioni
+     azzerate: niente liste vecchie, reload o toast correttivo. */
+  renderTrades({
+    teamA: $("#trade-team-a").value,
+    teamB: $("#trade-team-b").value,
+    resetSelections: true
+  });
 }
-
 
 /* ---------- Probabili / schierabilita' PRIVATO ---------- */
 function lineupOverrideFor(player) {

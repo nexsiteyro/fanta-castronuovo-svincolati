@@ -7,7 +7,7 @@
   <title>FANTA CASTRONUOVO | Svincolati</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body data-page="players">
   <div id="app-view" hidden>
@@ -30,6 +30,8 @@
           <button id="logout-button" class="btn btn-outline-light" type="button">Esci</button>
         </div>
       </div>
+    </header>
+    <div class="nav-shell">
       <nav class="main-nav container" aria-label="Navigazione principale">
         <a class="nav-item" href="dashboard.html" data-view="dashboard">Dashboard</a>
         <a class="nav-item is-active" href="svincolati.html" data-view="players" aria-current="page">Svincolati</a>
@@ -38,7 +40,7 @@
         <a class="nav-item" href="probabili.html" data-view="lineup">Probabili</a>
         <a id="nav-admin" class="nav-item" href="admin.html" data-view="admin" hidden>Pannello Super Admin</a>
       </nav>
-    </header>
+    </div>
     <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
 
     <main class="page container">
@@ -136,6 +138,6 @@
   <script src="config.js?v=4"></script>
   <script src="supabase.js?v=4"></script>
   <script src="trade-model.js?v=5"></script>
-  <script src="script.js?v=12"></script>
+  <script src="script.js?v=13"></script>
 </body>
 </html>

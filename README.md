@@ -375,7 +375,12 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   solo i suoi 25 giocatori, azzera la selezione al cambio squadra e
   blocca salvataggi incoerenti. Navigazione mobile: header statico,
   barra nav sticky opaca a scorrimento orizzontale con voce attiva
-  centrata; Scambi mobile mostra prima "Tu dai", poi "Tu ricevi".
+  centrata (la nav è fuori dall'header, altrimenti lo sticky si
+  esaurirebbe col contenitore); Scambi mobile mostra prima "Tu dai",
+  poi "Tu ricevi", con label giocatori corte `Nome (Club) · valore`,
+  inizializzazione squadre/liste coerente al primo render, toast
+  compatti e nessun overflow orizzontale di pagina in Admin (le
+  tabelle scorrono solo nel proprio contenitore).
 - Importazione rose dal Pannello Super Admin con CSV
   `Squadra,Giocatore,Ruolo,Club,Quotazione` e colonna facoltativa
   `CreditiResidui`: sostituzione integrale e atomica tramite RPC
