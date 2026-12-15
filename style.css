@@ -227,8 +227,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
   body{background:#fff}.card{box-shadow:none}
 }
 
-.login-logo{display:block;width:min(320px,100%);height:auto;border-radius:16px;margin:0 auto 1.2rem}
-.footer-logo{display:block;width:150px;height:auto;border-radius:12px;margin:0 auto 1rem}
+.login-logo{display:block;width:min(360px,100%);height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:16px;margin:0 auto 1.2rem;box-shadow:0 14px 34px rgba(4,25,58,.22)}
+.footer-logo{display:block;width:min(170px,100%);height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:12px;margin:0 auto 1rem}
 
 .main-nav a.nav-item{display:inline-block;text-decoration:none}
 

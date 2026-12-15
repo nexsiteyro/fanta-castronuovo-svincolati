@@ -14,18 +14,31 @@ const pages = ["index.html", "dashboard.html", "svincolati.html", "classifica.ht
 for (const page of pages) {
   const html = read(page);
   check(page + " title portal name", html.includes("<title>PORTALE INTERATTIVO FANTA CASTRONUOVO |"));
-  check(page + " cache busting", html.includes("style.css?v=15") && html.includes("script.js?v=18"));
+  check(page + " cache busting", html.includes("style.css?v=19") && html.includes("script.js?v=19"));
+  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=19"'));
+  check(page + " no official-site image", !html.includes("raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO"));
+  if (page === "index.html") {
+    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=19"'));
+  } else {
+    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=19"'));
+    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=19"'));
+  }
   if (page !== "index.html") {
     check(page + " header portal name", html.includes("PORTALE INTERATTIVO") && html.includes("FANTA CASTRONUOVO"));
     check(page + " system badge", html.includes('id="system-status-badge"') && html.includes("Verifica sistema"));
     check(page + " no prominent market badge", !html.includes('id="market-badge"') && !html.includes("Mercato: APERTO"));
-    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=18"') &&
+    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=19"') &&
       !html.includes('href="dashboard.html"'));
     for (const label of ["Home", "Svincolati", "Classifica interessi", "Valutatore scambi",
       "Probabili", "Formazione consigliata", "Pannello Super Admin"]) {
       check(page + " nav " + label, html.includes(">" + label + "</a>"));
     }
   }
+}
+for (const asset of ["assets/portale-interattivo.svg", "assets/portale-interattivo-icon.svg"]) {
+  const svg = read(asset);
+  check(asset + " embeds optimized jpeg", svg.startsWith("<svg ") &&
+    svg.includes("data:image/jpeg;base64,") && svg.length > 50000);
 }
 const home = read("dashboard.html");
 for (const text of ["<h2>Home</h2>", "Mercato", "Strumenti squadra", "Svincolati",
@@ -46,7 +59,7 @@ for (const text of ["Formazione consigliata", "Miglior undici consigliato",
   check("formazione contains " + text, formazione.includes(text));
 }
 const script = read("script.js");
-check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=18"') &&
+check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=19"') &&
   script.includes("dashboard: HOME_URL"));
 check("login/admin redirects cache-busted",
   (script.match(/window\.location\.replace\(HOME_URL\)/g) || []).length === 2 &&

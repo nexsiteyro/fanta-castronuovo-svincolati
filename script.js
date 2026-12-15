@@ -19,9 +19,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=18: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=19: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=18";
+const HOME_URL = "dashboard.html?v=19";
 const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html", ranking: "classifica.html", trades: "scambi.html", lineup: "probabili.html", formation: "formazione.html", admin: "admin.html" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 

@@ -14,7 +14,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=18 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=19 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -29,8 +29,8 @@ fanta-castronuovo-svincolati/
 ├── README.md
 ├── .gitignore
 ├── assets/
-│   ├── logo.jpg          (logo ufficiale completo)
-│   ├── logo-crest.jpg    (solo A/stemma, per header e favicon)
+│   ├── portale-interattivo.svg       (immagine completa del portale)
+│   ├── portale-interattivo-icon.svg  (derivata robottino per header/favicon)
 │   └── README.md
 └── supabase/
     ├── schema.sql
@@ -57,9 +57,13 @@ sfondo `#f3f6fb`, sezioni `#e8eef8`, testo `#0e1b33` / `#3a4863` /
 destra, striscia tricolore sotto l'header, card bianche con ombre leggere,
 pulsanti blu royal e dettagli dorati moderati.
 
-Il logo ufficiale fornito il 2026-12-13 è in `assets/logo.jpg` (completo,
-schermata di login e footer) e `assets/logo-crest.jpg` (solo A/stemma,
-header 46x46 e favicon). Dettagli e crop in `assets/README.md`.
+L'immagine del portale fornita da ste il 2026-12-15 (robottino in divisa al
+computer, titolo “PORTALE INTERATTIVO FANTA CASTRONUOVO”) è ospitata
+localmente in `assets/portale-interattivo.svg` e usata completa nella
+schermata di login e nei footer. La derivata quadrata del robottino in
+`assets/portale-interattivo-icon.svg` è usata in header e come favicon.
+Gli SVG incorporano i JPEG ottimizzati corrispondenti; dettagli in
+`assets/README.md`.
 
 ### Font Google rimossi / sostituiti
 
@@ -289,8 +293,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=18`
-  (coerente con `script.js?v=18`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=19`
+  (coerente con `script.js?v=19`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
