@@ -14,12 +14,12 @@ const pages = ["index.html", "dashboard.html", "svincolati.html", "classifica.ht
 for (const page of pages) {
   const html = read(page);
   check(page + " title portal name", html.includes("<title>PORTALE INTERATTIVO FANTA CASTRONUOVO |"));
-  check(page + " cache busting", html.includes("style.css?v=15") && html.includes("script.js?v=17"));
+  check(page + " cache busting", html.includes("style.css?v=15") && html.includes("script.js?v=18"));
   if (page !== "index.html") {
     check(page + " header portal name", html.includes("PORTALE INTERATTIVO") && html.includes("FANTA CASTRONUOVO"));
     check(page + " system badge", html.includes('id="system-status-badge"') && html.includes("Verifica sistema"));
     check(page + " no prominent market badge", !html.includes('id="market-badge"') && !html.includes("Mercato: APERTO"));
-    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=17"') &&
+    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=18"') &&
       !html.includes('href="dashboard.html"'));
     for (const label of ["Home", "Svincolati", "Classifica interessi", "Valutatore scambi",
       "Probabili", "Formazione consigliata", "Pannello Super Admin"]) {
@@ -46,7 +46,7 @@ for (const text of ["Formazione consigliata", "Miglior undici consigliato",
   check("formazione contains " + text, formazione.includes(text));
 }
 const script = read("script.js");
-check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=17"') &&
+check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=18"') &&
   script.includes("dashboard: HOME_URL"));
 check("login/admin redirects cache-busted",
   (script.match(/window\.location\.replace\(HOME_URL\)/g) || []).length === 2 &&
@@ -68,4 +68,16 @@ check("RLS migration super admin only", migration.includes("activity_select_supe
 const policies = read("supabase/policies.sql");
 check("base policies super admin only", policies.includes("activity_select_super_admin") &&
   !policies.includes("create policy activity_select_active"));
+
+const index = read("index.html");
+const admin = read("admin.html");
+const readme = read("README.md");
+const adminTeams = read("supabase/functions/admin-teams/index.ts");
+check("login numeric password hint", index.includes("Password: codice numerico personale"));
+check("admin numeric password hint", admin.includes("password numerica di 6 cifre"));
+check("no username-equals-password text", ![index, admin, script, readme, adminTeams].some((text) =>
+  /Username e password coincid|password = nome squadra|username=password/i.test(text)));
+check("admin teams generates numeric password", adminTeams.includes("function generateNumericPassword()") &&
+  adminTeams.includes("generated_password: generatedPassword"));
+check("rename preserves password", !adminTeams.includes("password: newName"));
 console.log("\n" + passed + " static checks passed");

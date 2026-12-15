@@ -14,7 +14,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=17 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=18 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -100,21 +100,21 @@ Per self-hostare i font in futuro (opzionale):
    }
    ```
 
-## Credenziali squadre — regola voluta e avviso di sicurezza
+## Credenziali squadre
 
-Regola stabilita dalla lega, implementata esattamente come richiesto:
+- **Username = nome esatto della squadra, maiuscole incluse**
+- **Password = codice numerico personale di 6 cifre**, diverso per ogni
+  squadra e generato in modo casuale dal sistema alla creazione/reset.
 
-- **Username = nome della squadra**
-- **Password = nome della stessa squadra, esatto, maiuscole incluse**
+Esempio di formato: username `MESSI MALEN FC`, password numerica personale
+comunicata dal Super Admin. Le password reali non vanno mai scritte in questo
+README, nel repository o in altri file: il pannello le mostra una sola volta
+alla creazione/reset e in seguito possono solo essere reimpostate. La rinomina
+di una squadra cambia lo username ma non la password numerica.
 
-Esempio: username `MESSI MALEN FC`, password `MESSI MALEN FC`.
-
-> **Avviso di sicurezza:** username e password coincidenti e prevedibili
-> sono deboli. Chiunque conosca il nome di una squadra può provare ad
-> accedere come quella squadra. Il portale è pensato per un gruppo ristretto
-> e per sole preferenze sugli svincolati, ma non usarlo per dati sensibili
-> o operazioni economiche. Se in futuro la lega vorrà password vere e
-> diverse per squadra, andranno cambiate le credenziali Auth e questa regola.
+> **Avviso di sicurezza:** un codice di sole 6 cifre è pratico per la lega ma
+> resta una password debole: va comunicato solo alla squadra interessata e
+> non riutilizzato per altri servizi.
 
 Supabase Auth richiede un'email: il portale converte il nome squadra in
 un'email sintetica deterministica, senza esporre segreti nel frontend:
@@ -228,8 +228,8 @@ supabase secrets set TEAM_EMAIL_DOMAIN=teams.fantacastronuovo.it
 1. In Supabase → Authentication → Users → Add user, crea un utente:
    - Email: slug del nome Super Admin + `@teams.fantacastronuovo.it`
      (es. nome `SUPER ADMIN FC` → `super.admin.fc@teams.fantacastronuovo.it`)
-   - Password: nome esatto del Super Admin, maiuscole incluse
-     (es. `SUPER ADMIN FC`)
+   - Password: password personale scelta dal Super Admin e conservata in
+     modo sicuro (non scriverla nel repository)
    - Auto Confirm User: attivo.
 2. Copia l'UUID dell'utente creato.
 3. Apri `supabase/seed-super-admin.sql`, sostituisci UUID e nome, ed
@@ -251,10 +251,11 @@ Solo URL e chiave anon/publishable: **mai** la chiave `service_role`.
 
 ### 6. Primo accesso e dati reali
 
-1. Apri il portale e accedi come Super Admin (username e password uguali
-   al nome scelto).
-2. Nel Pannello Super Admin crea gli account delle squadre: username e
-   password coincideranno con il nome squadra.
+1. Apri il portale e accedi come Super Admin con username scelto e la sua
+   password personale.
+2. Nel Pannello Super Admin crea gli account delle squadre: lo username sarà
+   il nome esatto della squadra e il sistema genererà una password numerica
+   personale di 6 cifre, mostrata una sola volta da comunicare alla squadra.
 3. Inserisci gli svincolati dal modulo oppure importa un CSV con intestazione
    `Nome,Ruolo,Squadra,Quotazione` (ruolo `P`, `D`, `C` o `A`).
    Template con solo intestazione: `supabase/players-template.csv`.
@@ -288,8 +289,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=17`
-  (coerente con `script.js?v=17`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=18`
+  (coerente con `script.js?v=18`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -415,7 +416,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
 
 ## Test consigliati prima dell'uso in lega
 
-1. Login Super Admin con username e password uguali al nome scelto.
+1. Login Super Admin con username scelto e password personale.
 2. Creazione di due squadre di prova dal pannello e login con entrambe.
 3. Verifica che un Admin non veda il Pannello Super Admin.
 4. Inserimento giocatori manualmente e tramite CSV, inclusi duplicati ed
@@ -437,9 +438,10 @@ caricare. Nessun repository è stato pubblicato automaticamente.
 
 - **"Configurazione da completare"**: `config.js` contiene ancora i
   segnaposto. Inserisci URL e chiave anon/publishable reali.
-- **Credenziali non valide**: username e password devono coincidere
-  esattamente con il nome squadra, maiuscole e spazi inclusi. Controlla
-  anche che l'utente Auth esista e sia confermato.
+- **Credenziali non valide**: lo username deve essere il nome esatto della
+  squadra, maiuscole e spazi inclusi; la password è il codice numerico
+  personale di 6 cifre comunicato dal Super Admin. Controlla anche che
+  l'utente Auth esista e sia confermato.
 - **Account disattivato**: il profilo ha `active = false`; il Super Admin
   deve riattivarlo dal pannello.
 - **Profilo non trovato dopo il login**: l'utente Auth esiste ma manca la
@@ -464,7 +466,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
 - Operazioni privilegiate solo nell'Edge Function, dopo verifica JWT e
   ruolo Super Admin.
 - Password gestite da Supabase Auth, mai salvate in chiaro nel database.
-- Credenziali username=password volute dalla lega: vedi l'avviso sopra.
+- Password squadre numeriche personali di 6 cifre: vedi l'avviso sopra.
 
 ## Pulizia automatica accessi
 

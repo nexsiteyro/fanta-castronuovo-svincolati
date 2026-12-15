@@ -10,8 +10,10 @@
 // - verifica che il chiamante abbia un profilo super_admin attivo;
 // - solo dopo crea il client privilegiato per le operazioni Auth Admin.
 //
-// Credenziali squadre (regola voluta dalla lega):
-//   username = nome squadra, password = nome squadra esatto.
+// Credenziali squadre:
+//   username = nome squadra esatto; password = codice numerico personale
+//   di 6 cifre generato in modo casuale e restituito una sola volta al
+//   Super Admin alla creazione/reset. La rinomina non cambia la password.
 //   Email sintetica per Supabase Auth: slug(nome)@TEAM_EMAIL_DOMAIN.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -75,6 +77,25 @@ function teamNameToEmail(teamName: string): string {
   const slug = slugifyTeamName(teamName);
   return slug ? `${slug}@${TEAM_EMAIL_DOMAIN}` : "";
 }
+
+function generateNumericPassword(): string {
+  const obvious = (value: string): boolean => {
+    if (/^(\d)\1{5}$/.test(value)) return true;
+    if (/^(\d{2})\1{2}$/.test(value) || /^(\d{3})\1$/.test(value)) return true;
+    const digits = [...value].map(Number);
+    const ascending = digits.every((digit, index) => index === 0 || digit === digits[index - 1] + 1);
+    const descending = digits.every((digit, index) => index === 0 || digit === digits[index - 1] - 1);
+    return ascending || descending;
+  };
+  const bytes = new Uint32Array(1);
+  let value = "";
+  do {
+    crypto.getRandomValues(bytes);
+    value = String(100000 + (bytes[0] % 900000));
+  } while (obvious(value));
+  return value;
+}
+
 function validTeamName(value: unknown): value is string {
   return typeof value === "string" &&
     value.trim().length >= 2 &&
@@ -159,9 +180,10 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Esiste gia una squadra con questo nome." }, 409);
       }
 
+      const generatedPassword = generateNumericPassword();
       const { data: created, error: createError } = await admin.auth.admin.createUser({
         email,
-        password: teamName, // password = nome squadra esatto
+        password: generatedPassword,
         email_confirm: true,
         user_metadata: { team_name: teamName },
       });
@@ -187,7 +209,7 @@ Deno.serve(async (req: Request) => {
         await admin.auth.admin.deleteUser(created.user.id);
         return json({ error: "Profilo squadra non creato: " + insertError.message }, 400);
       }
-      return json({ team: profile }, 201);
+      return json({ team: profile, generated_password: generatedPassword }, 201);
     }
 
     // Azioni su una squadra esistente.
@@ -224,7 +246,6 @@ Deno.serve(async (req: Request) => {
       }
       const { error: authError } = await admin.auth.admin.updateUserById(profileId, {
         email: teamNameToEmail(newName),
-        password: newName, // password = nuovo nome squadra esatto
         email_confirm: true,
         user_metadata: { team_name: newName },
       });
@@ -245,11 +266,16 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "reset_password") {
+      const generatedPassword = generateNumericPassword();
       const { error } = await admin.auth.admin.updateUserById(profileId, {
-        password: target.team_name, // password = nome squadra attuale esatto
+        password: generatedPassword,
       });
       if (error) return json({ error: error.message }, 400);
-      return json({ ok: true, team_name: target.team_name });
+      return json({
+        ok: true,
+        team_name: target.team_name,
+        generated_password: generatedPassword,
+      });
     }
 
     if (action === "deactivate_team" || action === "reactivate_team") {

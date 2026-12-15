@@ -19,9 +19,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=17: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=18: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=17";
+const HOME_URL = "dashboard.html?v=18";
 const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html", ranking: "classifica.html", trades: "scambi.html", lineup: "probabili.html", formation: "formazione.html", admin: "admin.html" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
@@ -68,7 +68,7 @@ function setLoading(on, text = "Caricamento…") {
 }
 function friendlyError(error, fallback = "Operazione non riuscita. Riprova.") {
   const msg = (error && (error.message || error.error_description || error.details)) || "";
-  if (/invalid login credentials/i.test(msg)) return "Credenziali non valide. Controlla nome squadra e password: devono coincidere esattamente, maiuscole incluse.";
+  if (/invalid login credentials/i.test(msg)) return "Credenziali non valide. Controlla username (nome esatto della squadra, maiuscole incluse) e password numerica personale.";
   if (/duplicate key|unique/i.test(msg)) return "Elemento gia presente: duplicato non consentito.";
   if (/row-level security|permission denied|not authorized/i.test(msg)) return "Non hai i permessi per questa operazione, oppure il mercato e chiuso.";
   if (/failed to fetch|network/i.test(msg)) return "Connessione non riuscita. Controlla la rete e riprova.";
@@ -2777,9 +2777,11 @@ async function handleTeamCreate(event) {
   if (!teamName) { toast("Inserisci il nome della squadra.", "error"); return; }
   setLoading(true, "Creazione account squadra…");
   try {
-    await callAdminTeams({ action: "create_team", team_name: teamName });
+    const result = await callAdminTeams({ action: "create_team", team_name: teamName });
     $("#team-form").reset();
-    toast("Squadra creata: " + teamName + ". Username e password coincidono con il nome squadra.", "success");
+    await confirmDialog("Squadra creata",
+      "Username: " + teamName + " · Password numerica: " + result.generated_password + " · Comunicala alla squadra: non potra essere recuperata, solo reimpostata.",
+      "Ho copiato");
     await loadAll();
   } catch (error) { toast(friendlyError(error), "error"); }
   finally { setLoading(false); }
@@ -2790,19 +2792,21 @@ async function teamAction(action, profileId) {
   try {
     if (action === "rename-team") {
       const newName = await promptDialog("Rinomina squadra",
-        "Username e password diventeranno il nuovo nome esatto della squadra.", profile.team_name);
+        "Lo username diventera il nuovo nome esatto della squadra. La password numerica personale restera invariata.", profile.team_name);
       if (!newName || !newName.trim() || newName.trim() === profile.team_name) return;
       setLoading(true, "Rinomina squadra…");
       await callAdminTeams({ action: "update_team", profile_id: profileId, team_name: newName.trim() });
       toast("Squadra rinominata in " + newName.trim() + ".", "success");
     } else if (action === "reset-team-password") {
       const ok = await confirmDialog("Reimpostare la password?",
-        "La password di " + profile.team_name + " tornera a coincidere esattamente con il nome squadra.",
+        "Verra generata una nuova password numerica di 6 cifre per " + profile.team_name + ". La vecchia password non funzionera piu.",
         "Reimposta password");
       if (!ok) return;
       setLoading(true, "Reset password…");
-      await callAdminTeams({ action: "reset_password", profile_id: profileId });
-      toast("Password reimpostata per " + profile.team_name + ".", "success");
+      const result = await callAdminTeams({ action: "reset_password", profile_id: profileId });
+      await confirmDialog("Nuova password",
+        "Username: " + profile.team_name + " · Password numerica: " + result.generated_password + " · Comunicala alla squadra: non potra essere recuperata, solo reimpostata.",
+        "Ho copiato");
     } else if (action === "deactivate-team" || action === "reactivate-team") {
       const deactivate = action === "deactivate-team";
       const ok = await confirmDialog(deactivate ? "Disattivare la squadra?" : "Riattivare la squadra?",
