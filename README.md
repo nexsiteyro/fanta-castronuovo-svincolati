@@ -346,7 +346,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   https://www.fantacalcio.it/statistiche-serie-a è linkata, ma i
   termini vietano scraping/copia/archiviazione automatica. Per
   fantamedia/media voto/partite a voto/quotazione attuale/FVM è
-  disponibile solo import CSV assistito Super Admin
+  disponibile solo import Excel/CSV assistito Super Admin
   (`supabase/statistiche-assistite.sql`, colonne nullable ultimo stato
   sui 200 fattori, fonte/data dichiarate, matching verificato sulle
   rose, errori = nulla importato); se caricate lecitamente, incidono
@@ -450,3 +450,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
 ## Pulizia automatica accessi
 
 Ogni lunedì alle 03:00 UTC, `pg_cron` elimina da `activity_logs` solo gli eventi `login` più vecchi di 30 giorni. Interessi manifestati, giocatori, squadre e altri eventi del registro non vengono toccati. Vedi `supabase/cleanup-access-logs.sql`.
+
+
+### Aggiornamento fantamedia da file fornito da ste
+
+Il 15/12/2026 ste ha fornito `Statistiche_Fantacalcio_Stagione_2026_27.xlsx` (607 giocatori Serie A). Nel DB sono stati importati solo i 200 in rosa: Pv per tutti, Mv/Fm per 195 (5 con Pv=0 restano senza medie inventate), quotazione/FVM assenti nel file e quindi null. Per gli aggiornamenti successivi il Super Admin può caricare lo stesso formato Excel dal pannello (foglio `Tutti`, matching esatto nome+ruolo+club, copertura 200/200 obbligatoria) oppure un CSV assistito. Nessuno scraping automatico da Fantacalcio.it; il sync fattori preserva fantamedia/media/partite a voto.

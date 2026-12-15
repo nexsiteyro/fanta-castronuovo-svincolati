@@ -2213,6 +2213,112 @@ async function handleAvailabilitySave(event) {
   } catch (error) { toast(friendlyError(error), "error"); }
   finally { setLoading(false); }
 }
+function parseAssistedFantasyStatsTable(table, options = {}) {
+  const rowsIn = (table || []).filter((row) =>
+    Array.isArray(row) && row.some((cell) => String(cell ?? "").trim() !== ""));
+  if (!rowsIn.length) return { rows: [], errors: ["File statistiche vuoto."] };
+  const normHeader = (value) => normalizeKey(value).replace(/[^a-z0-9]/g, "");
+  let headerRow = -1; let indexes = null;
+  for (let i = 0; i < Math.min(rowsIn.length, 5); i++) {
+    const headers = rowsIn[i].map(normHeader);
+    const col = (...names) => headers.findIndex((h) => names.includes(h));
+    const candidate = {
+      name: col("giocatore", "nome", "player", "calciatore"),
+      role: col("r", "ruolo"),
+      club: col("squadra", "club", "team"),
+      fantamedia: col("fantamedia", "fm"),
+      mediaVoto: col("mediavoto", "mv", "media"),
+      partiteVoto: col("partitevoto", "pv", "presenzeavoto", "partite"),
+      quotation: col("quotazioneattuale", "quotazione", "qa"),
+      fvm: col("fvm", "fantavaloredimercato")
+    };
+    if (candidate.name >= 0 && (candidate.fantamedia >= 0 || candidate.mediaVoto >= 0)) {
+      headerRow = i; indexes = candidate; break;
+    }
+  }
+  if (!indexes) {
+    return { rows: [], errors: ["Intestazione non valida: servono Nome/Giocatore e almeno Fm/Fantamedia oppure Mv/MediaVoto. Colonne facoltative: R, Squadra, Pv/PartiteVoto, QuotazioneAttuale, FVM."] };
+  }
+  const rosterByKey = new Map(state.rosterPlayers.map((pl) => [tradePlayerKey(pl.name), pl]));
+  const factorByKey = new Map(state.tradeFactors.map((f) => [f.player_key, f]));
+  const seen = new Set(); const rows = []; const errors = [];
+  const num = (raw) => {
+    if (typeof raw === "number") return raw;
+    const value = String(raw ?? "").trim().replace(",", ".");
+    return value === "" ? null : Number(value);
+  };
+  rowsIn.slice(headerRow + 1).forEach((cells, offset) => {
+    const rowNumber = headerRow + offset + 2;
+    const name = String(cells[indexes.name] ?? "").trim();
+    if (!name) return;
+    const player = rosterByKey.get(tradePlayerKey(name));
+    if (!player) {
+      if (!options.allSerieA) {
+        errors.push("Riga " + rowNumber + ": giocatore non in rosa o non abbinato (" + name + ").");
+      }
+      return;
+    }
+    const key = tradePlayerKey(player.name);
+    if (seen.has(key)) { errors.push("Riga " + rowNumber + ": duplicato " + player.name + "."); return; }
+    const factor = factorByKey.get(key);
+    if (!factor) { errors.push("Riga " + rowNumber + ": fattori base assenti per " + player.name + "; aggiorna prima i fattori."); return; }
+    if (options.allSerieA) {
+      const role = indexes.role >= 0 ? String(cells[indexes.role] ?? "").trim().toUpperCase() : "";
+      const club = indexes.club >= 0 ? String(cells[indexes.club] ?? "").trim() : "";
+      if (role !== player.role || normalizeKey(club) !== normalizeKey(factor.club)) {
+        errors.push("Riga " + rowNumber + " (" + player.name + "): ruolo/club non coerenti (" +
+          role + "/" + club + " contro " + player.role + "/" + factor.club + ").");
+        return;
+      }
+    }
+    seen.add(key);
+    const row = { player_key: key, roster_name: player.name };
+    const partite = indexes.partiteVoto >= 0 ? num(cells[indexes.partiteVoto]) : null;
+    if (options.allSerieA && (partite === null || !Number.isInteger(partite) || partite < 0 || partite > 38)) {
+      errors.push("Riga " + rowNumber + " (" + player.name + "): Pv non valido.");
+      return;
+    }
+    const fields = [
+      ["fantamedia", indexes.fantamedia, 3, 12],
+      ["media_voto", indexes.mediaVoto, 3, 10],
+      ["partite_voto", indexes.partiteVoto, 0, 38],
+      ["current_quotation", indexes.quotation, 0, 1000],
+      ["fvm", indexes.fvm, 0, 1000]
+    ];
+    let metrics = 0;
+    fields.forEach(([field, index, min, max]) => {
+      if (index < 0) return;
+      let value = num(cells[index]);
+      /* Pv=0: Fm/Mv=0 nel file sono assenza di voto, non medie reali. */
+      if (partite === 0 && (field === "fantamedia" || field === "media_voto")) value = null;
+      if (value === null) {
+        if (options.allSerieA && partite > 0 &&
+            (field === "fantamedia" || field === "media_voto")) {
+          errors.push("Riga " + rowNumber + " (" + player.name + "): " + field + " assente con Pv>0.");
+        }
+        if (field === "fantamedia" || field === "media_voto" || field === "partite_voto") {
+          row[field] = null; metrics++;
+        }
+        return;
+      }
+      if (!Number.isFinite(value) || value < min || value > max) {
+        errors.push("Riga " + rowNumber + " (" + player.name + "): " + field + " non valido.");
+        return;
+      }
+      row[field] = field === "partite_voto" ? Math.round(value) : value;
+      metrics++;
+    });
+    if (!metrics) { errors.push("Riga " + rowNumber + " (" + player.name + "): nessuna metrica presente."); return; }
+    rows.push(row);
+  });
+  if (options.allSerieA && rows.length !== state.rosterPlayers.length) {
+    const missing = state.rosterPlayers.filter((pl) => !seen.has(tradePlayerKey(pl.name)))
+      .map((pl) => pl.name);
+    errors.push("Copertura rose incompleta: " + rows.length + "/" + state.rosterPlayers.length +
+      (missing.length ? "; mancanti: " + missing.slice(0, 20).join(", ") : "") + ".");
+  }
+  return { rows, errors };
+}
 function parseAssistedFantasyStatsCsv(text) {
   const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/)
     .filter((line) => line.trim() !== "");
@@ -2233,61 +2339,20 @@ function parseAssistedFantasyStatsCsv(text) {
     cells.push(cell.trim());
     return cells;
   };
-  const normHeader = (value) => normalizeKey(value).replace(/[^a-z0-9]/g, "");
-  const headers = split(lines[0]).map(normHeader);
-  const col = (...names) => headers.findIndex((h) => names.includes(h));
-  const indexes = {
-    name: col("giocatore", "nome", "player", "calciatore"),
-    fantamedia: col("fantamedia", "fm"),
-    mediaVoto: col("mediavoto", "mv", "media"),
-    partiteVoto: col("partitevoto", "pv", "presenzeavoto", "partite"),
-    quotation: col("quotazioneattuale", "quotazione", "qa"),
-    fvm: col("fvm", "fantavaloredimercato")
-  };
-  if (indexes.name < 0 || (indexes.fantamedia < 0 && indexes.mediaVoto < 0)) {
-    return { rows: [], errors: ["Intestazione non valida: servono Giocatore e almeno Fantamedia oppure MediaVoto. Colonne facoltative: PartiteVoto, QuotazioneAttuale, FVM."] };
-  }
-  const rosterByKey = new Map(state.rosterPlayers.map((pl) => [tradePlayerKey(pl.name), pl]));
-  const factorKeys = new Set(state.tradeFactors.map((f) => f.player_key));
-  const seen = new Set(); const rows = []; const errors = [];
-  const num = (raw) => {
-    const value = String(raw ?? "").trim().replace(",", ".");
-    return value === "" ? null : Number(value);
-  };
-  lines.slice(1).forEach((line, offset) => {
-    const rowNumber = offset + 2;
-    const cells = split(line);
-    const name = cells[indexes.name] || "";
-    const player = rosterByKey.get(tradePlayerKey(name));
-    if (!player) { errors.push("Riga " + rowNumber + ": giocatore non in rosa o non abbinato (" + name + ")."); return; }
-    const key = tradePlayerKey(player.name);
-    if (seen.has(key)) { errors.push("Riga " + rowNumber + ": duplicato " + player.name + "."); return; }
-    if (!factorKeys.has(key)) { errors.push("Riga " + rowNumber + ": fattori base assenti per " + player.name + "; aggiorna prima i fattori."); return; }
-    seen.add(key);
-    const row = { player_key: key, roster_name: player.name };
-    const fields = [
-      ["fantamedia", indexes.fantamedia, 3, 12],
-      ["media_voto", indexes.mediaVoto, 3, 10],
-      ["partite_voto", indexes.partiteVoto, 0, 38],
-      ["current_quotation", indexes.quotation, 0, 1000],
-      ["fvm", indexes.fvm, 0, 1000]
-    ];
-    let metrics = 0;
-    fields.forEach(([field, index, min, max]) => {
-      if (index < 0) return;
-      const value = num(cells[index]);
-      if (value === null) return;
-      if (!Number.isFinite(value) || value < min || value > max) {
-        errors.push("Riga " + rowNumber + " (" + player.name + "): " + field + " non valido.");
-        return;
-      }
-      row[field] = field === "partite_voto" ? Math.round(value) : value;
-      metrics++;
+  return parseAssistedFantasyStatsTable(lines.map(split));
+}
+async function parseAssistedFantasyStatsFile(file) {
+  if (/\.xlsx$/i.test(file.name)) {
+    if (!window.XLSX) throw new Error("Lettore Excel non caricato: ricarica la pagina e riprova.");
+    const workbook = window.XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const sheetName = workbook.SheetNames.includes("Tutti") ? "Tutti" : workbook.SheetNames[0];
+    if (!sheetName) throw new Error("File Excel senza fogli.");
+    const table = window.XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+      header: 1, defval: null, raw: true
     });
-    if (!metrics) { errors.push("Riga " + rowNumber + " (" + player.name + "): nessuna metrica presente."); return; }
-    rows.push(row);
-  });
-  return { rows, errors };
+    return parseAssistedFantasyStatsTable(table, { allSerieA: true });
+  }
+  return parseAssistedFantasyStatsCsv(await file.text());
 }
 async function handleAssistedFantasyStatsImport(event) {
   const file = event.target.files && event.target.files[0];
@@ -2295,9 +2360,9 @@ async function handleAssistedFantasyStatsImport(event) {
   if (!file || !isSuperAdmin()) return;
   const report = $("#fantasy-stats-report");
   report.hidden = false; report.className = "alert";
-  report.textContent = "Lettura CSV statistiche assistite…";
+  report.textContent = "Lettura file statistiche assistite…";
   try {
-    const { rows, errors } = parseAssistedFantasyStatsCsv(await file.text());
+    const { rows, errors } = await parseAssistedFantasyStatsFile(file);
     if (errors.length) {
       report.className = "alert alert-error";
       report.innerHTML = "<strong>Import annullato, nulla modificato:</strong><br>" +
@@ -2306,8 +2371,11 @@ async function handleAssistedFantasyStatsImport(event) {
       return;
     }
     const sourceUrl = ($("#fantasy-stats-source")?.value || "").trim();
+    const fantasyCount = rows.filter((row) => row.fantamedia !== null &&
+      row.fantamedia !== undefined).length;
     const ok = await confirmDialog("Importare statistiche assistite?",
-      "Aggiorni fantamedia/media voto di " + rows.length + " giocatori in rosa (ultimo stato, nessuna cronologia). " +
+      "Aggiorni fantamedia/media voto di " + rows.length + " giocatori in rosa (" +
+      fantasyCount + " con fantamedia; Pv=0 senza media inventata; ultimo stato, nessuna cronologia). " +
       "Usa solo dati che hai il diritto di utilizzare: Fantacalcio.it vieta scraping, copia e archiviazione automatica, quindi il portale non li importa da solo.",
       "Importa statistiche");
     if (!ok) {
@@ -2316,8 +2384,11 @@ async function handleAssistedFantasyStatsImport(event) {
       return;
     }
     const now = new Date().toISOString();
+    const sourceName = /\.xlsx$/i.test(file.name)
+      ? "File statistiche fornito da ste da Fantacalcio.it"
+      : "Import assistito Super Admin";
     const payload = rows.map((row) => ({ ...row,
-      fantamedia_source_name: "Import assistito Super Admin",
+      fantamedia_source_name: sourceName,
       fantamedia_source_url: sourceUrl,
       fantamedia_updated_at: now
     }));
@@ -2329,7 +2400,7 @@ async function handleAssistedFantasyStatsImport(event) {
     }
     report.className = "alert alert-success";
     report.textContent = "Statistiche assistite aggiornate per " + rows.length +
-      " giocatori. Scambi e Probabili le useranno nel rendimento stimato.";
+      " giocatori (" + fantasyCount + " con fantamedia). Scambi e Probabili le useranno nel rendimento stimato.";
     toast("Statistiche assistite aggiornate: " + rows.length + " giocatori.", "success");
     await loadAll();
   } catch (error) {

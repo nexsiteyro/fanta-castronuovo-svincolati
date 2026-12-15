@@ -151,12 +151,12 @@
           <div id="trade-admin-summary" class="compact-list"></div>
           <hr>
           <h3>Statistiche fantamedia assistite</h3>
-          <p class="muted">Fantacalcio.it (<a href="https://www.fantacalcio.it/statistiche-serie-a" target="_blank" rel="noopener">Statistiche Serie A</a>) vieta nei termini scraping, copia e archiviazione automatica: il portale <strong>non</strong> importa quei dati da solo. Qui il Super Admin può caricare un CSV di dati che ha il diritto di utilizzare, solo per i 200 in rosa e solo ultimo stato. Formato: <code>Giocatore,Fantamedia,MediaVoto,PartiteVoto,QuotazioneAttuale,FVM</code> (obbligatori Giocatore e almeno Fantamedia o MediaVoto; separatore virgola o punto e virgola, decimali con virgola o punto). Matching verificato sulle rose: nomi non abbinati o duplicati annullano tutto.</p>
+          <p class="muted">Fantacalcio.it (<a href="https://www.fantacalcio.it/statistiche-serie-a" target="_blank" rel="noopener">Statistiche Serie A</a>) vieta nei termini scraping, copia e archiviazione automatica: il portale <strong>non</strong> importa quei dati da solo. Qui il Super Admin può caricare il file Excel scaricabile fornito da ste oppure un CSV di dati che ha il diritto di utilizzare. Dall’Excel di tutta la Serie A vengono importati solo i 200 in rosa e solo ultimo stato: foglio <code>Tutti</code>, colonne <code>R,Nome,Squadra,Pv,Mv,Fm</code>, matching esatto nome+ruolo+club e copertura completa obbligatoria; Pv=0 lascia Fm/Mv vuote. CSV: <code>Giocatore,Fantamedia,MediaVoto,PartiteVoto,QuotazioneAttuale,FVM</code>. Errori o duplicati annullano tutto.</p>
           <label for="fantasy-stats-source">Fonte URL dichiarata per l'import assistito</label>
           <input id="fantasy-stats-source" type="url" value="https://www.fantacalcio.it/statistiche-serie-a">
           <div class="button-row">
-            <label class="btn btn-secondary file-button" for="fantasy-stats-csv-file">Importa CSV fantamedia/media voto</label>
-            <input id="fantasy-stats-csv-file" type="file" accept=".csv,text/csv" hidden>
+            <label class="btn btn-secondary file-button" for="fantasy-stats-csv-file">Importa Excel/CSV fantamedia</label>
+            <input id="fantasy-stats-csv-file" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
           </div>
           <div id="fantasy-stats-report" class="alert" hidden></div>
           <hr>
@@ -266,6 +266,7 @@
   <script src="config.js?v=4"></script>
   <script src="supabase.js?v=4"></script>
   <script src="trade-model.js?v=5"></script>
-  <script src="script.js?v=13"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="script.js?v=14"></script>
 </body>
 </html>
