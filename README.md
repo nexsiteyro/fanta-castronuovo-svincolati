@@ -18,6 +18,7 @@ fanta-castronuovo-svincolati/
 ├── dashboard.html
 ├── svincolati.html
 ├── classifica.html
+├── scambi.html           (valutatore scambi tra rose)
 ├── admin.html            (solo Super Admin)
 ├── style.css
 ├── script.js
@@ -152,6 +153,10 @@ In Supabase → SQL Editor:
 
 1. Esegui tutto `supabase/schema.sql`.
 2. Esegui tutto `supabase/policies.sql`.
+3. Esegui tutto `supabase/rose-scambi.sql` (tabelle `roster_players` e
+   `team_credits` per il Valutatore scambi, con RLS: lettura per le
+   squadre attive, scrittura solo Super Admin, e RPC atomica
+   `import_rosters`).
 
 `schema.sql` crea `profiles`, `players`, `interests` (con vincolo
 `UNIQUE(player_id, admin_id)`), `market_settings` (riga singola, mercato
@@ -271,6 +276,20 @@ caricare. Nessun repository è stato pubblicato automaticamente.
 - Pulsante "Scarica immagine interessi" in Dashboard e Classifica: genera
   un PNG verticale da 1080 px con riepilogo per ruolo e per squadra,
   statistiche, data di generazione e nota sulla preferenza non vincolante.
+- Valutatore scambi (`scambi.html`): la squadra loggata è bloccata come
+  una delle due parti (il Super Admin può scegliere entrambe), i giocatori
+  sono selezionabili solo dalle rose reali caricate e i crediti valgono
+  1 a 1. Mostra valori ricevuti, percentuali, verdetto (equilibrato fino
+  a 5 punti percentuali di differenza, leggermente vantaggioso fino a 15,
+  sbilanciato oltre), conguaglio consigliato in crediti, crediti residui
+  stimati dopo lo scambio se noti e riepilogo copiabile per il gruppo.
+  Finché le rose non sono caricate mostra uno stato vuoto chiaro.
+- Importazione rose dal Pannello Super Admin con CSV
+  `Squadra,Giocatore,Ruolo,Club,Quotazione` e colonna facoltativa
+  `CreditiResidui`: sostituzione integrale e atomica tramite RPC
+  `import_rosters` (solo Super Admin); con errori nel file non viene
+  importato nulla. Se la colonna crediti manca, i crediti residui già
+  salvati restano invariati.
 - Pannello Super Admin: CRUD giocatori, import/export CSV con report di
   errori e duplicati, gestione squadre via Edge Function, apertura/chiusura
   mercato, reset interessi con conferma, registro attività.

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="FANTA CASTRONUOVO - Valutatore scambi tra rose">
+  <title>FANTA CASTRONUOVO | Valutatore scambi</title>
+  <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png">
+  <link rel="stylesheet" href="style.css?v=6">
+</head>
+<body data-page="trades">
+  <div id="app-view" hidden>
+    <header class="app-header site-header">
+      <div class="header-inner header-content container">
+        <div class="header-brand brand">
+          <img class="brand-logo" src="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png" alt="Fanta Castronuovo 2026/2027">
+          <div>
+            <p class="header-eyebrow">FANTA CASTRONUOVO</p>
+            <p class="header-title">MERCATO SVINCOLATI</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="market-badge" class="market-badge">Mercato: …</span>
+          <span id="connection-badge" class="connection-badge" title="Stato aggiornamenti in tempo reale">Realtime: …</span>
+          <div class="header-team">
+            <span id="current-team">—</span>
+            <small id="current-role">—</small>
+          </div>
+          <button id="logout-button" class="btn btn-outline-light" type="button">Esci</button>
+        </div>
+      </div>
+      <nav class="main-nav container" aria-label="Navigazione principale">
+        <a class="nav-item" href="dashboard.html" data-view="dashboard">Dashboard</a>
+        <a class="nav-item" href="svincolati.html" data-view="players">Svincolati</a>
+        <a class="nav-item" href="classifica.html" data-view="ranking">Classifica interessi</a>
+        <a class="nav-item is-active" href="scambi.html" data-view="trades" aria-current="page">Valutatore scambi</a>
+        <a id="nav-admin" class="nav-item" href="admin.html" data-view="admin" hidden>Pannello Super Admin</a>
+      </nav>
+    </header>
+    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    <main class="page container">
+      <section id="view-trades" class="view">
+        <div class="section-heading">
+          <div>
+            <h2>Valutatore scambi</h2>
+            <p>Confronta giocatori delle due rose e crediti: il calcolo è immediato e trasparente.</p>
+          </div>
+          <div class="section-actions">
+            <button id="trade-reset-button" class="btn btn-secondary" type="button">Azzera</button>
+          </div>
+        </div>
+
+        <div id="trade-empty" class="card empty-state" hidden>
+          <h3>Rose non ancora caricate</h3>
+          <p id="trade-empty-text">Il valutatore usa solo i giocatori presenti nelle rose ufficiali delle squadre. Appena il Super Admin carica il file CSV delle rose, qui potrai selezionare i giocatori della tua squadra e quelli dell'avversario.</p>
+          <p id="trade-empty-admin" hidden><a class="btn btn-primary" href="admin.html">Vai al Pannello Super Admin per importare le rose</a></p>
+        </div>
+
+        <div id="trade-app" hidden>
+          <article class="card trade-teams-card">
+            <div class="trade-teams-grid">
+              <div>
+                <label for="trade-team-a">La tua squadra</label>
+                <select id="trade-team-a"></select>
+                <p class="form-hint" id="trade-team-a-hint">Lato bloccato sulla squadra con cui hai effettuato l'accesso.</p>
+              </div>
+              <div class="trade-vs" aria-hidden="true">⇄</div>
+              <div>
+                <label for="trade-team-b">Squadra avversaria</label>
+                <select id="trade-team-b"></select>
+                <p class="form-hint">Cambiando avversario, le selezioni vengono azzerate per evitare incoerenze.</p>
+              </div>
+            </div>
+          </article>
+
+          <div class="trade-grid">
+            <article class="card trade-side trade-side-a">
+              <div class="card-heading">
+                <div>
+                  <h3 id="trade-side-a-title">Squadra A riceve</h3>
+                  <p class="muted" id="trade-side-a-source">Giocatori selezionabili dalla rosa avversaria.</p>
+                </div>
+                <span class="trade-side-total" id="trade-total-a">0</span>
+              </div>
+              <div id="trade-rows-a" class="trade-rows"></div>
+              <button id="trade-add-a" class="btn btn-secondary btn-block" type="button">+ Aggiungi giocatore</button>
+              <label for="trade-credits-a">Crediti ricevuti da <span data-trade-name-a>Squadra A</span></label>
+              <input id="trade-credits-a" class="trade-credits" type="number" min="0" step="1" inputmode="numeric" value="0">
+              <p class="form-hint">Crediti che l'avversario aggiunge allo scambio a favore di <span data-trade-name-a>Squadra A</span>. Valgono 1 a 1 nel calcolo.</p>
+              <p class="trade-residual" id="trade-residual-a" hidden></p>
+            </article>
+
+            <article class="card trade-side trade-side-b">
+              <div class="card-heading">
+                <div>
+                  <h3 id="trade-side-b-title">Squadra B riceve</h3>
+                  <p class="muted" id="trade-side-b-source">Giocatori selezionabili dalla tua rosa.</p>
+                </div>
+                <span class="trade-side-total" id="trade-total-b">0</span>
+              </div>
+              <div id="trade-rows-b" class="trade-rows"></div>
+              <button id="trade-add-b" class="btn btn-secondary btn-block" type="button">+ Aggiungi giocatore</button>
+              <label for="trade-credits-b">Crediti ricevuti da <span data-trade-name-b>Squadra B</span></label>
+              <input id="trade-credits-b" class="trade-credits" type="number" min="0" step="1" inputmode="numeric" value="0">
+              <p class="form-hint">Crediti che <span data-trade-name-a>Squadra A</span> aggiunge allo scambio a favore dell'avversario. Valgono 1 a 1 nel calcolo.</p>
+              <p class="trade-residual" id="trade-residual-b" hidden></p>
+            </article>
+          </div>
+
+          <article class="card trade-result-card" id="trade-result-card">
+            <div class="card-heading">
+              <h3>Risultato</h3>
+              <span class="trade-verdict-pill" id="trade-verdict-pill">In attesa di selezioni</span>
+            </div>
+            <div id="trade-error" class="alert alert-warning" hidden></div>
+            <div class="trade-balance" aria-hidden="true">
+              <div class="trade-balance-a" id="trade-balance-a"></div>
+              <div class="trade-balance-b" id="trade-balance-b"></div>
+            </div>
+            <div class="trade-balance-labels">
+              <span><strong data-trade-name-a>Squadra A</strong> riceve <strong id="trade-value-a">0</strong> (<span id="trade-share-a">50%</span>)</span>
+              <span><strong data-trade-name-b>Squadra B</strong> riceve <strong id="trade-value-b">0</strong> (<span id="trade-share-b">50%</span>)</span>
+            </div>
+            <p class="trade-verdict" id="trade-verdict">Seleziona almeno un giocatore o dei crediti per ciascun lato.</p>
+            <p class="trade-conguaglio" id="trade-conguaglio"></p>
+            <div class="button-row">
+              <button id="trade-evaluate-button" class="btn btn-primary" type="button">Valuta scambio</button>
+              <button id="trade-copy-button" class="btn btn-secondary" type="button">Copia riepilogo</button>
+            </div>
+            <hr>
+            <h3>Come viene calcolato</h3>
+            <ul class="trade-formula">
+              <li>Ogni giocatore vale la <strong>quotazione/valore presente nelle rose caricate</strong>; nessun coefficiente nascosto per ruolo.</li>
+              <li>I <strong>crediti valgono 1 a 1</strong> e si sommano al valore ricevuto da ciascuna squadra.</li>
+              <li>Le percentuali sono la quota del valore totale ricevuto da ciascun lato.</li>
+              <li>Verdetto: differenza fino a <strong>5 punti percentuali</strong> = equilibrato; fino a <strong>15</strong> = leggermente vantaggioso; oltre <strong>15</strong> = sbilanciato.</li>
+              <li>Il conguaglio consigliato è la differenza di valore arrotondata in crediti, da aggiungere al lato che riceve meno.</li>
+            </ul>
+            <div class="alert alert-warning">
+              <strong>Valutazione orientativa e non vincolante.</strong>
+              Non considera forma, infortuni, calendario, titolarità o esigenze di rosa. La decisione resta alle squadre e alle regole ufficiali della lega: questo strumento non propone né registra scambi.
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer class="app-footer">
+      <img class="footer-logo" src="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png" alt="Fanta Castronuovo 2026/2027">
+      <p>FANTA CASTRONUOVO — Portale Mercato Svincolati. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
+    </footer>
+  </div>
+
+  <div id="loading" class="loading" hidden aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loading-text">Caricamento…</p>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js?v=4"></script>
+  <script src="supabase.js?v=4"></script>
+  <script src="script.js?v=6"></script>
+</body>
+</html>

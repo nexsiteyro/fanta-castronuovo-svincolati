@@ -9,13 +9,15 @@ const state = {
   market: { is_open: false }, activity: [],
   roleFilter: "ALL", search: "", sort: "name",
   modalPlayerId: null, realtimeChannel: null, reloadTimer: null,
-  confirmResolve: null, promptResolve: null, busy: false
+  confirmResolve: null, promptResolve: null, busy: false,
+  rosterPlayers: [], teamCredits: [], rostersAvailable: false,
+  tradeInitialized: false, lastTradeResult: null
 };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-const PAGE_FILES = { dashboard: "dashboard.html", players: "svincolati.html", ranking: "classifica.html", admin: "admin.html" };
+const PAGE_FILES = { dashboard: "dashboard.html", players: "svincolati.html", ranking: "classifica.html", trades: "scambi.html", admin: "admin.html" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -272,6 +274,7 @@ function renderAdmin() {
 }
 function renderAll() {
   renderHeader(); renderDashboard(); renderPlayers(); renderRanking(); renderAdmin();
+  renderRosterAdmin(); renderTrades();
   const pm = $("#player-modal");
   if (state.modalPlayerId && pm && !pm.hidden) fillPlayerModal(state.modalPlayerId);
 }
@@ -304,6 +307,21 @@ async function loadAll() {
   state.profiles = profiles.data || [];
   state.market = market.data || { is_open: false };
   state.activity = activity.data || [];
+  const [rosterPlayers, teamCredits] = await Promise.all([
+    sb.from("roster_players").select("*").order("name", { ascending: true }),
+    sb.from("team_credits").select("*")
+  ]);
+  if (rosterPlayers.error || teamCredits.error) {
+    /* Tabelle rose non ancora create: il portale resta funzionante e il
+       valutatore mostra lo stato vuoto. */
+    state.rosterPlayers = [];
+    state.teamCredits = [];
+    state.rostersAvailable = false;
+  } else {
+    state.rosterPlayers = rosterPlayers.data || [];
+    state.teamCredits = teamCredits.data || [];
+    state.rostersAvailable = true;
+  }
   renderAll();
 }
 function scheduleReload() {
@@ -319,7 +337,9 @@ function subscribeRealtime() {
   const badge = $("#connection-badge");
   badge.textContent = "Realtime: connessione…";
   let channel = sb.channel("fanta-market");
-  ["interests", "players", "market_settings", "activity_logs", "profiles"].forEach((table) => {
+  const tables = ["interests", "players", "market_settings", "activity_logs", "profiles"];
+  if (state.rostersAvailable) tables.push("roster_players", "team_credits");
+  tables.forEach((table) => {
     channel = channel.on("postgres_changes",
       { event: "*", schema: "public", table }, scheduleReload);
   });
@@ -921,6 +941,634 @@ window.FantaInterestsImage = {
 };
 
 
+
+/* ---------- Valutatore scambi (solo rose reali) ---------- */
+function tradeTeams() {
+  return state.profiles
+    .filter((p) => p.role === "admin" && p.active)
+    .slice()
+    .sort((a, b) => String(a.team_name).localeCompare(String(b.team_name), "it"));
+}
+function rosterForTeam(profileId) {
+  const order = { P: 0, D: 1, C: 2, A: 3 };
+  return state.rosterPlayers
+    .filter((p) => p.profile_id === profileId)
+    .slice()
+    .sort((a, b) => (order[a.role] - order[b.role]) ||
+      String(a.name).localeCompare(String(b.name), "it"));
+}
+function residualCreditsFor(profileId) {
+  const row = state.teamCredits.find((c) => c.profile_id === profileId);
+  return row ? Number(row.credits) : null;
+}
+function formatTradeValue(value) {
+  const n = Number(value);
+  return Number.isFinite(n)
+    ? n.toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+    : "—";
+}
+function formatShare(value) {
+  return Number(value).toLocaleString("it-IT", {
+    minimumFractionDigits: 1, maximumFractionDigits: 1
+  }) + "%";
+}
+
+/* Calcolo puro, testabile: valore giocatore = quotazione nelle rose,
+   crediti 1 a 1. Nessun coefficiente nascosto. */
+function evaluateTrade(input) {
+  const aPlayers = input.aPlayers || [];
+  const bPlayers = input.bPlayers || [];
+  const aCredits = Number(input.aCredits || 0);
+  const bCredits = Number(input.bCredits || 0);
+  const aName = input.aName || "Squadra A";
+  const bName = input.bName || "Squadra B";
+  const errors = [];
+  [["A", aName, aPlayers, aCredits], ["B", bName, bPlayers, bCredits]]
+    .forEach(([side, name, players, credits]) => {
+      if (!Number.isFinite(credits) || credits < 0 || !Number.isInteger(credits)) {
+        errors.push("Crediti ricevuti da " + name + ": inserisci un numero intero maggiore o uguale a 0.");
+      }
+      const seen = new Set();
+      players.forEach((player) => {
+        if (seen.has(player.id)) {
+          errors.push(player.name + " è selezionato più volte per " + name + ".");
+        }
+        seen.add(player.id);
+        if (!Number.isFinite(Number(player.quotation)) || Number(player.quotation) < 0) {
+          errors.push("Quotazione non valida per " + player.name + ".");
+        }
+      });
+      const total = players.reduce((sum, p) => sum + Number(p.quotation || 0), 0) +
+        (Number.isFinite(credits) ? credits : 0);
+      if (!players.length && !(credits > 0)) {
+        errors.push(name + " deve ricevere almeno un giocatore o dei crediti.");
+      } else if (!(total > 0)) {
+        errors.push("Il valore ricevuto da " + name + " deve essere maggiore di 0.");
+      }
+      void side;
+    });
+  const aPlayersValue = aPlayers.reduce((sum, p) => sum + Number(p.quotation || 0), 0);
+  const bPlayersValue = bPlayers.reduce((sum, p) => sum + Number(p.quotation || 0), 0);
+  const aTotal = aPlayersValue + (Number.isFinite(aCredits) ? aCredits : 0);
+  const bTotal = bPlayersValue + (Number.isFinite(bCredits) ? bCredits : 0);
+  const grandTotal = aTotal + bTotal;
+  const aShare = grandTotal > 0 ? (aTotal / grandTotal) * 100 : 50;
+  const bShare = grandTotal > 0 ? (bTotal / grandTotal) * 100 : 50;
+  const difference = Math.abs(aTotal - bTotal);
+  const differencePoints = Math.abs(aShare - bShare);
+  const favoured = aTotal === bTotal ? null : (aTotal > bTotal ? "A" : "B");
+  const favouredName = favoured === "A" ? aName : favoured === "B" ? bName : null;
+  let category = "balanced";
+  let verdict = "Scambio equilibrato";
+  if (differencePoints > 15) {
+    category = "unbalanced";
+    verdict = "Sbilanciato a favore di " + favouredName;
+  } else if (differencePoints > 5) {
+    category = "slight";
+    verdict = "Leggermente vantaggioso per " + favouredName;
+  }
+  const conguaglio = Math.round(difference);
+  return {
+    errors, aPlayersValue, bPlayersValue, aCredits, bCredits,
+    aTotal, bTotal, grandTotal, aShare, bShare,
+    difference, differencePoints, favoured, favouredName,
+    category, verdict,
+    conguaglio,
+    conguaglioTo: conguaglio > 0 && favoured ? (favoured === "A" ? "B" : "A") : null
+  };
+}
+
+function tradeTeamIds() {
+  const a = $("#trade-team-a");
+  const b = $("#trade-team-b");
+  return { aId: a ? a.value : "", bId: b ? b.value : "" };
+}
+function tradeTeamName(profileId, fallback) {
+  const profile = profileById(profileId);
+  return profile ? (profile.team_name || profile.username) : fallback;
+}
+function tradeSourceTeamId(side) {
+  const { aId, bId } = tradeTeamIds();
+  /* A riceve giocatori dalla rosa di B; B riceve dalla rosa di A. */
+  return side === "a" ? bId : aId;
+}
+function tradeRowOptionsHtml(side, selectedId) {
+  const roster = rosterForTeam(tradeSourceTeamId(side));
+  const groups = ROLE_ORDER.map((role) => {
+    const players = roster.filter((p) => p.role === role);
+    if (!players.length) return "";
+    return '<optgroup label="' + escapeHtml(ROLE_PLURALS[role]) + '">' +
+      players.map((p) =>
+        '<option value="' + escapeHtml(p.id) + '"' +
+        (p.id === selectedId ? " selected" : "") + ">" +
+        escapeHtml(p.name) + (p.club ? " · " + escapeHtml(p.club) : "") +
+        " · Quot. " + escapeHtml(formatQuotation(p.quotation)) + "</option>"
+      ).join("") + "</optgroup>";
+  }).join("");
+  return '<option value="">Seleziona un giocatore…</option>' + groups;
+}
+function addTradeRow(side, selectedId) {
+  const container = $("#trade-rows-" + side);
+  if (!container) return null;
+  const row = document.createElement("div");
+  row.className = "trade-row";
+  row.innerHTML =
+    '<div class="trade-row-main">' +
+      '<select class="trade-player-select" data-trade-side="' + side +
+        '" aria-label="Giocatore ricevuto">' +
+        tradeRowOptionsHtml(side, selectedId || "") +
+      "</select>" +
+      '<button class="btn btn-secondary btn-small trade-remove" type="button" ' +
+        'aria-label="Rimuovi giocatore">Rimuovi</button>' +
+    "</div>" +
+    '<p class="trade-row-detail muted"></p>';
+  container.appendChild(row);
+  const select = row.querySelector(".trade-player-select");
+  select.addEventListener("change", () => updateTradeResult());
+  row.querySelector(".trade-remove").addEventListener("click", () => {
+    row.remove();
+    if (!container.querySelector(".trade-row")) addTradeRow(side);
+    updateTradeResult();
+  });
+  return row;
+}
+function resetTradeSelections() {
+  ["a", "b"].forEach((side) => {
+    const container = $("#trade-rows-" + side);
+    if (container) container.innerHTML = "";
+    addTradeRow(side);
+    const credits = $("#trade-credits-" + side);
+    if (credits) credits.value = "0";
+  });
+  updateTradeResult();
+}
+function collectTradeSide(side) {
+  const sourceId = tradeSourceTeamId(side);
+  const players = [];
+  const errors = [];
+  $$("#trade-rows-" + side + " .trade-player-select").forEach((select) => {
+    if (!select.value) return;
+    const player = state.rosterPlayers.find((p) => p.id === select.value);
+    if (!player || player.profile_id !== sourceId) {
+      errors.push("Selezione non coerente con le rose scelte: ricontrolla i giocatori.");
+      return;
+    }
+    players.push(player);
+  });
+  const creditsInput = $("#trade-credits-" + side);
+  const rawCredits = creditsInput ? String(creditsInput.value).trim() : "0";
+  const credits = rawCredits === "" ? 0 : Number(rawCredits.replace(",", "."));
+  return { players, credits, errors };
+}
+function currentTradeEvaluation() {
+  const { aId, bId } = tradeTeamIds();
+  const aName = tradeTeamName(aId, "Squadra A");
+  const bName = tradeTeamName(bId, "Squadra B");
+  const sideA = collectTradeSide("a");
+  const sideB = collectTradeSide("b");
+  const result = evaluateTrade({
+    aPlayers: sideA.players, bPlayers: sideB.players,
+    aCredits: sideA.credits, bCredits: sideB.credits,
+    aName, bName
+  });
+  result.errors = sideA.errors.concat(sideB.errors, result.errors);
+  result.aId = aId; result.bId = bId;
+  result.aName = aName; result.bName = bName;
+  result.aPlayers = sideA.players; result.bPlayers = sideB.players;
+  if (aId && bId && aId === bId) {
+    result.errors.unshift("Scegli due squadre diverse.");
+  }
+  return result;
+}
+function updateTradeRowDetails() {
+  ["a", "b"].forEach((side) => {
+    const selects = $$("#trade-rows-" + side + " .trade-player-select");
+    const chosen = selects.map((s) => s.value).filter(Boolean);
+    selects.forEach((select) => {
+      Array.from(select.options).forEach((option) => {
+        option.disabled = Boolean(option.value && option.value !== select.value &&
+          chosen.includes(option.value));
+      });
+      const detail = select.closest(".trade-row").querySelector(".trade-row-detail");
+      const player = state.rosterPlayers.find((p) => p.id === select.value);
+      if (player) {
+        detail.innerHTML = '<span class="role-badge role-badge-small role-' +
+          escapeHtml(player.role) + '">' + escapeHtml(player.role) + "</span> " +
+          escapeHtml(ROLE_NAMES[player.role] || player.role) +
+          (player.club ? " · " + escapeHtml(player.club) : "") +
+          " · Valore <strong>" + escapeHtml(formatTradeValue(player.quotation)) + "</strong>";
+      } else {
+        detail.textContent = "Solo giocatori della rosa " +
+          tradeTeamName(tradeSourceTeamId(side), "avversaria") + ".";
+      }
+    });
+  });
+}
+function renderTradeResidual(side, result) {
+  const el = $("#trade-residual-" + side);
+  if (!el) return;
+  const profileId = side === "a" ? result.aId : result.bId;
+  const residual = residualCreditsFor(profileId);
+  if (residual === null || !Number.isFinite(residual)) { el.hidden = true; return; }
+  /* Chi riceve crediti li incassa; chi li cede li scala dai residui. */
+  const after = side === "a"
+    ? residual - result.bCredits + result.aCredits
+    : residual - result.aCredits + result.bCredits;
+  el.hidden = false;
+  el.className = "trade-residual" + (after < 0 ? " is-warning" : "");
+  el.textContent = "Crediti residui noti: " + formatTradeValue(residual) +
+    " · dopo lo scambio: " + formatTradeValue(after) +
+    (after < 0 ? " — attenzione, supererebbe i crediti residui noti." : ".");
+}
+function updateTradeResult() {
+  if (!$("#trade-app") || $("#trade-app").hidden) return;
+  const { aId, bId } = tradeTeamIds();
+  const aName = tradeTeamName(aId, "Squadra A");
+  const bName = tradeTeamName(bId, "Squadra B");
+  $$("[data-trade-name-a]").forEach((el) => { el.textContent = aName; });
+  $$("[data-trade-name-b]").forEach((el) => { el.textContent = bName; });
+  $("#trade-side-a-title").textContent = aName + " riceve";
+  $("#trade-side-b-title").textContent = bName + " riceve";
+  $("#trade-side-a-source").textContent =
+    "Giocatori selezionabili solo dalla rosa di " + bName + ".";
+  $("#trade-side-b-source").textContent =
+    "Giocatori selezionabili solo dalla rosa di " + aName + ".";
+  updateTradeRowDetails();
+
+  const result = currentTradeEvaluation();
+  state.lastTradeResult = result;
+  $("#trade-total-a").textContent = formatTradeValue(result.aTotal);
+  $("#trade-total-b").textContent = formatTradeValue(result.bTotal);
+  $("#trade-value-a").textContent = formatTradeValue(result.aTotal);
+  $("#trade-value-b").textContent = formatTradeValue(result.bTotal);
+  $("#trade-share-a").textContent = formatShare(result.aShare);
+  $("#trade-share-b").textContent = formatShare(result.bShare);
+  $("#trade-balance-a").style.width = result.aShare + "%";
+  $("#trade-balance-b").style.width = result.bShare + "%";
+  renderTradeResidual("a", result);
+  renderTradeResidual("b", result);
+
+  const errorBox = $("#trade-error");
+  const pill = $("#trade-verdict-pill");
+  const verdict = $("#trade-verdict");
+  const conguaglio = $("#trade-conguaglio");
+  if (result.errors.length) {
+    errorBox.hidden = false;
+    errorBox.innerHTML = result.errors.map(escapeHtml).join("<br>");
+    pill.textContent = "Da completare";
+    pill.className = "trade-verdict-pill is-pending";
+    verdict.textContent = "Completa le selezioni per vedere il verdetto.";
+    conguaglio.textContent = "";
+    return;
+  }
+  errorBox.hidden = true;
+  pill.textContent = result.verdict;
+  pill.className = "trade-verdict-pill is-" + result.category;
+  verdict.textContent = result.verdict + ": " + aName + " riceve " +
+    formatTradeValue(result.aTotal) + " (" + formatShare(result.aShare) + "), " +
+    bName + " riceve " + formatTradeValue(result.bTotal) +
+    " (" + formatShare(result.bShare) + "). Differenza: " +
+    formatTradeValue(result.difference) + " (" +
+    formatShare(result.differencePoints).replace("%", " punti percentuali") + ").";
+  if (result.conguaglio > 0 && result.conguaglioTo) {
+    const toName = result.conguaglioTo === "A" ? aName : bName;
+    const fromName = result.conguaglioTo === "A" ? bName : aName;
+    conguaglio.textContent = "Conguaglio consigliato: " + fromName +
+      " aggiunge " + result.conguaglio + " crediti a favore di " + toName +
+      " per pareggiare il valore stimato.";
+  } else {
+    conguaglio.textContent = "Nessun conguaglio necessario: i valori stimati sono già pareggiati.";
+  }
+}
+function tradeSummaryText(result) {
+  const linesFor = (players, credits) => {
+    const lines = players.map((p) =>
+      "• " + p.name + " (" + p.role + (p.club ? " · " + p.club : "") +
+      ") — " + formatTradeValue(p.quotation));
+    if (credits > 0) lines.push("• Crediti — " + formatTradeValue(credits));
+    return lines.length ? lines : ["• —"];
+  };
+  return [
+    "⚖️ VALUTATORE SCAMBI — FANTA CASTRONUOVO",
+    "",
+    result.aName + " riceve:",
+    ...linesFor(result.aPlayers, result.aCredits),
+    "Totale ricevuto: " + formatTradeValue(result.aTotal) +
+      " (" + formatShare(result.aShare) + ")",
+    "",
+    result.bName + " riceve:",
+    ...linesFor(result.bPlayers, result.bCredits),
+    "Totale ricevuto: " + formatTradeValue(result.bTotal) +
+      " (" + formatShare(result.bShare) + ")",
+    "",
+    "Verdetto: " + result.verdict + ".",
+    result.conguaglio > 0 && result.conguaglioTo
+      ? "Conguaglio consigliato: " +
+        (result.conguaglioTo === "A" ? result.bName : result.aName) +
+        " aggiunge " + result.conguaglio + " crediti a favore di " +
+        (result.conguaglioTo === "A" ? result.aName : result.bName) + "."
+      : "Nessun conguaglio necessario.",
+    "",
+    "Valutazione orientativa basata su quotazioni delle rose e crediti (1 a 1): non è vincolante."
+  ].join("\n");
+}
+async function copyTradeSummary() {
+  const result = currentTradeEvaluation();
+  if (result.errors.length) {
+    updateTradeResult();
+    toast("Completa prima lo scambio: " + result.errors[0], "error");
+    return;
+  }
+  const text = tradeSummaryText(result);
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    toast("Riepilogo scambio copiato: incollalo nel gruppo.", "success");
+  } catch (_) {
+    toast("Copia non riuscita in questo browser: seleziona il risultato e copialo manualmente.", "error");
+  }
+}
+function fillTradeTeamSelect(select, teams, selectedId, disabled) {
+  if (!select) return;
+  const current = selectedId || select.value;
+  select.innerHTML = teams.map((team) =>
+    '<option value="' + escapeHtml(team.id) + '">' +
+    escapeHtml(team.team_name || team.username) + "</option>").join("");
+  if (teams.some((team) => team.id === current)) select.value = current;
+  select.disabled = Boolean(disabled);
+}
+function renderTrades() {
+  const app = $("#trade-app");
+  const empty = $("#trade-empty");
+  if (!app || !empty || !state.profile) return;
+  const teams = tradeTeams();
+  const teamsWithRoster = teams.filter((team) => rosterForTeam(team.id).length > 0);
+  const ownTeam = teams.find((team) => team.id === state.profile.id) || null;
+  let emptyReason = "";
+  if (!state.rostersAvailable || !state.rosterPlayers.length) {
+    emptyReason = "Il valutatore usa solo i giocatori presenti nelle rose ufficiali delle squadre. " +
+      "Appena il Super Admin carica il file CSV delle rose, qui potrai selezionare i giocatori " +
+      "della tua squadra e quelli dell'avversario.";
+  } else if (!isSuperAdmin() && (!ownTeam || !rosterForTeam(ownTeam.id).length)) {
+    emptyReason = "La rosa della tua squadra non è ancora stata caricata: il valutatore sarà " +
+      "disponibile appena il Super Admin importa il CSV completo delle rose.";
+  } else if (teamsWithRoster.length < 2) {
+    emptyReason = "Per valutare uno scambio servono le rose di almeno due squadre: " +
+      "al momento non sono ancora state caricate tutte.";
+  }
+  if (emptyReason) {
+    app.hidden = true;
+    empty.hidden = false;
+    $("#trade-empty-text").textContent = emptyReason;
+    $("#trade-empty-admin").hidden = !isSuperAdmin();
+    return;
+  }
+  empty.hidden = true;
+  app.hidden = false;
+
+  const selectA = $("#trade-team-a");
+  const selectB = $("#trade-team-b");
+  const previousA = selectA.value;
+  const previousB = selectB.value;
+  if (isSuperAdmin()) {
+    fillTradeTeamSelect(selectA, teamsWithRoster, previousA, false);
+    if (!selectA.value) selectA.value = teamsWithRoster[0].id;
+    $("#trade-team-a-hint").textContent =
+      "Come Super Admin puoi scegliere entrambe le squadre per test e gestione.";
+  } else {
+    fillTradeTeamSelect(selectA, [ownTeam], ownTeam.id, true);
+    $("#trade-team-a-hint").textContent =
+      "Lato bloccato sulla squadra con cui hai effettuato l'accesso.";
+  }
+  const opponents = teamsWithRoster.filter((team) => team.id !== selectA.value);
+  fillTradeTeamSelect(selectB, opponents, previousB, false);
+  if (!selectB.value || selectB.value === selectA.value) {
+    selectB.value = opponents[0] ? opponents[0].id : "";
+  }
+
+  if (!state.tradeInitialized) {
+    state.tradeInitialized = true;
+    resetTradeSelections();
+    return;
+  }
+  /* Aggiornamento dati/realtime: conserva le selezioni ancora coerenti,
+     azzera quelle che non appartengono più alla rosa sorgente. */
+  ["a", "b"].forEach((side) => {
+    const container = $("#trade-rows-" + side);
+    if (!container || !container.querySelector(".trade-row")) {
+      if (container) container.innerHTML = "";
+      addTradeRow(side);
+      return;
+    }
+    $$("#trade-rows-" + side + " .trade-player-select").forEach((select) => {
+      const selected = select.value;
+      const player = state.rosterPlayers.find((p) => p.id === selected);
+      const valid = player && player.profile_id === tradeSourceTeamId(side);
+      select.innerHTML = tradeRowOptionsHtml(side, valid ? selected : "");
+      select.value = valid ? selected : "";
+    });
+  });
+  updateTradeResult();
+}
+function handleTradeTeamChange() {
+  /* Cambiando una delle due squadre, le selezioni precedenti non sono
+     più coerenti con le rose: si riparte puliti. */
+  renderTrades();
+  resetTradeSelections();
+  toast("Squadre aggiornate: selezioni azzerate, scegli i giocatori dalle rose corrette.");
+}
+
+/* ---------- Admin: importazione rose CSV ---------- */
+function splitCsvLine(line, delimiter) {
+  const cells = []; let cell = ""; let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === delimiter) { cells.push(cell.trim()); cell = ""; }
+    else cell += ch;
+  }
+  cells.push(cell.trim());
+  return cells;
+}
+function parseRosterCsv(text, profiles) {
+  const teams = (profiles || state.profiles).filter((p) => p.role === "admin");
+  const lines = String(text || "").replace(/^\uFEFF/, "")
+    .split(/\r?\n/).filter((l) => l.trim() !== "");
+  if (!lines.length) return { rows: [], credits: [], errors: ["File CSV vuoto."] };
+  const delimiter = lines[0].includes(";") ? ";" : ",";
+  const header = splitCsvLine(lines[0], delimiter)
+    .map((h) => normalizeKey(h).replace(/[\s_]+/g, ""));
+  const column = (...names) => header.findIndex((h) => names.includes(h));
+  const idx = {
+    team: column("squadra", "squadrafanta", "team"),
+    name: column("giocatore", "nome", "calciatore"),
+    role: column("ruolo"),
+    club: column("club", "squadraclub", "provenienza", "squadrareale"),
+    quotation: column("quotazione", "valore", "prezzo", "quotazioneattuale", "prezzodiacquisto"),
+    credits: column("creditiresidui", "crediti", "creditiresiduiattuali")
+  };
+  if (idx.team < 0 || idx.name < 0 || idx.role < 0 || idx.quotation < 0) {
+    return { rows: [], credits: [], errors: [
+      "Intestazione CSV non valida. Attesa: Squadra,Giocatore,Ruolo,Club,Quotazione " +
+      "(CreditiResidui facoltativa)."
+    ] };
+  }
+  const roleMap = {
+    p: "P", portiere: "P", d: "D", difensore: "D",
+    c: "C", centrocampista: "C", a: "A", attaccante: "A"
+  };
+  const rows = []; const errors = [];
+  const seenPlayers = new Map();
+  const creditsByTeam = new Map();
+  lines.slice(1).forEach((line, index) => {
+    const rowNumber = index + 2;
+    const cells = splitCsvLine(line, delimiter);
+    const get = (i) => (i >= 0 && cells[i] !== undefined ? String(cells[i]).trim() : "");
+    const teamName = get(idx.team);
+    const name = get(idx.name);
+    const role = roleMap[normalizeKey(get(idx.role))] || "";
+    const club = get(idx.club);
+    const quotation = Number(get(idx.quotation).replace(",", "."));
+    const team = teams.find((t) =>
+      normalizeKey(t.team_name) === normalizeKey(teamName) ||
+      normalizeKey(t.username) === normalizeKey(teamName));
+    if (!team) {
+      errors.push("Riga " + rowNumber + ": squadra \"" + teamName +
+        "\" non trovata tra gli account (usa il nome esatto).");
+      return;
+    }
+    if (!name) { errors.push("Riga " + rowNumber + ": giocatore mancante."); return; }
+    if (!role) {
+      errors.push("Riga " + rowNumber + " (" + name + "): ruolo non valido, usa P, D, C oppure A.");
+      return;
+    }
+    if (!Number.isFinite(quotation) || quotation < 0) {
+      errors.push("Riga " + rowNumber + " (" + name + "): quotazione non valida.");
+      return;
+    }
+    const playerKey = normalizeKey(name);
+    if (seenPlayers.has(playerKey)) {
+      errors.push("Riga " + rowNumber + " (" + name + "): giocatore già presente in " +
+        seenPlayers.get(playerKey) + "; ogni giocatore può stare in una sola rosa.");
+      return;
+    }
+    seenPlayers.set(playerKey, team.team_name);
+    rows.push({
+      profile_id: team.id, team_name: team.team_name,
+      name, role, club, quotation
+    });
+    const rawCredits = get(idx.credits);
+    if (idx.credits >= 0 && rawCredits !== "") {
+      const credits = Number(rawCredits.replace(",", "."));
+      if (!Number.isFinite(credits) || credits < 0) {
+        errors.push("Riga " + rowNumber + " (" + name + "): crediti residui non validi.");
+        return;
+      }
+      if (creditsByTeam.has(team.id) && creditsByTeam.get(team.id).credits !== credits) {
+        errors.push("Crediti residui incoerenti per " + team.team_name +
+          ": usa lo stesso valore su tutte le righe della squadra.");
+        return;
+      }
+      creditsByTeam.set(team.id, {
+        profile_id: team.id, team_name: team.team_name, credits
+      });
+    }
+  });
+  return { rows, credits: Array.from(creditsByTeam.values()), errors };
+}
+function renderRosterAdmin() {
+  const box = $("#roster-summary");
+  if (!box) return;
+  if (!state.rostersAvailable || !state.rosterPlayers.length) {
+    box.innerHTML = '<div class="empty-state"><p>Nessuna rosa caricata: il Valutatore scambi ' +
+      "mostra lo stato vuoto finché non importi il CSV delle rose.</p></div>";
+    return;
+  }
+  box.innerHTML = tradeTeams().map((team) => {
+    const roster = rosterForTeam(team.id);
+    const residual = residualCreditsFor(team.id);
+    const byRole = ROLE_ORDER.map((role) =>
+      role + " " + roster.filter((p) => p.role === role).length).join(" · ");
+    return '<div class="compact-row"><div><strong>' + escapeHtml(team.team_name) +
+      "</strong><br><small>" + escapeHtml(byRole) + "</small></div>" +
+      '<span class="interest-count">' + roster.length + " giocatori" +
+      (residual !== null ? " · " + escapeHtml(formatTradeValue(residual)) + " crediti residui" : "") +
+      "</span></div>";
+  }).join("");
+}
+async function handleRosterCsvImport(event) {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  const report = $("#roster-report");
+  report.hidden = false;
+  report.className = "alert";
+  report.textContent = "Lettura CSV rose…";
+  try {
+    const text = await file.text();
+    const { rows, credits, errors } = parseRosterCsv(text, state.profiles);
+    if (errors.length) {
+      report.className = "alert alert-error";
+      report.innerHTML = "<strong>Importazione annullata, nulla è stato modificato:</strong><br>" +
+        errors.map(escapeHtml).join("<br>");
+      return;
+    }
+    const teamsCount = new Set(rows.map((r) => r.profile_id)).size;
+    const ok = await confirmDialog("Importare le rose?",
+      "Importi " + rows.length + " giocatori di " + teamsCount +
+      " squadre, sostituendo integralmente le rose attuali." +
+      (credits.length
+        ? " Verranno aggiornati anche i crediti residui di " + credits.length + " squadre."
+        : " La colonna crediti residui manca: quelli già salvati restano invariati."),
+      "Importa rose");
+    if (!ok) {
+      report.className = "alert alert-warning";
+      report.textContent = "Importazione annullata: rose attuali invariate.";
+      return;
+    }
+    setLoading(true, "Importazione rose…");
+    const { data, error } = await sb.rpc("import_rosters", {
+      p_players: rows.map((r) => ({
+        profile_id: r.profile_id, name: r.name, role: r.role,
+        club: r.club, quotation: r.quotation
+      })),
+      p_credits: credits.map((c) => ({
+        profile_id: c.profile_id, credits: c.credits
+      }))
+    });
+    if (error) throw error;
+    report.className = "alert alert-success";
+    report.innerHTML = "<strong>Rose importate:</strong> " +
+      escapeHtml(String(data && data.players !== undefined ? data.players : rows.length)) +
+      " giocatori di " + teamsCount + " squadre. Il Valutatore scambi è attivo.";
+    toast("Rose importate: Valutatore scambi attivo.", "success");
+    await loadAll();
+  } catch (error) {
+    report.className = "alert alert-error";
+    report.textContent = friendlyError(error, "Importazione rose non riuscita.");
+  } finally { setLoading(false); }
+}
+window.FantaTradeEvaluator = {
+  evaluate: evaluateTrade,
+  parseRosterCsv,
+  summaryText: tradeSummaryText
+};
+
+
 /* ---------- Admin: giocatori ---------- */
 function resetPlayerForm() {
   $("#player-form").reset();
@@ -1240,6 +1888,26 @@ function bindEvents() {
   on("#market-close-button", "click", () => setMarket(false));
   on("#reset-interests-button", "click", resetInterests);
   on("#team-form", "submit", handleTeamCreate);
+  on("#roster-csv-file", "change", handleRosterCsvImport);
+  on("#trade-team-a", "change", handleTradeTeamChange);
+  on("#trade-team-b", "change", handleTradeTeamChange);
+  on("#trade-add-a", "click", () => { addTradeRow("a"); updateTradeResult(); });
+  on("#trade-add-b", "click", () => { addTradeRow("b"); updateTradeResult(); });
+  on("#trade-credits-a", "input", updateTradeResult);
+  on("#trade-credits-b", "input", updateTradeResult);
+  on("#trade-reset-button", "click", resetTradeSelections);
+  on("#trade-copy-button", "click", copyTradeSummary);
+  on("#trade-evaluate-button", "click", () => {
+    updateTradeResult();
+    const result = state.lastTradeResult;
+    if (result && result.errors.length) {
+      toast("Completa prima lo scambio: " + result.errors[0], "error");
+    } else if (result) {
+      toast(result.verdict + ".", "success");
+      const card = $("#trade-result-card");
+      if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
   on("#refresh-logs-button", "click", async () => {
     setLoading(true, "Aggiornamento registro…");
     try { await loadAll(); toast("Registro aggiornato.", "success"); }
