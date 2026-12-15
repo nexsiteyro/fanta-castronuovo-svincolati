@@ -19,7 +19,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-const PAGE_FILES = { dashboard: "dashboard.html", players: "svincolati.html", ranking: "classifica.html", trades: "scambi.html", lineup: "probabili.html", formation: "formazione.html", admin: "admin.html" };
+/* Versione Home coerente con script.js?v=17: evita che il redirect post-login
+   o i link Home riusino una dashboard.html precedente dalla cache browser. */
+const HOME_URL = "dashboard.html?v=17";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html", ranking: "classifica.html", trades: "scambi.html", lineup: "probabili.html", formation: "formazione.html", admin: "admin.html" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -327,7 +330,7 @@ function renderAll() {
 }
 function showView(name) {
   if (name === "admin" && !isSuperAdmin()) name = "dashboard";
-  if (name !== PAGE) { window.location.href = PAGE_FILES[name] || "dashboard.html"; return; }
+  if (name !== PAGE) { window.location.href = PAGE_FILES[name] || HOME_URL; return; }
   $$(".nav-item").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.view === name));
   requestAnimationFrame(centerActiveNav);
 }
@@ -448,8 +451,8 @@ async function enterApp(logLogin) {
     const { error } = await sb.rpc("log_login");
     if (error) console.warn("log_login non registrato", error);
   }
-  if (PAGE === "login") { window.location.replace("dashboard.html"); return; }
-  if (PAGE === "admin" && !isSuperAdmin()) { window.location.replace("dashboard.html"); return; }
+  if (PAGE === "login") { window.location.replace(HOME_URL); return; }
+  if (PAGE === "admin" && !isSuperAdmin()) { window.location.replace(HOME_URL); return; }
   const appView = $("#app-view"); if (appView) appView.hidden = false;
   await loadAll();
   subscribeRealtime();
@@ -2821,6 +2824,7 @@ function bindEvents() {
   on("#login-form", "submit", handleLogin);
   on("#logout-button", "click", handleLogout);
   $$(".btn-download-image").forEach((btn) => btn.addEventListener("click", () => downloadInterestsImage(btn)));
+  $$('a[href="dashboard.html"]').forEach((link) => { link.href = HOME_URL; });
   $$(".nav-item").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.view)));
   $$("[data-goto]").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.goto)));
   on("#player-search", "input", (e) => { state.search = e.target.value; renderPlayers(); });

@@ -14,11 +14,13 @@ const pages = ["index.html", "dashboard.html", "svincolati.html", "classifica.ht
 for (const page of pages) {
   const html = read(page);
   check(page + " title portal name", html.includes("<title>PORTALE INTERATTIVO FANTA CASTRONUOVO |"));
-  check(page + " cache busting", html.includes("style.css?v=15") && html.includes("script.js?v=16"));
+  check(page + " cache busting", html.includes("style.css?v=15") && html.includes("script.js?v=17"));
   if (page !== "index.html") {
     check(page + " header portal name", html.includes("PORTALE INTERATTIVO") && html.includes("FANTA CASTRONUOVO"));
     check(page + " system badge", html.includes('id="system-status-badge"') && html.includes("Verifica sistema"));
     check(page + " no prominent market badge", !html.includes('id="market-badge"') && !html.includes("Mercato: APERTO"));
+    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=17"') &&
+      !html.includes('href="dashboard.html"'));
     for (const label of ["Home", "Svincolati", "Classifica interessi", "Valutatore scambi",
       "Probabili", "Formazione consigliata", "Pannello Super Admin"]) {
       check(page + " nav " + label, html.includes(">" + label + "</a>"));
@@ -44,6 +46,14 @@ for (const text of ["Formazione consigliata", "Miglior undici consigliato",
   check("formazione contains " + text, formazione.includes(text));
 }
 const script = read("script.js");
+check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=17"') &&
+  script.includes("dashboard: HOME_URL"));
+check("login/admin redirects cache-busted",
+  (script.match(/window\.location\.replace\(HOME_URL\)/g) || []).length === 2 &&
+  !script.includes('window.location.replace("dashboard.html")'));
+check("home fallback/link normalization cache-busted",
+  script.includes("PAGE_FILES[name] || HOME_URL") &&
+  script.includes("link.href = HOME_URL"));
 check("system ok label", script.includes('ok: "Sistema operativo funzionante"'));
 check("system error label", script.includes('error: "Sistema non disponibile"'));
 check("activity query only super admin", script.includes("const activityQuery = isSuperAdmin()"));
