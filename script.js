@@ -23,10 +23,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=23: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=24: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=23";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=23", ranking: "classifica.html?v=23", auctions: "aste.html?v=23", trades: "scambi.html?v=23", lineup: "probabili.html?v=23", formation: "formazione.html?v=23", admin: "admin.html?v=23" };
+const HOME_URL = "dashboard.html?v=24";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=24", ranking: "classifica.html?v=24", auctions: "aste.html?v=24", trades: "scambi.html?v=24", lineup: "probabili.html?v=24", formation: "formazione.html?v=24", admin: "admin.html?v=24" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -570,7 +570,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=23");
+  window.location.replace("index.html?v=24");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -3533,7 +3533,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=23");
+      window.location.replace("index.html?v=24");
     }
   } catch (error) {
     console.warn(error);
@@ -3543,7 +3543,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=23"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=24"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");
