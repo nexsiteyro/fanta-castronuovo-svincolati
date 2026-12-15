@@ -23,10 +23,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=22: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=23: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=22";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=22", ranking: "classifica.html?v=22", auctions: "aste.html?v=22", trades: "scambi.html?v=22", lineup: "probabili.html?v=22", formation: "formazione.html?v=22", admin: "admin.html?v=22" };
+const HOME_URL = "dashboard.html?v=23";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=23", ranking: "classifica.html?v=23", auctions: "aste.html?v=23", trades: "scambi.html?v=23", lineup: "probabili.html?v=23", formation: "formazione.html?v=23", admin: "admin.html?v=23" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -386,7 +386,7 @@ async function loadAll() {
       sb.from("player_availability").select("*"),
       sb.from("data_sync_log").select("*").order("id", { ascending: false }).limit(1),
       sb.from("lineup_status").select("*"),
-      sb.from("auctions").select("*").order("scheduled_at", { ascending: true }),
+      sb.from("auctions").select("*").neq("status", "cancelled").order("scheduled_at", { ascending: true }),
       sb.from("auction_participants").select("*").order("team_name", { ascending: true }),
       sb.from("auction_presence").select("*"),
       sb.from("auction_bids").select("*").order("created_at", { ascending: false }).limit(500),
@@ -418,12 +418,33 @@ async function loadAll() {
       state.auctions = []; state.auctionParticipants = []; state.auctionPresence = [];
       state.auctionBids = []; state.auctionEvents = []; state.auctionsAvailable = false;
     } else {
-      state.auctions = auctions.data || [];
-      state.auctionParticipants = auctionParticipants.data || [];
-      state.auctionPresence = auctionPresence.error ? [] : (auctionPresence.data || []);
-      state.auctionBids = auctionBids.error ? [] : (auctionBids.data || []);
-      state.auctionEvents = auctionEvents.error ? [] : (auctionEvents.data || []);
+      const previouslySelectedAuctionId = state.selectedAuctionId;
+      const previouslySelectedWasVisible = Boolean(previouslySelectedAuctionId &&
+        state.auctions.some((a) => a.id === previouslySelectedAuctionId && a.status !== "cancelled"));
+      /* Difesa in profondità: RLS e query escludono già le annullate; lo
+         stato frontend non deve mai conservarle o mostrarle in alcuna lista,
+         sala, card o conteggio, nemmeno per il SUPER ADMIN. */
+      state.auctions = (auctions.data || []).filter((a) => a.status !== "cancelled");
+      const visibleAuctionIds = new Set(state.auctions.map((a) => a.id));
+      const onlyVisibleAuction = (row) => visibleAuctionIds.has(row.auction_id);
+      state.auctionParticipants = (auctionParticipants.data || []).filter(onlyVisibleAuction);
+      state.auctionPresence = auctionPresence.error ? [] : (auctionPresence.data || []).filter(onlyVisibleAuction);
+      state.auctionBids = auctionBids.error ? [] : (auctionBids.data || []).filter(onlyVisibleAuction);
+      state.auctionEvents = auctionEvents.error ? [] : (auctionEvents.data || []).filter(onlyVisibleAuction);
       state.auctionsAvailable = true;
+      if (previouslySelectedAuctionId && !visibleAuctionIds.has(previouslySelectedAuctionId)) {
+        state.selectedAuctionId = null;
+        if (PAGE === "auctions") {
+          const url = new URL(window.location.href);
+          if (url.searchParams.has("asta")) {
+            url.searchParams.delete("asta");
+            window.history.replaceState({}, "", url);
+          }
+          if (previouslySelectedWasVisible) {
+            toast("L’asta è stata annullata dal SUPER ADMIN.", "info");
+          }
+        }
+      }
       if (!state.selectedAuctionId) {
         const priority = { live: 0, paused: 1, waiting: 2, awaiting_validation: 3, scheduled: 4 };
         const first = state.auctions.filter((a) => priority[a.status] !== undefined)
@@ -549,7 +570,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=22");
+  window.location.replace("index.html?v=23");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -2903,8 +2924,7 @@ function auctionStatusLabel(auction) {
     ? "Sospesa per disconnessione" : "Sospesa dal SUPER ADMIN";
   if (auction.status === "awaiting_validation") return "Conclusa, in attesa di validazione";
   if (auction.status === "validated") return auction.outcome === "unsold" ? "Finita: invenduta" : "Finita e validata";
-  if (auction.outcome === "rejected") return "Non validata";
-  return "Annullata";
+  return "Asta";
 }
 function auctionPlayerHtml(auction) {
   return '<span class="role-badge role-badge-small role-' + escapeHtml(auction.player_role) + '">' +
@@ -3085,16 +3105,15 @@ function auctionRoomHtml(auction) {
       (auction.status === 'awaiting_validation'
         ? '<button class="btn btn-primary" type="button" data-auction-action="admin-validate" data-auction-id="' + auction.id + '">Valida risultato</button>' +
           '<button class="btn btn-danger" type="button" data-auction-action="admin-reject" data-auction-id="' + auction.id + '">Non validare</button>' : '') +
-      (auction.status !== 'cancelled'
-        ? '<button class="btn btn-danger" type="button" data-auction-action="admin-cancel" data-auction-id="' + auction.id + '">Annulla asta</button>' : '') +
+      '<button class="btn btn-danger" type="button" data-auction-action="admin-cancel" data-auction-id="' + auction.id + '">Annulla asta</button>' +
       '</div>' +
-      (['scheduled','waiting','awaiting_validation','cancelled'].includes(auction.status)
+      (['scheduled','waiting','awaiting_validation'].includes(auction.status)
         ? '<div class="auction-admin-date"><label for="auction-admin-datetime">' +
-          (['awaiting_validation','cancelled'].includes(auction.status) ? 'Data e ora per ripeterla' : 'Nuova data e ora') +
+          (auction.status === 'awaiting_validation' ? 'Data e ora per ripeterla' : 'Nuova data e ora') +
           '</label><div class="auction-custom-row"><input id="auction-admin-datetime" type="datetime-local">' +
           (['scheduled','waiting'].includes(auction.status)
             ? '<button class="btn btn-secondary" type="button" data-auction-action="admin-reschedule" data-auction-id="' + auction.id + '">Riprogramma</button>' : '') +
-          (['awaiting_validation','cancelled'].includes(auction.status)
+          (auction.status === 'awaiting_validation'
             ? '<button class="btn btn-secondary" type="button" data-auction-action="admin-repeat" data-auction-id="' + auction.id + '">Ripeti asta</button>' : '') +
           '</div></div>' : '') +
       '</div>';
@@ -3103,7 +3122,7 @@ function auctionRoomHtml(auction) {
     const presence = auctionParticipantPresence(auction, participant);
     const exclude = isSuperAdmin() && participant.status === 'active' &&
       auction.leader_profile_id !== participant.profile_id &&
-      !['awaiting_validation','validated','cancelled'].includes(auction.status)
+      !['awaiting_validation','validated'].includes(auction.status)
       ? '<button class="btn btn-danger btn-small" type="button" data-auction-action="admin-exclude" data-auction-id="' + auction.id +
         '" data-profile-id="' + participant.profile_id + '">Escludi</button>' : '';
     return '<div class="auction-participant-row"><span><strong>' + escapeHtml(participant.team_name) + '</strong>' +
@@ -3149,16 +3168,11 @@ function renderAuctions() {
       new Date(a.scheduled_at) - new Date(b.scheduled_at));
   const finished = state.auctions.filter((a) => a.status === 'validated')
     .sort((a, b) => new Date(b.validated_at || b.finished_at) - new Date(a.validated_at || a.finished_at));
-  const cancelled = state.auctions.filter((a) => a.status === 'cancelled')
-    .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
   $('#auction-open-list').innerHTML = open.map(auctionCardHtml).join('');
   $('#auction-open-empty').hidden = open.length > 0;
   $('#auction-finished-list').innerHTML = finished.map(auctionCardHtml).join('');
   $('#auction-finished-empty').hidden = finished.length > 0;
-  const cancelledSection = $('#auction-cancelled-section');
-  cancelledSection.hidden = !isSuperAdmin() || !cancelled.length;
-  $('#auction-cancelled-list').innerHTML = cancelled.map(auctionCardHtml).join('');
-  const selected = state.auctions.find((a) => a.id === state.selectedAuctionId);
+  const selected = state.auctions.find((a) => a.id === state.selectedAuctionId && a.status !== 'cancelled');
   $('#auction-room').innerHTML = selected ? auctionRoomHtml(selected) : '';
   Object.entries(preserved).forEach(([id, value]) => {
     const el = document.getElementById(id);
@@ -3182,7 +3196,25 @@ async function auctionRpc(name, args, successMessage) {
     if (data && data.server_now) {
       state.auctionServerOffsetMs = new Date(data.server_now).getTime() - Date.now();
     }
-    if (data && data.auction && data.auction.id) state.selectedAuctionId = data.auction.id;
+    if (data && data.auction && data.auction.status === 'cancelled') {
+      if (state.selectedAuctionId === data.auction.id) state.selectedAuctionId = null;
+      if (PAGE === 'auctions') {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get('asta') === data.auction.id) {
+          url.searchParams.delete('asta');
+          window.history.replaceState({}, '', url);
+        }
+      }
+      /* Rimuovi subito sala/card dallo stato locale, prima del ricaricamento. */
+      state.auctions = state.auctions.filter((a) => a.id !== data.auction.id);
+      state.auctionParticipants = state.auctionParticipants.filter((row) => row.auction_id !== data.auction.id);
+      state.auctionPresence = state.auctionPresence.filter((row) => row.auction_id !== data.auction.id);
+      state.auctionBids = state.auctionBids.filter((row) => row.auction_id !== data.auction.id);
+      state.auctionEvents = state.auctionEvents.filter((row) => row.auction_id !== data.auction.id);
+      renderAuctions();
+    } else if (data && data.auction && data.auction.id) {
+      state.selectedAuctionId = data.auction.id;
+    }
     await loadAll();
     if (successMessage) toast(successMessage, 'success');
     return data;
@@ -3210,6 +3242,15 @@ async function auctionHeartbeat() {
       state.auctionServerOffsetMs = new Date(data.server_now).getTime() - Date.now();
     }
     const next = data && data.auction;
+    if (!canHeartbeat && auction) {
+      const visible = await sb.from('auctions').select('id')
+        .eq('id', auction.id).neq('status', 'cancelled').maybeSingle();
+      if (!visible.error && !visible.data) {
+        state.lastAuctionPollLoad = Date.now();
+        await loadAll();
+        return;
+      }
+    }
     if ((!canHeartbeat && Date.now() - state.lastAuctionPollLoad > 15000) ||
         (canHeartbeat && (!next || next.status !== auction.status ||
         next.current_bid !== auction.current_bid ||
@@ -3308,7 +3349,7 @@ async function handleAuctionAction(actionEl) {
     }, 'Società esclusa dall’asta.');
   } else if (action === 'admin-cancel') {
     if (!await confirmDialog('Annullare l’asta?',
-      'L’asta verrà chiusa senza risultato validato.', 'Annulla asta')) return;
+      'L’asta verrà chiusa senza risultato validato e sparirà subito dalla sezione Aste.', 'Annulla asta')) return;
     await auctionRpc('auction_admin_cancel', { p_auction_id: auctionId, p_note: null }, 'Asta annullata.');
   } else if (action === 'admin-validate') {
     if (!await confirmDialog('Validare il risultato?',
@@ -3316,7 +3357,7 @@ async function handleAuctionAction(actionEl) {
     await auctionRpc('auction_admin_validate', { p_auction_id: auctionId }, 'Risultato validato.');
   } else if (action === 'admin-reject') {
     if (!await confirmDialog('Non validare il risultato?',
-      'L’asta risulterà non validata e potrai ripeterla.', 'Non validare')) return;
+      'L’asta sparirà subito dalla sezione Aste; potrai programmarne una nuova dal modulo.', 'Non validare')) return;
     await auctionRpc('auction_admin_reject', { p_auction_id: auctionId, p_note: null }, 'Risultato non validato.');
   } else if (action === 'admin-reschedule' || action === 'admin-repeat') {
     const input = $('#auction-admin-datetime');
@@ -3492,7 +3533,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=22");
+      window.location.replace("index.html?v=23");
     }
   } catch (error) {
     console.warn(error);
@@ -3502,7 +3543,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=22"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=23"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");

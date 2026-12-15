@@ -14,7 +14,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=22 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=23 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -133,7 +133,13 @@ rilanciare contro se stesso.
 
 Se una società entrata si disconnette, dopo una breve tolleranza l’asta si
 sospende e il timer resta fermo finché rientra oppure interviene il SUPER
-ADMIN. A conclusione il risultato resta in attesa di validazione; solo dopo
+ADMIN. Se il SUPER ADMIN annulla un’asta, oppure non ne valida il
+risultato, l’asta sparisce subito dalla sezione per squadre e SUPER ADMIN:
+non resta in calendario, sala, risultati da validare, “Aste finite”, card o
+conteggi e non esiste uno storico visibile delle annullate. Il record può
+restare nel database solo come audit interno non leggibile dagli utenti; per
+lo stesso giocatore il SUPER ADMIN può programmare una nuova asta dal modulo.
+A conclusione il risultato resta in attesa di validazione; solo dopo
 la validazione compare in “Aste finite”. Non viene controllato il saldo
 crediti e la validazione registra solo vincitore/prezzo o invenduta: non
 modifica crediti, rose, giocatori, interessi, scambi o formazioni.
@@ -331,8 +337,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=22`
-  (coerente con `script.js?v=22`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=23`
+  (coerente con `script.js?v=23`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono

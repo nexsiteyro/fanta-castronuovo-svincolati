@@ -1,6 +1,9 @@
 -- FANTA CASTRONUOVO - Sezione indipendente Aste
 -- Migrazione idempotente. Collegata agli interessi per sincronizzare i
 -- partecipanti fino all'avvio effettivo; all'avvio l'elenco viene bloccato.
+-- Le aste annullate/non validate restano solo come audit interno: RLS le
+-- nasconde a squadre e SUPER ADMIN, insieme a partecipanti/presenze/
+-- offerte/eventi collegati, e non compaiono in liste, sale o conteggi UI.
 -- Non legge/modifica crediti, rose, scambi,
 -- probabili o formazioni. Tutte le scritture passano da RPC transazionali.
 
@@ -128,11 +131,23 @@ grant select on public.auctions, public.auction_participants,
   public.auction_presence, public.auction_bids, public.auction_events
   to authenticated;
 
-create or replace function public.auction_is_participant(p_auction_id uuid)
+create or replace function public.auction_is_visible(p_auction_id uuid)
 returns boolean
 language sql stable security definer set search_path = public
 as $$
   select exists (
+    select 1 from public.auctions
+    where id = p_auction_id and status <> 'cancelled'
+  );
+$$;
+revoke all on function public.auction_is_visible(uuid) from public, anon;
+grant execute on function public.auction_is_visible(uuid) to authenticated;
+
+create or replace function public.auction_is_participant(p_auction_id uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select public.auction_is_visible(p_auction_id) and exists (
     select 1 from public.auction_participants
     where auction_id = p_auction_id and profile_id = auth.uid()
       and status <> 'removed'
@@ -143,26 +158,31 @@ grant execute on function public.auction_is_participant(uuid) to authenticated;
 
 drop policy if exists auctions_select_active on public.auctions;
 create policy auctions_select_active on public.auctions
-  for select to authenticated using (public.is_active_user());
+  for select to authenticated
+  using (public.is_active_user() and status <> 'cancelled');
 
 drop policy if exists auction_participants_select_active on public.auction_participants;
 create policy auction_participants_select_active on public.auction_participants
-  for select to authenticated using (public.is_active_user());
+  for select to authenticated
+  using (public.is_active_user() and public.auction_is_visible(auction_id));
 
 drop policy if exists auction_presence_select_room on public.auction_presence;
 create policy auction_presence_select_room on public.auction_presence
   for select to authenticated
-  using (public.is_super_admin() or public.auction_is_participant(auction_id));
+  using (public.auction_is_visible(auction_id)
+    and (public.is_super_admin() or public.auction_is_participant(auction_id)));
 
 drop policy if exists auction_bids_select_room on public.auction_bids;
 create policy auction_bids_select_room on public.auction_bids
   for select to authenticated
-  using (public.is_super_admin() or public.auction_is_participant(auction_id));
+  using (public.auction_is_visible(auction_id)
+    and (public.is_super_admin() or public.auction_is_participant(auction_id)));
 
 drop policy if exists auction_events_select_room on public.auction_events;
 create policy auction_events_select_room on public.auction_events
   for select to authenticated
-  using (public.is_super_admin() or public.auction_is_participant(auction_id));
+  using (public.auction_is_visible(auction_id)
+    and (public.is_super_admin() or public.auction_is_participant(auction_id)));
 
 -- ------------------------------------------------------------ helper interni
 create or replace function public.auction_actor()
@@ -599,6 +619,11 @@ declare
 begin
   select * into v_auction from public.auctions where id = p_auction_id for update;
   if not found then raise exception 'Asta non trovata.'; end if;
+  if v_auction.status = 'cancelled' then
+    -- Solo segnale transitorio al client già in sala, per chiuderla subito:
+    -- nessuna presenza aggiornata e nessuna riga leggibile via RLS.
+    return public.auction_result(v_auction);
+  end if;
   if v_actor.role <> 'super_admin' then
     select * into v_participant from public.auction_participants
      where auction_id = p_auction_id and profile_id = v_actor.id;
