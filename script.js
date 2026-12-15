@@ -23,10 +23,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=21: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=22: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=21";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html", ranking: "classifica.html", auctions: "aste.html", trades: "scambi.html", lineup: "probabili.html", formation: "formazione.html", admin: "admin.html" };
+const HOME_URL = "dashboard.html?v=22";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=22", ranking: "classifica.html?v=22", auctions: "aste.html?v=22", trades: "scambi.html?v=22", lineup: "probabili.html?v=22", formation: "formazione.html?v=22", admin: "admin.html?v=22" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -72,7 +72,10 @@ function setLoading(on, text = "Caricamento…") {
 }
 function friendlyError(error, fallback = "Operazione non riuscita. Riprova.") {
   const msg = (error && (error.message || error.error_description || error.details)) || "";
-  if (/invalid login credentials/i.test(msg)) return "Credenziali non valide. Controlla username (nome esatto della squadra, maiuscole incluse) e password numerica personale.";
+  if (/invalid login credentials|cannot coerce the result to a single json object|no rows returned|nome società o password non corretti/i.test(msg) ||
+      (error && error.code === "PGRST116")) {
+    return "Nome società o password non corretti. Controlla il nome esatto della società, maiuscole incluse, e la password personale.";
+  }
   if (/duplicate key|unique/i.test(msg)) return "Elemento gia presente: duplicato non consentito.";
   if (/row-level security|permission denied|not authorized/i.test(msg)) return "Non hai i permessi per questa operazione, oppure il mercato e chiuso.";
   if (/failed to fetch|network/i.test(msg)) return "Connessione non riuscita. Controlla la rete e riprova.";
@@ -341,10 +344,17 @@ function showView(name) {
 
 /* ---------- Caricamento dati ---------- */
 async function loadProfile() {
-  const { data, error } = await sb.from("profiles").select("*").eq("id", state.user.id).single();
+  const { data, error } = await sb.from("profiles").select("*").eq("id", state.user.id).maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("Nome società o password non corretti.");
   state.profile = data;
   return data;
+}
+function clearLoginError() {
+  const errorBox = $("#login-error");
+  if (!errorBox) return;
+  errorBox.textContent = "";
+  errorBox.hidden = true;
 }
 async function loadAll() {
   const loadId = ++state.loadSequence;
@@ -497,7 +507,7 @@ async function handleLogin(event) {
   const username = $("#login-username").value.trim();
   const password = $("#login-password").value; // esatta, maiuscole incluse
   const errorBox = $("#login-error");
-  errorBox.hidden = true;
+  clearLoginError();
   if (!sb) {
     errorBox.textContent = "Supabase non e configurato: completa config.js seguendo il README.";
     errorBox.hidden = false;
@@ -522,8 +532,11 @@ async function handleLogin(event) {
     await enterApp(true);
     toast("Benvenuto, " + state.profile.team_name + ".", "success");
   } catch (error) {
+    /* Se Auth ha accettato un account senza profilo portale, chiudi subito
+       quella sessione: non deve restare attiva né produrre errori tecnici. */
+    if (state.user) { try { await sb.auth.signOut(); } catch (_) {} }
     state.user = null; state.profile = null;
-    errorBox.textContent = friendlyError(error, "Accesso non riuscito.");
+    errorBox.textContent = friendlyError(error, "Nome società o password non corretti.");
     errorBox.hidden = false;
   } finally { setLoading(false); }
 }
@@ -536,7 +549,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html");
+  window.location.replace("index.html?v=22");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -3319,6 +3332,8 @@ async function handleAuctionAction(actionEl) {
 /* ---------- Eventi ---------- */
 function bindEvents() {
   on("#login-form", "submit", handleLogin);
+  on("#login-username", "input", clearLoginError);
+  on("#login-password", "input", clearLoginError);
   on("#logout-button", "click", handleLogout);
   $$(".btn-download-image").forEach((btn) => btn.addEventListener("click", () => downloadInterestsImage(btn)));
   $$('a[href="dashboard.html"]').forEach((link) => { link.href = HOME_URL; });
@@ -3464,6 +3479,7 @@ function bindEvents() {
 /* ---------- Avvio ---------- */
 async function init() {
   bindEvents();
+  clearLoginError();
   if (!window.FantaSupabase || !window.FantaSupabase.isConfigured() || !sb) {
     const cw = $("#config-warning"); if (cw) cw.hidden = false;
     return;
@@ -3476,13 +3492,22 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html");
+      window.location.replace("index.html?v=22");
     }
   } catch (error) {
     console.warn(error);
-    if (PAGE !== "login") { window.location.replace("index.html"); return; }
+    const invalidSession = /cannot coerce the result to a single json object|no rows returned|nome società o password non corretti|account disattivato/i
+      .test((error && error.message) || "") || (error && error.code === "PGRST116");
+    if (invalidSession && state.user) {
+      try { await sb.auth.signOut(); } catch (_) {}
+      state.user = null; state.profile = null;
+    }
+    if (PAGE !== "login") { window.location.replace("index.html?v=22"); return; }
     const le = $("#login-error");
-    if (le) { le.textContent = friendlyError(error, "Sessione non valida. Accedi di nuovo."); le.hidden = false; }
+    if (le && invalidSession) {
+      le.textContent = friendlyError(error, "Nome società o password non corretti.");
+      le.hidden = false;
+    } else clearLoginError();
   } finally { setLoading(false); }
 }
 document.addEventListener("DOMContentLoaded", init);

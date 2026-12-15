@@ -14,7 +14,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=21 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=22 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -331,8 +331,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=21`
-  (coerente con `script.js?v=21`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=22`
+  (coerente con `script.js?v=22`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -518,3 +518,5 @@ Ogni lunedì alle 03:00 UTC, `pg_cron` elimina da `activity_logs` solo gli event
 ### Aggiornamento fantamedia da file fornito da ste
 
 Il 15/12/2026 ste ha fornito `Statistiche_Fantacalcio_Stagione_2026_27.xlsx` (607 giocatori Serie A). Nel DB sono stati importati solo i 200 in rosa: Pv per tutti, Mv/Fm per 195 (5 con Pv=0 restano senza medie inventate), quotazione/FVM assenti nel file e quindi null. Per gli aggiornamenti successivi il Super Admin usa in Admin il pulsante **“Importa Excel/CSV fantamedia”** (input con `accept` per `.xlsx` e `.csv`): può caricare lo stesso formato Excel scaricabile delle statistiche (foglio `Tutti`, matching esatto nome+ruolo+club, copertura 200/200 obbligatoria; errori, duplicati o copertura incompleta annullano tutto) oppure un CSV assistito. Nessuno scraping automatico da Fantacalcio.it; il sync fattori preserva fantamedia/media/partite a voto.
+
+- Login: credenziali errate o account Auth senza profilo portale mostrano solo “Nome società o password non corretti”; la sessione non valida viene chiusa e l’errore sparisce appena si corregge username o password.
