@@ -131,8 +131,66 @@
     };
   }
 
+  /* Probabili / schierabilita' (privato, prossima giornata).
+     Probabilita' titolare: override Super Admin (da probabili ufficiali)
+     oppure stima interna da titolarita' stagionale + disponibilita'. */
+  function starterProbability(input) {
+    var override = input.override;
+    if (override === "titolare") return 0.9;
+    if (override === "ballottaggio") return 0.55;
+    if (override === "panchina") return 0.2;
+    if (override === "indisponibile") return 0;
+    var av = input.availability;
+    if (av && (av.status === "out" || av.status === "squalificato")) return 0;
+    if (av && av.status === "dubbio") return 0.45;
+    var f = input.factor;
+    if (!f) return 0.3;
+    var p = clamp(0.08 + 0.85 * (Number(f.starts || 0) / PLAYED_ROUNDS), 0.05, 0.95);
+    if (Number(f.mp || 0) > 0 && Number(f.minutes || 0) / Number(f.mp) < 45) p *= 0.8;
+    return Math.round(p * 100) / 100;
+  }
+  function lineupCategory(prob) {
+    if (prob <= 0) return "indisponibile";
+    if (prob >= 0.65) return "titolare";
+    if (prob >= 0.35) return "ballottaggio";
+    return "panchina";
+  }
+  /* players: [{role, factor, availability, override}] rosa propria.
+     Indice 0-100 = media del miglior undici schierabile (moduli reali)
+     di 75% probabilita' titolare + 25% rendimento stagionale.
+     Semaforo: rosso <50, giallo 50-74, verde >=75. */
+  function schierabilitaIndex(players) {
+    var scored = players.map(function (pl) {
+      var prob = starterProbability(pl);
+      var perf = pl.factor ? performanceIndex(pl.role, pl.factor).index : 0.3;
+      return { player: pl, role: pl.role, prob: prob,
+        category: lineupCategory(prob), score: 0.75 * prob + 0.25 * perf };
+    });
+    var modules = [[3,4,3],[3,5,2],[4,3,3],[4,4,2],[4,5,1],[5,3,2],[5,4,1]];
+    var best = null;
+    modules.forEach(function (mod) {
+      var need = { P: 1, D: mod[0], C: mod[1], A: mod[2] };
+      var xi = [];
+      ["P","D","C","A"].forEach(function (role) {
+        var pool = scored.filter(function (x) { return x.role === role; })
+          .sort(function (a, b) { return b.score - a.score; });
+        xi = xi.concat(pool.slice(0, need[role]));
+      });
+      var avg = xi.reduce(function (sum, x) { return sum + x.score; }, 0) / 11;
+      if (!best || avg > best.avg) best = { module: mod.join("-"), xi: xi, avg: avg };
+    });
+    var index = Math.round(best.avg * 100);
+    var counts = { titolare: 0, ballottaggio: 0, panchina: 0, indisponibile: 0 };
+    scored.forEach(function (x) { counts[x.category]++; });
+    return { index: index,
+      semaphore: index >= 75 ? "verde" : index >= 50 ? "giallo" : "rosso",
+      module: best.module, xi: best.xi, scored: scored, counts: counts };
+  }
+
   var api = {
     ROLE_CAP: ROLE_CAP, performanceIndex: performanceIndex,
+    starterProbability: starterProbability, lineupCategory: lineupCategory,
+    schierabilitaIndex: schierabilitaIndex,
     availabilityMultiplier: availabilityMultiplier,
     riskMultiplier: riskMultiplier, estimatePlayerValue: estimatePlayerValue
   };

@@ -68,4 +68,19 @@ const rabAlto = est("Rabiot", 93, "C", { status: "ok", missed_rounds: 0, risk_le
 ok((rabAlto.rangeHigh - rabAlto.rangeLow) / rabAlto.value > 0.3,
   "rischio alto: fascia confidenza piu' larga");
 
+// Schierabilita' privata: rosa sintetica forte vs rosa decimata
+const mk = (role, starts, status) => ({ role,
+  factor: { mp: 15, starts, minutes: starts * 85, goals: 2, assists: 1, yellow: 1, red: 0,
+    clean_sheets: 5, saves: 40, goals_against: 12, team_ga_pg: 1.1, stats_present: true },
+  availability: { status: status || "ok", missed_rounds: 0, risk_level: "basso" } });
+const strong = [mk("P",15),...Array(8).fill(mk("D",14)),...Array(8).fill(mk("C",14)),...Array(6).fill(mk("A",14))];
+const weak = strong.map((p,i)=> i%2 ? mk(p.role,2,"out") : mk(p.role,3));
+const idxStrong = model.schierabilitaIndex(strong), idxWeak = model.schierabilitaIndex(weak);
+console.log("indice forte", idxStrong.index, idxStrong.semaphore, idxStrong.module,
+  "| indice debole", idxWeak.index, idxWeak.semaphore);
+ok(idxStrong.index >= 75 && idxStrong.semaphore === "verde", "rosa forte: semaforo verde");
+ok(idxWeak.index < idxStrong.index, "rosa decimata: indice piu' basso");
+ok(model.starterProbability({ override: "ballottaggio" }) === 0.55, "override ballottaggio 55%");
+ok(model.starterProbability({ availability: { status: "out" } }) === 0, "out: probabilita' 0");
+
 console.log("\n" + n + " test superati");

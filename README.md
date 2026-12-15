@@ -157,7 +157,8 @@ In Supabase → SQL Editor:
    `team_credits` per il Valutatore scambi, con RLS: lettura per le
    squadre attive, scrittura solo Super Admin, e RPC atomica
    `import_rosters`).
-4. Esegui tutto `supabase/scambi-v2.sql` (fattori rest-of-season:
+4. Esegui `supabase/probabili.sql` (indice schierabilità privato).
+5. Esegui tutto `supabase/scambi-v2.sql` (fattori rest-of-season:
    `roster_player_factors`, `player_availability`, `data_sync_log`;
    storage leggero, solo ultimo stato dei 200 giocatori) e deploya
    l'Edge Function `trade-factors-sync`. Lo snapshot iniziale è in
@@ -309,6 +310,16 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   `trade-factors-sync` (nessuna chiave nel frontend); cron automatico
   non attivo perché richiederebbe di conservare una credenziale di
   servizio per la chiamata schedulata.
+- Probabili e indice di schierabilità PRIVATO (`probabili.html`):
+  ogni squadra vede solo la propria rosa e il proprio indice 0–100
+  (semaforo rosso <50, giallo 50–74, verde ≥75) per la prossima
+  giornata; nessuna classifica pubblica. Probabilità titolare da
+  titolarità/minuti stagionali + disponibilità, con correzioni Super
+  Admin (titolare/ballottaggio/panchina/indisponibile) dai probabili
+  ufficiali https://www.fantacalcio.it/probabili-formazioni-serie-a
+  (link fonte; contenuti non copiati né scrapati per termini d'uso).
+  Tabella `lineup_status` con RLS: lettura solo per la rosa propria,
+  Super Admin vista gestione; storage leggero, solo ultimo stato.
 - Importazione rose dal Pannello Super Admin con CSV
   `Squadra,Giocatore,Ruolo,Club,Quotazione` e colonna facoltativa
   `CreditiResidui`: sostituzione integrale e atomica tramite RPC

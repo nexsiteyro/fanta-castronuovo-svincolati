@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="FANTA CASTRONUOVO - Probabili e indice di schierabilita privato">
+  <title>FANTA CASTRONUOVO | Probabili</title>
+  <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png">
+  <link rel="stylesheet" href="style.css?v=8">
+</head>
+<body data-page="lineup">
+  <div id="app-view" hidden>
+    <header class="app-header site-header">
+      <div class="header-inner header-content container">
+        <div class="header-brand brand">
+          <img class="brand-logo" src="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png" alt="Fanta Castronuovo 2026/2027">
+          <div>
+            <p class="header-eyebrow">FANTA CASTRONUOVO</p>
+            <p class="header-title">MERCATO SVINCOLATI</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="market-badge" class="market-badge">Mercato: …</span>
+          <span id="connection-badge" class="connection-badge" title="Stato aggiornamenti in tempo reale">Realtime: …</span>
+          <div class="header-team">
+            <span id="current-team">—</span>
+            <small id="current-role">—</small>
+          </div>
+          <button id="logout-button" class="btn btn-outline-light" type="button">Esci</button>
+        </div>
+      </div>
+      <nav class="main-nav container" aria-label="Navigazione principale">
+        <a class="nav-item" href="dashboard.html" data-view="dashboard">Dashboard</a>
+        <a class="nav-item" href="svincolati.html" data-view="players">Svincolati</a>
+        <a class="nav-item" href="classifica.html" data-view="ranking">Classifica interessi</a>
+        <a class="nav-item" href="scambi.html" data-view="trades">Valutatore scambi</a>
+        <a class="nav-item is-active" href="probabili.html" data-view="lineup" aria-current="page">Probabili</a>
+        <a id="nav-admin" class="nav-item" href="admin.html" data-view="admin" hidden>Pannello Super Admin</a>
+      </nav>
+    </header>
+    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    <main class="page container">
+      <section id="view-lineup" class="view">
+        <div class="section-heading">
+          <div>
+            <h2>Probabili e indice di schierabilità</h2>
+            <p><strong>Privato</strong>: vedi solo la tua rosa e il tuo indice per la prossima giornata. Nessuna squadra può vedere indici o probabili delle altre.</p>
+          </div>
+        </div>
+        <div id="lineup-admin-team" class="card" hidden>
+          <label for="lineup-team-select">Vista gestione Super Admin: squadra</label>
+          <select id="lineup-team-select"></select>
+        </div>
+        <article class="card lineup-index-card">
+          <div class="lineup-index-main">
+            <div id="lineup-index-value" class="lineup-index-value">—</div>
+            <div>
+              <h3 id="lineup-index-label">Indice di schierabilità</h3>
+              <p id="lineup-index-note" class="muted">Caricamento…</p>
+              <p class="muted">Semaforo: <span class="semaphore is-rosso"></span> rosso &lt;50 · <span class="semaphore is-giallo"></span> giallo 50–74 · <span class="semaphore is-verde"></span> verde 75–100. Indice = miglior undici schierabile (moduli reali): 75% probabilità titolare + 25% rendimento stagionale.</p>
+            </div>
+          </div>
+          <div id="lineup-counts" class="chip-list"></div>
+        </article>
+        <div id="lineup-groups"></div>
+        <article class="card">
+          <h3>Fonte e metodo</h3>
+          <p>Probabilità titolare stimata da titolarità/minuti stagionali e disponibilità già presenti nel portale, con correzioni del Super Admin dai probabili ufficiali. Per le probabili formazioni ufficiali consulta <a href="https://www.fantacalcio.it/probabili-formazioni-serie-a" target="_blank" rel="noopener">Probabili formazioni Serie A — Fantacalcio.it</a>: i contenuti Fantacalcio.it non sono copiati né importati automaticamente, per termini d'uso. <span id="lineup-updated"></span></p>
+        </article>
+        <article class="card" id="lineup-editor" hidden>
+          <h3>Editor probabili (Super Admin)</h3>
+          <p class="muted">Imposta lo stato da probabili ufficiali/ballottaggi: vale solo per la prossima giornata e resta privato per la squadra proprietaria.</p>
+          <form id="lineup-form">
+            <label for="lineup-player">Giocatore in rosa</label>
+            <select id="lineup-player"></select>
+            <label for="lineup-status">Stato prossima giornata</label>
+            <select id="lineup-status">
+              <option value="titolare">Probabile titolare</option>
+              <option value="ballottaggio">Ballottaggio</option>
+              <option value="panchina">Panchina</option>
+              <option value="indisponibile">Indisponibile/squalificato</option>
+              <option value="__derived">Rimuovi correzione (stima automatica)</option>
+            </select>
+            <label for="lineup-source">Fonte URL</label>
+            <input id="lineup-source" type="url" placeholder="https://www.fantacalcio.it/probabili-formazioni-serie-a">
+            <div class="button-row"><button class="btn btn-primary" type="submit">Salva stato</button></div>
+          </form>
+        </article>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <img class="footer-logo" src="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png" alt="Fanta Castronuovo 2026/2027">
+      <p>FANTA CASTRONUOVO — Portale Mercato Svincolati. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
+    </footer>
+  </div>
+
+  <div id="loading" class="loading" hidden aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loading-text">Caricamento…</p>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js?v=4"></script>
+  <script src="supabase.js?v=4"></script>
+  <script src="trade-model.js?v=2"></script>
+  <script src="script.js?v=8"></script>
+</body>
+</html>
