@@ -118,6 +118,13 @@ function rankedPlayers() {
 }
 
 /* ---------- Rendering ---------- */
+function centerActiveNav() {
+  const nav = $(".main-nav");
+  const active = $(".main-nav .nav-item.is-active");
+  if (!nav || !active || window.innerWidth > 900) return;
+  const left = active.offsetLeft - Math.max(0, (nav.clientWidth - active.offsetWidth) / 2);
+  nav.scrollTo({ left: Math.max(0, left), behavior: "auto" });
+}
 function renderHeader() {
   if (!state.profile || !$("#current-team")) return;
   $("#current-team").textContent = state.profile.team_name || state.profile.username;
@@ -126,6 +133,7 @@ function renderHeader() {
   badge.textContent = marketOpen() ? "Mercato: APERTO" : "Mercato: CHIUSO";
   badge.className = "market-badge " + (marketOpen() ? "is-open" : "is-closed");
   const navAdmin = $("#nav-admin"); if (navAdmin) navAdmin.hidden = !isSuperAdmin();
+  requestAnimationFrame(centerActiveNav);
   const adminState = $("#admin-market-state");
   if (adminState) adminState.textContent = marketOpen() ? "APERTO" : "CHIUSO";
   const openBtn = $("#market-open-button"); if (openBtn) openBtn.disabled = marketOpen();
@@ -283,6 +291,7 @@ function showView(name) {
   if (name === "admin" && !isSuperAdmin()) name = "dashboard";
   if (name !== PAGE) { window.location.href = PAGE_FILES[name] || "dashboard.html"; return; }
   $$(".nav-item").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.view === name));
+  requestAnimationFrame(centerActiveNav);
 }
 
 /* ---------- Caricamento dati ---------- */
@@ -1056,15 +1065,28 @@ function playerBreakdownHtml(player) {
     : f.mp + " presenze, " + f.starts + " da titolare, " + f.minutes + " minuti, " +
       f.goals + " gol, " + f.assists + " assist, " + f.yellow + " gialli" +
       (f.red ? ", " + f.red + " rossi" : "");
+  const fantasyStats = (f.fantamedia !== null && f.fantamedia !== undefined) ||
+      (f.media_voto !== null && f.media_voto !== undefined)
+    ? "<li>Rendimento reale caricato dal Super Admin: " +
+      (f.fantamedia !== null && f.fantamedia !== undefined
+        ? "fantamedia " + escapeHtml(String(f.fantamedia).replace(".", ",")) : "") +
+      (f.media_voto !== null && f.media_voto !== undefined
+        ? (f.fantamedia !== null && f.fantamedia !== undefined ? " · " : "") +
+          "media voto " + escapeHtml(String(f.media_voto).replace(".", ",")) : "") +
+      (f.partite_voto ? " · partite a voto " + escapeHtml(f.partite_voto) : "") +
+      (f.fantamedia_source_name ? " · fonte: " + escapeHtml(f.fantamedia_source_name) : "") +
+      (f.fantamedia_updated_at ? " · aggiornato il " + escapeHtml(formatDate(f.fantamedia_updated_at)) : "") +
+      "</li>"
+    : "";
   const injury = av
     ? '<p class="trade-injury"><strong>Disponibilità:</strong> ' +
       escapeHtml(av.status === "ok" ? "disponibile" : av.status) +
       (av.note ? " — " + escapeHtml(av.note) : "") +
       (av.return_label ? " · rientro stimato: " + escapeHtml(av.return_label) : "") +
-      '<br><strong>Rischio infortuni: ' + escapeHtml(riskLabel(av.risk_level)) + '</strong>' +
+      '<br><strong>Rischio infortuni stimato: ' + escapeHtml(riskLabel(av.risk_level)) + '</strong>' +
       (av.risk_note ? " — " + escapeHtml(av.risk_note) : "") +
       (av.source_name ? '<br><small>Fonte disponibilità/rischio: ' + escapeHtml(av.source_name) + "</small>" : "") + "</p>"
-    : '<p class="trade-injury"><strong>Rischio infortuni: Dati insufficienti</strong> — storico infortuni non disponibile.</p>';
+    : '<p class="trade-injury"><strong>Rischio infortuni stimato: Dati insufficienti</strong> — storico infortuni non disponibile.</p>';
   return '<article class="trade-player-card"><h4>' + escapeHtml(player.name) +
     ' <span class="role-badge role-badge-small role-' + escapeHtml(player.role) + '">' + escapeHtml(player.role) + "</span> " +
     escapeHtml(f.club) +
@@ -1073,20 +1095,21 @@ function playerBreakdownHtml(player) {
     formatTradeValue(est.value) + '</strong> crediti (fascia prudente ' +
     formatTradeValue(est.rangeLow) + "–" + formatTradeValue(est.rangeHigh) + ")</p>" +
     "<ul class=\"trade-breakdown\">" +
-    "<li>Costo acquisto: " + formatTradeValue(player.quotation) + " (peso 45%)</li>" +
+    "<li>Base costo acquisto (non quotazione attuale): " + formatTradeValue(player.quotation) + " (peso 45%)</li>" +
     "<li>Rendimento stagionale stimato: " + formatTradeValue(Math.round(est.perfValue)) +
-    " crediti (peso 55%) — " + escapeHtml(stats) + "</li>" +
-    "<li>Valore stagionale: " + formatTradeValue(Math.round(est.seasonValue)) + " crediti</li>" +
-    "<li>Disponibilità/rientro: " + pctText(est.availabilityMultiplier) +
-    " · Rischio infortuni: " + pctText(est.riskMultiplier) + "</li>" +
-    "<li>Calendario residuo: " + pctText(est.restCalendarMultiplier) +
-    " · Aggiustamento breve termine (prossime 5): " + pctText(est.nextCalendarMultiplier) + "</li>" +
+    " crediti (peso 55%) — dati osservati finora: " + escapeHtml(stats) + "</li>" +
+    fantasyStats +
+    "<li>Valore stagionale stimato: " + formatTradeValue(Math.round(est.seasonValue)) + " crediti</li>" +
+    "<li>Effetto stimato disponibilità/rientro: " + pctText(est.availabilityMultiplier) +
+    " · effetto stimato rischio infortuni: " + pctText(est.riskMultiplier) + "</li>" +
+    "<li>Effetto stimato calendario residuo: " + pctText(est.restCalendarMultiplier) +
+    " · aggiustamento stimato breve termine (prossime 5): " + pctText(est.nextCalendarMultiplier) + "</li>" +
     (f.next_fixtures ? "<li>Prossime avversarie: " + escapeHtml(f.next_fixtures) + "</li>" : "") +
     "</ul>" + injury +
     '<p class="muted"><small>Dati osservati: statistiche Kaggle e calendario openfootball CC0' +
     (f.source_name ? " (" + escapeHtml(f.source_name) + ")" : "") +
     (f.updated_at ? ", aggiornati il " + escapeHtml(formatDate(f.updated_at)) : "") +
-    ". Minuti attesi, rendimento e valore sono stime derivate nel portale; nessun dato Fantacalcio.it importato.</small></p></article>";
+    ". Minuti attesi, titolarità futura, rendimento e valore sono stime derivate nel portale; nessun dato Fantacalcio.it è importato automaticamente.</small></p></article>";
 }
 
 /* Calcolo puro, testabile: valore giocatore = quotazione nelle rose,
@@ -1176,7 +1199,7 @@ function optionSuffix(p) {
   const est = estimateForPlayer(p);
   const club = (est.factor && est.factor.club) || p.club || "";
   const badge = statusBadgeText(est.availability);
-  return (club ? club + " · " : "") + "stimato " + est.value +
+  return (club ? club + " · " : "") + "valore stimato " + est.value +
     (badge ? " · " + badge : "") + (!est.matched ? " · dati non abbinati" : "");
 }
 function tradeRowOptionsHtml(side, selectedId) {
@@ -1281,8 +1304,8 @@ function renderTradeCandidates(teamId, teamName) {
       '<span class="candidate-label">' + escapeHtml(c.label) + '</span>' +
       (badge ? ' <span class="status-badge is-' + escapeHtml(c.status) + '">' + escapeHtml(badge) + '</span>' : '') +
       '<p>' + escapeHtml(c.reason) + '</p>' +
-      '<small>Costo ' + formatTradeValue(c.cost) + ' · stimato ' + formatTradeValue(c.value) +
-      ' · ' + c.minutesPerMatch + ' min/partita · titolare ' + c.startPct + '%</small></div>' +
+      '<small>Costo acquisto ' + formatTradeValue(c.cost) + ' · valore stimato ' + formatTradeValue(c.value) +
+      ' · ' + c.minutesPerMatch + ' min/partita osservati · titolare finora ' + c.startPct + '%</small></div>' +
       '<button class="btn btn-secondary btn-small" type="button" data-trade-candidate="' +
       escapeHtml(player ? player.id : "") + '">Valuta scambio</button></div></article>';
   }).join("");
@@ -1359,7 +1382,7 @@ function updateTradeRowDetails() {
         detail.innerHTML = '<span class="role-badge role-badge-small role-' +
           escapeHtml(player.role) + '">' + escapeHtml(player.role) + "</span> " +
           escapeHtml((est.factor && est.factor.club) || player.club || ROLE_NAMES[player.role] || player.role) +
-          " · <strong>stimato " + escapeHtml(formatTradeValue(est.value)) + "</strong>" +
+          " · <strong>valore stimato " + escapeHtml(formatTradeValue(est.value)) + "</strong>" +
           (badge ? ' <span class="status-badge is-' + escapeHtml(est.availability.status) + '">' + escapeHtml(badge) + "</span>" : "");
       } else {
         detail.textContent = side === "a" ? "Scegli chi ricevi." : "Scegli chi dai.";
@@ -1476,13 +1499,13 @@ function tradeReasons(result) {
     const av = est.availability;
     if (av && av.status === "out") add(player.name + " è fuori: pesa sul valore fino a fine stagione.");
     else if (av && av.status === "dubbio") add(player.name + " è in dubbio: disponibilità incerta.");
-    else if (av && av.risk_level === "alto") add(player.name + ": rischio infortuni alto.");
+    else if (av && av.risk_level === "alto") add(player.name + ": rischio infortuni stimato alto.");
   });
   players.forEach((player) => {
     const est = player.estimate || estimateForPlayer(player);
     if (!est.matched) add(player.name + ": dati attuali non abbinati, conta il costo pagato.");
-    else if (Number(est.playing || 0) >= 0.72) add(player.name + ": titolarità e minuti solidi.");
-    else if (Number(est.playing || 0) < 0.38) add(player.name + ": pochi minuti, titolarità incerta.");
+    else if (Number(est.playing || 0) >= 0.72) add(player.name + ": titolarità stimata e minuti attesi solidi.");
+    else if (Number(est.playing || 0) < 0.38) add(player.name + ": pochi minuti osservati, titolarità futura incerta.");
   });
   players.forEach((player) => {
     const est = player.estimate || estimateForPlayer(player);
@@ -1606,7 +1629,7 @@ function tradeSummaryText(result) {
       const badge = statusBadgeText(est.availability);
       return "• " + p.name + " (" + p.role +
         ((est.factor && est.factor.club) ? " · " + est.factor.club : "") +
-        ") — stimato " + formatTradeValue(est.value) +
+        ") — valore stimato " + formatTradeValue(est.value) +
         " (costo " + formatTradeValue(p.quotation) + ")" +
         (badge ? " ⚠️ " + badge : "") +
         (est.availability && est.availability.risk_level === "alto"
@@ -1647,7 +1670,7 @@ function tradeSummaryText(result) {
         " a " + receiver + " (crediti disponibili da caricare: attuali + 100 gennaio).";
     })(),
     "",
-    "Valutazione orientativa e non vincolante: costo acquisto, rendimento stagionale, minuti attesi, disponibilita'/rischio infortuni e calendario residuo. Forma breve e prossime partite pesano poco."
+    "Valutazione orientativa e non vincolante: costo acquisto, rendimento stagionale stimato, minuti attesi, disponibilita'/rischio infortuni stimato e calendario residuo. Forma breve e prossime partite pesano poco."
   ].join("\n");
 }
 async function copyTradeSummary() {
@@ -1781,6 +1804,9 @@ function lineupPlayerRow(x, roster) {
   return '<div class="lineup-player"><div><strong>' + escapeHtml(pl.name) + "</strong> " +
     '<span class="role-badge role-badge-small role-' + escapeHtml(pl.role) + '">' + escapeHtml(pl.role) + "</span> " +
     escapeHtml((f && f.club) || "") +
+    (f && f.fantamedia !== null && f.fantamedia !== undefined
+      ? " · fantamedia " + escapeHtml(String(f.fantamedia).replace(".", ","))
+      : "") +
     "<br><small>" + escapeHtml(stateLabel) + " · " + escapeHtml(x.reason) + "</small>" +
     (f && f.next_fixtures ? "<br><small>Prossima: " + escapeHtml(f.next_fixtures.split(";")[0]) + "</small>" : "") +
     '</div><span class="lineup-player-index is-' + x.semaphore + '">' + x.index + "</span></div>";
@@ -1804,13 +1830,24 @@ function renderProbabili() {
     teamId = select.value || (teams[0] && teams[0].id);
     const playerSelect = $("#lineup-player");
     if (playerSelect) {
-      const cur = playerSelect.value;
-      const all = state.rosterPlayers.slice()
-        .sort((a, b) => String(a.name).localeCompare(String(b.name), "it"));
-      playerSelect.innerHTML = all.map((pl) =>
+      const previousTeamId = playerSelect.dataset.teamId || "";
+      const cur = previousTeamId === teamId ? playerSelect.value : "";
+      const rosterOnly = rosterForTeam(teamId).slice().sort((a, b) =>
+        ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
+        String(a.name).localeCompare(String(b.name), "it"));
+      playerSelect.innerHTML = '<option value="">Seleziona un giocatore di ' +
+        escapeHtml(teamNameById(teamId)) + '…</option>' + rosterOnly.map((pl) =>
         '<option value="' + escapeHtml(pl.id) + '">' + escapeHtml(pl.name) +
         " (" + escapeHtml(pl.role) + " · " + escapeHtml(teamNameById(pl.profile_id)) + ")</option>").join("");
-      if (all.some((pl) => pl.id === cur)) playerSelect.value = cur;
+      playerSelect.dataset.teamId = teamId;
+      playerSelect.value = rosterOnly.some((pl) => pl.id === cur) ? cur : "";
+      const editorHelp = $("#lineup-editor-help");
+      if (editorHelp) editorHelp.textContent =
+        "Squadra in gestione: " + teamNameById(teamId) +
+        ". L'editor mostra solo i suoi 25 giocatori; cambiando squadra la selezione si azzera.";
+      const editorLabel = $("#lineup-player-label");
+      if (editorLabel) editorLabel.textContent =
+        "Giocatore in rosa — " + teamNameById(teamId);
     }
   } else {
     if (adminBox) adminBox.hidden = true;
@@ -1868,8 +1905,16 @@ function renderProbabili() {
 }
 async function handleLineupSave(event) {
   event.preventDefault();
+  if (!isSuperAdmin()) { toast("Solo il Super Admin può modificare le Probabili.", "error"); return; }
+  const teamSelect = $("#lineup-team-select");
+  const selectedTeamId = teamSelect ? teamSelect.value : "";
   const player = state.rosterPlayers.find((pl) => pl.id === $("#lineup-player").value);
-  if (!player) return;
+  if (!player) { toast("Seleziona un giocatore della squadra in gestione.", "error"); return; }
+  if (!selectedTeamId || player.profile_id !== selectedTeamId) {
+    toast("Selezione incoerente: il giocatore non appartiene alla squadra in gestione. Nessun salvataggio effettuato.", "error");
+    renderProbabili();
+    return;
+  }
   const status = $("#lineup-status").value;
   setLoading(true, "Salvataggio probabili…");
   try {
@@ -2072,11 +2117,14 @@ function renderTradeAdmin() {
   const box = $("#trade-admin-summary");
   if (!box || !isSuperAdmin()) return;
   const matched = state.tradeFactors.length;
+  const fantasyLoaded = state.tradeFactors.filter((f) =>
+    f.fantamedia !== null && f.fantamedia !== undefined).length;
   const nonOk = state.tradeAvailability.filter((a) => a.status !== "ok").length;
   const updated = tradeDataUpdatedAt();
   box.innerHTML = state.factorsAvailable
     ? '<div class="compact-row"><div><strong>Fattori caricati per ' + matched +
       ' giocatori</strong><br><small>Non disponibili/in dubbio/squalificati: ' + nonOk +
+      " · Fantamedia assistita caricata: " + fantasyLoaded + "/200" +
       " · Dati aggiornati il " + escapeHtml(updated ? formatDate(updated) : "—") +
       (state.lastSync ? " · Ultima sincronizzazione: " + escapeHtml(formatDate(state.lastSync.created_at)) : "") +
       '</small></div><span class="interest-count">' + matched + "/200</span></div>"
@@ -2135,6 +2183,130 @@ async function handleAvailabilitySave(event) {
     await loadAll();
   } catch (error) { toast(friendlyError(error), "error"); }
   finally { setLoading(false); }
+}
+function parseAssistedFantasyStatsCsv(text) {
+  const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/)
+    .filter((line) => line.trim() !== "");
+  if (!lines.length) return { rows: [], errors: ["File CSV vuoto."] };
+  const delimiter = lines[0].includes(";") ? ";" : ",";
+  const split = (line) => {
+    const cells = []; let cell = ""; let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === '"' && line[i + 1] === '"') { cell += '"'; i++; }
+        else if (ch === '"') quoted = false;
+        else cell += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === delimiter) { cells.push(cell.trim()); cell = ""; }
+      else cell += ch;
+    }
+    cells.push(cell.trim());
+    return cells;
+  };
+  const normHeader = (value) => normalizeKey(value).replace(/[^a-z0-9]/g, "");
+  const headers = split(lines[0]).map(normHeader);
+  const col = (...names) => headers.findIndex((h) => names.includes(h));
+  const indexes = {
+    name: col("giocatore", "nome", "player", "calciatore"),
+    fantamedia: col("fantamedia", "fm"),
+    mediaVoto: col("mediavoto", "mv", "media"),
+    partiteVoto: col("partitevoto", "pv", "presenzeavoto", "partite"),
+    quotation: col("quotazioneattuale", "quotazione", "qa"),
+    fvm: col("fvm", "fantavaloredimercato")
+  };
+  if (indexes.name < 0 || (indexes.fantamedia < 0 && indexes.mediaVoto < 0)) {
+    return { rows: [], errors: ["Intestazione non valida: servono Giocatore e almeno Fantamedia oppure MediaVoto. Colonne facoltative: PartiteVoto, QuotazioneAttuale, FVM."] };
+  }
+  const rosterByKey = new Map(state.rosterPlayers.map((pl) => [tradePlayerKey(pl.name), pl]));
+  const factorKeys = new Set(state.tradeFactors.map((f) => f.player_key));
+  const seen = new Set(); const rows = []; const errors = [];
+  const num = (raw) => {
+    const value = String(raw ?? "").trim().replace(",", ".");
+    return value === "" ? null : Number(value);
+  };
+  lines.slice(1).forEach((line, offset) => {
+    const rowNumber = offset + 2;
+    const cells = split(line);
+    const name = cells[indexes.name] || "";
+    const player = rosterByKey.get(tradePlayerKey(name));
+    if (!player) { errors.push("Riga " + rowNumber + ": giocatore non in rosa o non abbinato (" + name + ")."); return; }
+    const key = tradePlayerKey(player.name);
+    if (seen.has(key)) { errors.push("Riga " + rowNumber + ": duplicato " + player.name + "."); return; }
+    if (!factorKeys.has(key)) { errors.push("Riga " + rowNumber + ": fattori base assenti per " + player.name + "; aggiorna prima i fattori."); return; }
+    seen.add(key);
+    const row = { player_key: key, roster_name: player.name };
+    const fields = [
+      ["fantamedia", indexes.fantamedia, 3, 12],
+      ["media_voto", indexes.mediaVoto, 3, 10],
+      ["partite_voto", indexes.partiteVoto, 0, 38],
+      ["current_quotation", indexes.quotation, 0, 1000],
+      ["fvm", indexes.fvm, 0, 1000]
+    ];
+    let metrics = 0;
+    fields.forEach(([field, index, min, max]) => {
+      if (index < 0) return;
+      const value = num(cells[index]);
+      if (value === null) return;
+      if (!Number.isFinite(value) || value < min || value > max) {
+        errors.push("Riga " + rowNumber + " (" + player.name + "): " + field + " non valido.");
+        return;
+      }
+      row[field] = field === "partite_voto" ? Math.round(value) : value;
+      metrics++;
+    });
+    if (!metrics) { errors.push("Riga " + rowNumber + " (" + player.name + "): nessuna metrica presente."); return; }
+    rows.push(row);
+  });
+  return { rows, errors };
+}
+async function handleAssistedFantasyStatsImport(event) {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (!file || !isSuperAdmin()) return;
+  const report = $("#fantasy-stats-report");
+  report.hidden = false; report.className = "alert";
+  report.textContent = "Lettura CSV statistiche assistite…";
+  try {
+    const { rows, errors } = parseAssistedFantasyStatsCsv(await file.text());
+    if (errors.length) {
+      report.className = "alert alert-error";
+      report.innerHTML = "<strong>Import annullato, nulla modificato:</strong><br>" +
+        errors.slice(0, 30).map(escapeHtml).join("<br>") +
+        (errors.length > 30 ? "<br>…altri " + (errors.length - 30) + " errori." : "");
+      return;
+    }
+    const sourceUrl = ($("#fantasy-stats-source")?.value || "").trim();
+    const ok = await confirmDialog("Importare statistiche assistite?",
+      "Aggiorni fantamedia/media voto di " + rows.length + " giocatori in rosa (ultimo stato, nessuna cronologia). " +
+      "Usa solo dati che hai il diritto di utilizzare: Fantacalcio.it vieta scraping, copia e archiviazione automatica, quindi il portale non li importa da solo.",
+      "Importa statistiche");
+    if (!ok) {
+      report.className = "alert alert-warning";
+      report.textContent = "Import annullato: dati attuali invariati.";
+      return;
+    }
+    const now = new Date().toISOString();
+    const payload = rows.map((row) => ({ ...row,
+      fantamedia_source_name: "Import assistito Super Admin",
+      fantamedia_source_url: sourceUrl,
+      fantamedia_updated_at: now
+    }));
+    setLoading(true, "Import statistiche assistite…");
+    for (let i = 0; i < payload.length; i += 50) {
+      const { error } = await sb.from("roster_player_factors")
+        .upsert(payload.slice(i, i + 50), { onConflict: "player_key" });
+      if (error) throw error;
+    }
+    report.className = "alert alert-success";
+    report.textContent = "Statistiche assistite aggiornate per " + rows.length +
+      " giocatori. Scambi e Probabili le useranno nel rendimento stimato.";
+    toast("Statistiche assistite aggiornate: " + rows.length + " giocatori.", "success");
+    await loadAll();
+  } catch (error) {
+    report.className = "alert alert-error";
+    report.textContent = friendlyError(error, "Import statistiche assistite non riuscito.");
+  } finally { setLoading(false); }
 }
 async function handleTradeFactorsSync() {
   const btn = $("#trade-sync-button");
@@ -2409,10 +2581,6 @@ async function teamAction(action, profileId) {
 
 /* ---------- Eventi ---------- */
 function bindEvents() {
-  const activeNav = $(".main-nav .nav-item.is-active");
-  if (activeNav && window.innerWidth <= 900) {
-    activeNav.scrollIntoView({ block: "nearest", inline: "center" });
-  }
   on("#login-form", "submit", handleLogin);
   on("#logout-button", "click", handleLogout);
   $$(".btn-download-image").forEach((btn) => btn.addEventListener("click", () => downloadInterestsImage(btn)));
@@ -2492,9 +2660,14 @@ function bindEvents() {
   on("#team-form", "submit", handleTeamCreate);
   on("#roster-csv-file", "change", handleRosterCsvImport);
   on("#trade-sync-button", "click", handleTradeFactorsSync);
+  on("#fantasy-stats-csv-file", "change", handleAssistedFantasyStatsImport);
   on("#availability-player", "change", fillAvailabilityForm);
   on("#availability-form", "submit", handleAvailabilitySave);
-  on("#lineup-team-select", "change", renderProbabili);
+  on("#lineup-team-select", "change", () => {
+    const playerSelect = $("#lineup-player");
+    if (playerSelect) { playerSelect.value = ""; playerSelect.dataset.teamId = ""; }
+    renderProbabili();
+  });
   on("#lineup-form", "submit", handleLineupSave);
   on("#trade-team-a", "change", handleTradeTeamChange);
   on("#trade-team-b", "change", handleTradeTeamChange);

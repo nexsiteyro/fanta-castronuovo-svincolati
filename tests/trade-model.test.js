@@ -135,5 +135,39 @@ const short = model.creditAdjustment({ theoretical: 38, available: 110, alreadyG
 ok(!short.feasible && short.payable === 20 && short.shortfall === 18, "conguaglio cappato: massimo pagabile e sbilancio");
 const unknown = model.creditAdjustment({ theoretical: 38, available: null });
 ok(!unknown.known && unknown.payable === 38, "crediti non caricati: conguaglio solo teorico");
+// Caso reale 15/12/2026 post-sync: LUKANIA da' Mendy P. stimato 11,
+// riceve Martinez L. 132 + Varela G. 95 = 227; teorico 216 > 182 disponibili.
+const realCap = model.creditAdjustment({ theoretical: 216, available: 182, alreadyGives: 0, alreadyReceives: 0 });
+ok(!realCap.feasible && realCap.payable === 182 && realCap.shortfall === 34 && realCap.residualAfter === 0,
+  "caso reale cap: Mendy P. vs Martinez L.+Varela G., pagabile 182, sbilancio 34, residuo pagatore 0");
+
+// Regressione McTominay/top player: matching Scott McTominay Napoli C,
+// costo 94, 12 presenze, 11 titolarita', 985 minuti, 4 gol, disponibile,
+// rischio basso, stimato 51. Non deve uscire come "Valuta uno scambio".
+const mcFactor = byName["McTominay"];
+const mcEst = est("McTominay", 94, "C");
+console.log("McTominay", mcFactor.matched_name, mcFactor.club, "costo 94 stimato", mcEst.value,
+  "perf", mcEst.perfIndex.toFixed(2), "playing", mcEst.playing.toFixed(2));
+ok(mcFactor.matched_name === "Scott McTominay" && mcFactor.club === "Napoli", "McTominay matching corretto Napoli");
+ok(mcEst.value === 51, "McTominay valore stimato audit 51 (costo estremo, formula invariata)");
+const mcCandidates = model.tradeCandidates([
+  { name: "McTominay", role: "C", cost: 94, factor: mcFactor, availability: mcFactor.availability },
+  ...candidateInputs
+], 23);
+ok(!mcCandidates.some((c) => c.name === "McTominay"),
+  "McTominay top player escluso dai consigli scambio");
+const solidTop = model.tradeCandidates([{
+  name: "TopSolido", role: "A", cost: 132,
+  factor: { mp: 14, starts: 13, minutes: 1041, goals: 3, assists: 0, yellow: 0, red: 0,
+    team_ga_pg: 1.07, rest_ease: 0, next_ease: 0, stats_present: true },
+  availability: { status: "ok", missed_rounds: 0, risk_level: "basso" }
+}], 23);
+ok(!solidTop.some((c) => c.label === "Valuta uno scambio"),
+  "titolare solido costoso: mai Valuta uno scambio senza motivo forte");
+// Fantamedia assistita: se caricata, alza il rendimento stimato; assente, invariato.
+const mcFantasy = model.estimatePlayerValue({ cost: 94, role: "C", remainingRounds: 23,
+  factor: { ...mcFactor, fantamedia: 7.4, media_voto: 6.6 },
+  availability: mcFactor.availability });
+ok(mcFantasy.value > mcEst.value, "fantamedia/media voto assistite incidono sul valore stimato");
 
 console.log("\n" + n + " test superati");

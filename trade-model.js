@@ -6,6 +6,8 @@
      (minuti/titolarita' attesi + produzione, con shrinkage per pochi minuti)
    - disponibilita': penalita' proporzionata alle giornate residue perse
    - rischio infortuni: alto -6%, moderato -3% (solo con evidenze)
+   - fantamedia/media voto, se caricate lecitamente dal Super Admin,
+     correggono il rendimento stimato; assenti = nessun effetto inventato
    - calendario residuo: max +/-5%; prossime 5 partite: max +/-3,5%
    Nessuna fantamedia ufficiale: e' un rendimento stimato da dati fattuali. */
 (function (global) {
@@ -56,6 +58,20 @@
       } else {
         prod = prodScore;
       }
+    }
+    /* Fantamedia/media voto assistite (nullable): se presenti, il
+       rendimento reale pesa nella produzione senza sostituire minuti,
+       titolarita' e gol/assist osservati. */
+    var fantasyScores = [];
+    if (f.fantamedia !== null && f.fantamedia !== undefined && Number.isFinite(Number(f.fantamedia))) {
+      fantasyScores.push(clamp((Number(f.fantamedia) - 5.5) / 2.8, 0, 1));
+    }
+    if (f.media_voto !== null && f.media_voto !== undefined && Number.isFinite(Number(f.media_voto))) {
+      fantasyScores.push(clamp((Number(f.media_voto) - 5.2) / 1.9, 0, 1));
+    }
+    if (fantasyScores.length) {
+      var fantasyScore = fantasyScores.reduce(function (a, b) { return a + b; }, 0) / fantasyScores.length;
+      prod = 0.55 * prod + 0.45 * fantasyScore;
     }
     var nineties2 = Math.max(minutes / 90, 0.5);
     var cardPenalty = clamp(
@@ -313,6 +329,26 @@
         (cost >= 10 && (status === "out" || status === "dubbio" || risk === "alto"))
       );
       if (!eligible) return null;
+      /* Guardrail top player: un calo rispetto a un costo d'acquisto
+         altissimo non basta per consigliare lo scambio di un titolare
+         solido e performante (caso McTominay: costo 94, 985 minuti,
+         11 titolarita' su 12, 4 gol, disponibile, stimato 51).
+         Top/solidi escono dai consigli; titolari solidi appena sotto
+         soglia possono solo essere "Non svendere". */
+      var perfIndex = Number(est.perfIndex || 0);
+      var fantamedia = f.fantamedia === null || f.fantamedia === undefined
+        ? null : Number(f.fantamedia);
+      var topGuard = status === "ok" && risk !== "alto" && (
+        (minutes >= 650 && playing >= 0.70 && perfIndex >= 0.60 && est.value >= 25) ||
+        (minutes >= 500 && perfIndex >= 0.70 && est.value >= 40));
+      if (topGuard || (fantamedia !== null && fantamedia >= 6.8 &&
+          status === "ok" && playing >= 0.65 && minutes >= 650)) return null;
+      var solidStarter = risk !== "alto" && minutes >= 650 && est.value >= 12 && (
+        (perfIndex >= 0.60 && (
+          (status === "ok" && playing >= 0.72) ||
+          ((status === "out" || status === "dubbio") && missed <= 3 &&
+            perfIndex >= 0.65 && est.value >= 20))) ||
+        (status === "ok" && perfIndex >= 0.58 && playing >= 0.80 && est.value >= 15));
       var score = clamp(dropPct, 0, 1) * 46 +
         clamp(drop / 60, 0, 1) * 18 +
         clamp(0.55 - playing, 0, 0.55) * 34 +
@@ -325,7 +361,10 @@
       var fewData = minutes < 450;
       var residualGood = est.value >= cost * 0.75 && playing >= 0.5;
       var label, reason;
-      if (temporary || fewData || residualGood) {
+      if (solidStarter) {
+        label = "Non svendere";
+        reason = "Titolarita' e rendimento restano solidi: solo per un'offerta enorme, non svenderlo per il costo pagato.";
+      } else if (temporary || fewData || residualGood) {
         label = "Non svendere";
         reason = temporary
           ? "Stop breve o rientro vicino: il calo puo' essere temporaneo, puo' riprendersi."

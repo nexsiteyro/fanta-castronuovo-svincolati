@@ -316,6 +316,13 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   numeri e pulsante "Valuta scambio" che precompila il lato "dai".
   Etichette prudenti "Valuta uno scambio", "Da monitorare" e
   "Non svendere" per stop brevi, pochi dati o valore residuo buono.
+  Guardrail top player: titolari solidi/performanti (minuti, titolarità
+  stimata, rendimento e valore residuo alti, disponibili) sono esclusi
+  dai consigli anche se il costo d'acquisto era altissimo; i titolari
+  solidi appena sotto soglia possono solo essere "Non svendere / solo
+  offerta enorme". Regressione McTominay nei test: Scott McTominay,
+  Napoli C, costo 94, 12 presenze/11 titolarità/985 minuti/4 gol,
+  disponibile rischio basso, stimato 51, escluso dai consigli.
   Crediti: disponibili effettivi = attuali dichiarati da ste il
   15/12/2026 + 100 gennaio (ACD 132, AL-NASK 120, BORGO 155,
   BULFARO 202, CAZZ 159, FC MANCA 132, LUKANIA 182, MESSI MALEN 115).
@@ -332,10 +339,20 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   gol/assist o clean sheet/parate, cartellini) da dataset pubblico
   Kaggle; calendario openfootball CC0; disponibilità/rischio da
   snapshot fattuali SoccerNews/TuttoFantacalcio + editor Super Admin.
-  Minuti attesi, rendimento, valore, probabilità titolare e indice
-  sono stime derivate nel portale. Nessun dato Fantacalcio.it viene
-  importato automaticamente (niente quotazioni/FVM/fantamedia
-  ufficiali, per termini/account): solo link di approfondimento.
+  Minuti attesi, titolarità futura, rendimento, valore, probabilità
+  titolare e indice sono stime derivate nel portale ed etichettate
+  come stimate nei dettagli. Nessun dato Fantacalcio.it viene
+  importato automaticamente: la pagina richiesta
+  https://www.fantacalcio.it/statistiche-serie-a è linkata, ma i
+  termini vietano scraping/copia/archiviazione automatica. Per
+  fantamedia/media voto/partite a voto/quotazione attuale/FVM è
+  disponibile solo import CSV assistito Super Admin
+  (`supabase/statistiche-assistite.sql`, colonne nullable ultimo stato
+  sui 200 fattori, fonte/data dichiarate, matching verificato sulle
+  rose, errori = nulla importato); se caricate lecitamente, incidono
+  su rendimento stimato Scambi, consigli e componente rendimento
+  dell'indice Probabili/miglior undici. Senza import restano assenti
+  e il modello usa i dati osservati già presenti.
   Aggiornamento con pulsante Super Admin via Edge Function
   `trade-factors-sync` in streaming sul solo file Kaggle light;
   cron automatico non attivo perché richiederebbe una credenziale
@@ -354,6 +371,11 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   (link fonte; contenuti non copiati né importati automaticamente).
   Tabella `lineup_status` con RLS: lettura solo per la rosa propria,
   Super Admin vista gestione; storage leggero, solo ultimo stato.
+  Editor Probabili sincronizzato con la squadra in gestione: mostra
+  solo i suoi 25 giocatori, azzera la selezione al cambio squadra e
+  blocca salvataggi incoerenti. Navigazione mobile: header statico,
+  barra nav sticky opaca a scorrimento orizzontale con voce attiva
+  centrata; Scambi mobile mostra prima "Tu dai", poi "Tu ricevi".
 - Importazione rose dal Pannello Super Admin con CSV
   `Squadra,Giocatore,Ruolo,Club,Quotazione` e colonna facoltativa
   `CreditiResidui`: sostituzione integrale e atomica tramite RPC
