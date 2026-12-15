@@ -268,6 +268,9 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   squadra e giocatore, disabilitato a mercato chiuso.
 - Dettaglio giocatore con squadre interessate.
 - Classifica degli interessi aggiornata in tempo reale.
+- Pulsante "Scarica immagine interessi" in Dashboard e Classifica: genera
+  un PNG verticale da 1080 px con riepilogo per ruolo e per squadra,
+  statistiche, data di generazione e nota sulla preferenza non vincolante.
 - Pannello Super Admin: CRUD giocatori, import/export CSV con report di
   errori e duplicati, gestione squadre via Edge Function, apertura/chiusura
   mercato, reset interessi con conferma, registro attività.

@@ -231,3 +231,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 .filter-btn[data-role-filter="D"].is-active{background:#16a34a;border-color:#16a34a;color:#fff}
 .filter-btn[data-role-filter="C"].is-active{background:linear-gradient(140deg,#38bdf8,#2563eb);border-color:#0ea5e9;color:#fff}
 .filter-btn[data-role-filter="A"].is-active{background:#dc2626;border-color:#dc2626;color:#fff}
+
+/* Download riepilogo interessi */
+.section-actions{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center}
+.btn-download-image{min-height:52px;font-weight:800;box-shadow:0 10px 26px rgba(31,111,229,.32)}
+@media (max-width:640px){
+  .section-actions{width:100%}
+  .section-actions .btn{flex:1 1 100%}
+}

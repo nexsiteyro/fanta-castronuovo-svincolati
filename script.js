@@ -450,6 +450,477 @@ function openPlayer(playerId) {
   $("#player-modal").hidden = false;
 }
 
+/* ---------- Immagine riepilogo interessi ---------- */
+const ROLE_PLURALS = { P: "Portieri", D: "Difensori", C: "Centrocampisti", A: "Attaccanti" };
+const ROLE_ORDER = ["P", "D", "C", "A"];
+const ROLE_COLORS = {
+  P: { main: "#f59e0b", dark: "#92400e", light: "#fff4d6", text: "#3a2400" },
+  D: { main: "#16a34a", dark: "#166534", light: "#e7f6ec", text: "#ffffff" },
+  C: { main: "#0284c7", dark: "#075985", light: "#e0f2fe", text: "#ffffff" },
+  A: { main: "#dc2626", dark: "#991b1b", light: "#fee2e2", text: "#ffffff" }
+};
+
+function buildInterestsImageData(source) {
+  const data = source || {};
+  const players = Array.isArray(data.players) ? data.players : state.players;
+  const interests = Array.isArray(data.interests) ? data.interests : state.interests;
+  const profiles = Array.isArray(data.profiles) ? data.profiles : state.profiles;
+  const market = data.market || state.market || { is_open: false };
+  const teams = profiles.filter((p) => p && p.role === "admin");
+  const playerById = new Map(players.map((p) => [p.id, p]));
+  const teamById = new Map(teams.map((p) => [p.id, p]));
+  const teamName = (profile) => String((profile && (profile.team_name || profile.username)) || "Squadra");
+  const validInterests = interests.filter((i) => i && playerById.has(i.player_id) && teamById.has(i.admin_id));
+
+  const playerEntries = players.map((player) => {
+    const teamNames = validInterests
+      .filter((i) => i.player_id === player.id)
+      .map((i) => teamName(teamById.get(i.admin_id)))
+      .sort((a, b) => a.localeCompare(b, "it"));
+    return { player, count: teamNames.length, teams: teamNames };
+  }).filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count || String(a.player.name).localeCompare(String(b.player.name), "it"));
+
+  const roleGroups = ROLE_ORDER.map((role) => ({
+    role,
+    label: ROLE_PLURALS[role],
+    entries: playerEntries.filter((entry) => entry.player.role === role)
+  }));
+
+  const teamGroups = teams.map((profile) => {
+    const followed = validInterests
+      .filter((i) => i.admin_id === profile.id)
+      .map((i) => playerById.get(i.player_id))
+      .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
+        String(a.name).localeCompare(String(b.name), "it"));
+    return { profile, name: teamName(profile), players: followed, count: followed.length };
+  }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "it"));
+
+  return {
+    generatedAt: data.generatedAt ? new Date(data.generatedAt) : new Date(),
+    marketOpen: Boolean(market && market.is_open),
+    totalInterests: validInterests.length,
+    followedPlayers: playerEntries.length,
+    activeTeams: teamGroups.filter((team) => team.count > 0).length,
+    totalTeams: teamGroups.length,
+    roleGroups,
+    teamGroups
+  };
+}
+
+function createInterestsImageCanvas(source, scaleOverride) {
+  const report = buildInterestsImageData(source);
+  const W = 1080;
+  const M = 56;
+  const CW = W - M * 2;
+  const INK = "#04193a";
+  const INK2 = "#0a2a5c";
+  const ROYAL = "#1f6fe5";
+  const SKY = "#8fc0ff";
+  const GOLD = "#c9a24a";
+  const PAPER = "#f3f6fb";
+  const LINE = "#d8e1ef";
+  const MUTED = "#5d6f8d";
+  const DISPLAY = '"Arial Narrow", Arial, sans-serif';
+  const BODY = 'Arial, Helvetica, sans-serif';
+  const density = report.followedPlayers + report.totalInterests * 0.6;
+  const S = scaleOverride || (density <= 42 ? 1 : density <= 75 ? 0.84 : density <= 110 ? 0.68 : density <= 160 ? 0.54 : 0.44);
+  const fs = (size) => Math.max(10, Math.round(size * S));
+  const measureCanvas = document.createElement("canvas");
+  const mctx = measureCanvas.getContext("2d");
+
+  function wrapText(text, maxWidth, font) {
+    mctx.font = font;
+    const words = String(text ?? "").split(/\s+/).filter(Boolean);
+    if (!words.length) return [""];
+    const lines = [];
+    let line = "";
+    const pushLongWord = (word) => {
+      let chunk = "";
+      for (const ch of word) {
+        if (chunk && mctx.measureText(chunk + ch).width > maxWidth) {
+          lines.push(chunk);
+          chunk = ch;
+        } else chunk += ch;
+      }
+      return chunk;
+    };
+    for (const word of words) {
+      const candidate = line ? line + " " + word : word;
+      if (mctx.measureText(candidate).width <= maxWidth) {
+        line = candidate;
+      } else {
+        if (line) lines.push(line);
+        line = mctx.measureText(word).width > maxWidth ? pushLongWord(word) : word;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  // Prepara righe e altezze: il canvas finale ha altezza dinamica.
+  for (const group of report.roleGroups) {
+    group.interestCount = group.entries.reduce((sum, entry) => sum + entry.count, 0);
+    for (const entry of group.entries) {
+      const player = entry.player;
+      const quotation = player.quotation === null || player.quotation === undefined || player.quotation === ""
+        ? "" : "  •  Quotazione " + formatQuotation(player.quotation);
+      entry.nameLines = wrapText(player.name || "Giocatore", 790, "700 " + fs(32) + "px " + BODY);
+      entry.metaLines = wrapText((player.team || "Club non indicato") + quotation, 790, "400 " + fs(25) + "px " + BODY);
+      entry.teamLines = wrapText("Interessate: " + entry.teams.join("  •  "), 790, "400 " + fs(26) + "px " + BODY);
+      entry.height = Math.ceil((46 + entry.nameLines.length * 38 + 5 + entry.metaLines.length * 31 +
+        7 + entry.teamLines.length * 33) * S);
+    }
+    group.height = Math.ceil((54 + 14) * S) + (group.entries.length
+      ? group.entries.reduce((sum, entry) => sum + entry.height + Math.ceil(12 * S), 0)
+      : Math.ceil((76 + 12) * S)) + Math.ceil(18 * S);
+  }
+  for (const team of report.teamGroups) {
+    team.nameLines = wrapText(team.name, 740, "700 " + fs(32) + "px " + BODY);
+    for (const player of team.players) {
+      player._imageLines = wrapText(
+        (player.name || "Giocatore") + "  ·  " + (player.team || "Club non indicato"),
+        850, "600 " + fs(27) + "px " + BODY);
+      player._imageHeight = Math.ceil((player._imageLines.length * 34 + 8) * S);
+    }
+    team.height = Math.ceil((48 + team.nameLines.length * 38 + 16) * S) + (team.players.length
+      ? team.players.reduce((sum, player) => sum + player._imageHeight, 0)
+      : Math.ceil(38 * S));
+  }
+  const footerText = "Manifestare interesse è solo una preferenza non vincolante: " +
+    "non è un acquisto, non è un’assegnazione e non comporta alcun impegno d’asta.";
+  const footerLines = wrapText(footerText, CW - 64, "400 " + fs(26) + "px " + BODY);
+  const footerHeight = Math.ceil((64 + footerLines.length * 34) * S);
+
+  const headerHeight = 262;
+  const statsHeight = 126;
+  const sectionTitleHeight = Math.round(68 * S);
+  const totalHeight = Math.ceil(
+    headerHeight + 26 + statsHeight + 38 +
+    sectionTitleHeight + Math.ceil(22 * S) +
+    report.roleGroups.reduce((sum, group) => sum + group.height, 0) +
+    Math.ceil(26 * S) + sectionTitleHeight + Math.ceil(22 * S) +
+    report.teamGroups.reduce((sum, team) => sum + team.height + Math.ceil(16 * S), 0) +
+    Math.ceil(24 * S) + footerHeight + 52
+  );
+
+  if (totalHeight > 14500 && S > 0.34) {
+    return createInterestsImageCanvas(source, Math.max(0.34, S * 14500 / totalHeight * 0.98));
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = totalHeight;
+  const ctx = canvas.getContext("2d");
+  ctx.textBaseline = "top";
+
+  function roundedRect(x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+  function drawLines(lines, x, y, lineHeight) {
+    lines.forEach((line, index) => ctx.fillText(line, x, y + index * lineHeight));
+    return y + lines.length * lineHeight;
+  }
+  function sectionTitle(text, y, rightText) {
+    roundedRect(M, y, CW, sectionTitleHeight, 16);
+    ctx.fillStyle = INK;
+    ctx.fill();
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(M + 18, y + 14 * S, 8, sectionTitleHeight - 28 * S);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 " + fs(36) + "px " + DISPLAY;
+    ctx.textAlign = "left";
+    ctx.fillText(text, M + 42, y + 15 * S);
+    if (rightText) {
+      ctx.font = "600 " + fs(23) + "px " + BODY;
+      ctx.fillStyle = SKY;
+      ctx.textAlign = "right";
+      ctx.fillText(rightText, M + CW - 28, y + 21 * S);
+      ctx.textAlign = "left";
+    }
+    return y + sectionTitleHeight + 22 * S;
+  }
+
+  // Sfondo e testata.
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, W, totalHeight);
+  const gradient = ctx.createLinearGradient(0, 0, W, headerHeight);
+  gradient.addColorStop(0, INK);
+  gradient.addColorStop(1, INK2);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, W, headerHeight);
+  ctx.fillStyle = "#009246"; ctx.fillRect(0, 0, W / 3, 8);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(W / 3, 0, W / 3, 8);
+  ctx.fillStyle = "#ce2b37"; ctx.fillRect((W / 3) * 2, 0, W / 3, 8);
+  ctx.fillStyle = GOLD;
+  ctx.fillRect(0, headerHeight - 6, W, 6);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = GOLD;
+  ctx.font = "700 24px " + BODY;
+  ctx.fillText("FANTA CASTRONUOVO  •  EDIZIONE 2026/2027", M, 38);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 64px " + DISPLAY;
+  ctx.fillText("MERCATO SVINCOLATI", M, 72);
+  ctx.font = "700 42px " + DISPLAY;
+  ctx.fillStyle = SKY;
+  ctx.fillText("RIEPILOGO INTERESSI", M, 142);
+  const generatedLabel = new Intl.DateTimeFormat("it-IT", {
+    timeZone: "Europe/Rome", day: "2-digit", month: "long", year: "numeric",
+    hour: "2-digit", minute: "2-digit"
+  }).format(report.generatedAt);
+  ctx.font = "400 25px " + BODY;
+  ctx.fillStyle = "#dbeafe";
+  ctx.fillText("Generato il " + generatedLabel, M, 202);
+
+  // Statistiche.
+  let y = headerHeight + 26;
+  ctx.save();
+  ctx.shadowColor = "rgba(4,25,58,.14)";
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 8;
+  roundedRect(M, y, CW, statsHeight, 18);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.restore();
+  const stats = [
+    { value: String(report.totalInterests), label: "INTERESSI TOTALI" },
+    { value: String(report.followedPlayers), label: "GIOCATORI SEGUITI" },
+    { value: report.activeTeams + " / " + report.totalTeams, label: "SQUADRE ATTIVE" },
+    { value: report.marketOpen ? "APERTO" : "CHIUSO", label: "STATO MERCATO" }
+  ];
+  stats.forEach((stat, index) => {
+    const colW = CW / 4;
+    const x = M + colW * index;
+    if (index > 0) {
+      ctx.strokeStyle = LINE;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y + 22);
+      ctx.lineTo(x, y + statsHeight - 22);
+      ctx.stroke();
+    }
+    ctx.textAlign = "center";
+    ctx.fillStyle = index === 3 ? (report.marketOpen ? "#15803d" : "#b91c1c") : INK;
+    ctx.font = "700 " + (index === 3 ? 38 : 48) + "px " + DISPLAY;
+    ctx.fillText(stat.value, x + colW / 2, y + 20);
+    ctx.fillStyle = MUTED;
+    ctx.font = "700 19px " + BODY;
+    ctx.fillText(stat.label, x + colW / 2, y + 82);
+  });
+  ctx.textAlign = "left";
+  y += statsHeight + 38;
+
+  // Interessi per ruolo.
+  y = sectionTitle("INTERESSI PER RUOLO", y, report.followedPlayers + " giocatori seguiti");
+  for (const group of report.roleGroups) {
+    const colors = ROLE_COLORS[group.role];
+    roundedRect(M, y, 58 * S, 54 * S, 27 * S);
+    ctx.fillStyle = colors.main;
+    ctx.fill();
+    ctx.fillStyle = colors.text;
+    ctx.font = "700 " + fs(30) + "px " + DISPLAY;
+    ctx.textAlign = "center";
+    ctx.fillText(group.role, M + 29 * S, y + 11 * S);
+    ctx.textAlign = "left";
+    ctx.fillStyle = INK;
+    ctx.font = "700 " + fs(36) + "px " + DISPLAY;
+    ctx.fillText(group.label.toUpperCase(), M + 76 * S, y + 8 * S);
+    ctx.textAlign = "right";
+    ctx.fillStyle = MUTED;
+    ctx.font = "600 " + fs(23) + "px " + BODY;
+    ctx.fillText(group.entries.length + (group.entries.length === 1 ? " giocatore" : " giocatori") +
+      "  •  " + group.interestCount + (group.interestCount === 1 ? " interesse" : " interessi"),
+      M + CW, y + 14 * S);
+    ctx.textAlign = "left";
+    y += (54 + 14) * S;
+
+    if (!group.entries.length) {
+      roundedRect(M, y, CW, 76 * S, 16);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = LINE;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = MUTED;
+      ctx.font = "italic 400 " + fs(26) + "px " + BODY;
+      ctx.fillText("Nessun interesse", M + 30, y + 22 * S);
+      y += (76 + 12) * S;
+    }
+    for (const entry of group.entries) {
+      roundedRect(M, y, CW, entry.height, 16);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = LINE;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = colors.main;
+      ctx.fillRect(M + 2, y + 14 * S, 10, entry.height - 28 * S);
+
+      let textY = y + 22 * S;
+      ctx.fillStyle = INK;
+      ctx.font = "700 " + fs(32) + "px " + BODY;
+      textY = drawLines(entry.nameLines, M + 34, textY, 38 * S) + 5 * S;
+      ctx.fillStyle = MUTED;
+      ctx.font = "400 " + fs(25) + "px " + BODY;
+      textY = drawLines(entry.metaLines, M + 34, textY, 31 * S) + 7 * S;
+      ctx.fillStyle = "#24365a";
+      ctx.font = "400 " + fs(26) + "px " + BODY;
+      drawLines(entry.teamLines, M + 34, textY, 33 * S);
+
+      const pillW = Math.max(100, 112 * S);
+      const pillX = M + CW - pillW - 22;
+      roundedRect(pillX, y + 22 * S, pillW, 72 * S, 18);
+      ctx.fillStyle = colors.light;
+      ctx.fill();
+      ctx.textAlign = "center";
+      ctx.fillStyle = colors.dark;
+      ctx.font = "700 " + fs(38) + "px " + DISPLAY;
+      ctx.fillText(String(entry.count), pillX + pillW / 2, y + 27 * S);
+      ctx.font = "700 " + fs(16) + "px " + BODY;
+      ctx.fillText(entry.count === 1 ? "INTERESSE" : "INTERESSI", pillX + pillW / 2, y + 68 * S);
+      ctx.textAlign = "left";
+      y += entry.height + 12 * S;
+    }
+    y += 18 * S;
+  }
+
+  // Interessi per squadra.
+  y += 8 * S;
+  y = sectionTitle("INTERESSI PER SQUADRA", y, report.activeTeams + " squadre attive");
+  for (const team of report.teamGroups) {
+    roundedRect(M, y, CW, team.height, 18);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.strokeStyle = LINE;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(M + 2, y + 16 * S, 8, team.height - 32 * S);
+
+    ctx.fillStyle = INK;
+    ctx.font = "700 " + fs(32) + "px " + BODY;
+    let textY = drawLines(team.nameLines, M + 32, y + 24 * S, 38 * S) + 16 * S;
+
+    const pillW = 154;
+    const pillX = M + CW - pillW - 24;
+    roundedRect(pillX, y + 22 * S, pillW, 58 * S, 29 * S);
+    ctx.fillStyle = team.count ? "#e8eef8" : "#f1f5f9";
+    ctx.fill();
+    ctx.textAlign = "center";
+    ctx.fillStyle = team.count ? INK : MUTED;
+    ctx.font = "700 " + fs(25) + "px " + BODY;
+    ctx.fillText(team.count + (team.count === 1 ? " interesse" : " interessi"), pillX + pillW / 2, y + 37 * S);
+    ctx.textAlign = "left";
+
+    if (!team.players.length) {
+      ctx.fillStyle = MUTED;
+      ctx.font = "italic 400 " + fs(26) + "px " + BODY;
+      ctx.fillText("Nessun interesse registrato", M + 32, textY);
+    }
+    for (const player of team.players) {
+      const colors = ROLE_COLORS[player.role] || ROLE_COLORS.C;
+      ctx.beginPath();
+      ctx.arc(M + 50, textY + 17 * S, 18 * S, 0, Math.PI * 2);
+      ctx.fillStyle = colors.main;
+      ctx.fill();
+      ctx.fillStyle = colors.text;
+      ctx.font = "700 " + fs(21) + "px " + DISPLAY;
+      ctx.textAlign = "center";
+      ctx.fillText(player.role || "?", M + 50, textY + 6 * S);
+      ctx.textAlign = "left";
+      ctx.fillStyle = INK;
+      ctx.font = "600 " + fs(27) + "px " + BODY;
+      drawLines(player._imageLines, M + 84, textY, 34 * S);
+      textY += player._imageHeight;
+    }
+    y += team.height + 16 * S;
+  }
+
+  // Nota finale.
+  y += 8 * S;
+  roundedRect(M, y, CW, footerHeight, 18);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  ctx.fillStyle = GOLD;
+  ctx.font = "700 " + fs(24) + "px " + BODY;
+  ctx.fillText("NOTA", M + 32, y + 22 * S);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "400 " + fs(26) + "px " + BODY;
+  drawLines(footerLines, M + 32, y + 56 * S, 34 * S);
+
+  return canvas;
+}
+
+function interestsImageFilename(date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(date || new Date());
+  const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return "fanta-castronuovo-interessi-" + value.year + "-" + value.month + "-" + value.day + ".png";
+}
+
+async function downloadInterestsImage(button) {
+  if (state.downloadingImage) return;
+  if (!sb) { toast("Supabase non è configurato: impossibile generare l’immagine.", "error"); return; }
+  state.downloadingImage = true;
+  const buttons = $$(".btn-download-image");
+  const originalLabels = buttons.map((btn) => btn.textContent);
+  buttons.forEach((btn) => {
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    btn.textContent = "Generazione immagine…";
+  });
+  try {
+    await loadAll();
+    const canvas = createInterestsImageCanvas();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("Generazione PNG non riuscita.");
+    const url = URL.createObjectURL(blob);
+    const filename = interestsImageFilename(new Date());
+    const link = document.createElement("a");
+    if ("download" in link) {
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast("Immagine interessi generata: " + filename, "success");
+    } else {
+      const opened = window.open(url, "_blank");
+      if (!opened) throw new Error("Download bloccato dal browser: consenti le finestre popup e riprova.");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      toast("Immagine aperta in una nuova scheda: salvala da lì.", "success");
+    }
+  } catch (error) {
+    toast(friendlyError(error, "Generazione immagine non riuscita. Riprova."), "error");
+  } finally {
+    buttons.forEach((btn, index) => {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+      btn.textContent = originalLabels[index];
+    });
+    state.downloadingImage = false;
+  }
+}
+window.FantaInterestsImage = {
+  createCanvas: createInterestsImageCanvas,
+  buildData: buildInterestsImageData,
+  download: downloadInterestsImage
+};
+
+
 /* ---------- Admin: giocatori ---------- */
 function resetPlayerForm() {
   $("#player-form").reset();
@@ -694,6 +1165,7 @@ async function teamAction(action, profileId) {
 function bindEvents() {
   on("#login-form", "submit", handleLogin);
   on("#logout-button", "click", handleLogout);
+  $$(".btn-download-image").forEach((btn) => btn.addEventListener("click", () => downloadInterestsImage(btn)));
   $$(".nav-item").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.view)));
   $$("[data-goto]").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.goto)));
   on("#player-search", "input", (e) => { state.search = e.target.value; renderPlayers(); });
