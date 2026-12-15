@@ -17,7 +17,7 @@ const state = {
   auctions: [], auctionParticipants: [], auctionPresence: [], auctionBids: [], auctionEvents: [],
   auctionsAvailable: false, selectedAuctionId: new URLSearchParams(window.location.search).get("asta"),
   auctionBusy: false, auctionServerOffsetMs: 0, auctionHeartbeatTimer: null, auctionClockTimer: null,
-  auctionScheduleSignature: ""
+  auctionScheduleSignature: "", lastAuctionPollLoad: 0
 };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -452,8 +452,10 @@ function subscribeRealtime() {
   if (isSuperAdmin()) tables.push("activity_logs");
   if (state.rostersAvailable) tables.push("roster_players", "team_credits");
   if (state.factorsAvailable) tables.push("roster_player_factors", "player_availability");
-  if (state.auctionsAvailable) tables.push("auctions", "auction_participants",
-    "auction_presence", "auction_bids", "auction_events");
+  if (state.auctionsAvailable) {
+    tables.push("auctions", "auction_participants");
+    if (PAGE === "auctions") tables.push("auction_presence", "auction_bids", "auction_events");
+  }
   tables.forEach((table) => {
     channel = channel.on("postgres_changes",
       { event: "*", schema: "public", table }, scheduleReload);
@@ -3167,10 +3169,12 @@ async function auctionHeartbeat() {
       state.auctionServerOffsetMs = new Date(data.server_now).getTime() - Date.now();
     }
     const next = data && data.auction;
-    if (!canHeartbeat || !next || next.status !== auction.status ||
+    if ((!canHeartbeat && Date.now() - state.lastAuctionPollLoad > 15000) ||
+        (canHeartbeat && (!next || next.status !== auction.status ||
         next.current_bid !== auction.current_bid ||
         next.bid_deadline_at !== auction.bid_deadline_at ||
-        next.leader_profile_id !== auction.leader_profile_id) {
+        next.leader_profile_id !== auction.leader_profile_id))) {
+      state.lastAuctionPollLoad = Date.now();
       await loadAll();
     } else {
       updateAuctionClock();
