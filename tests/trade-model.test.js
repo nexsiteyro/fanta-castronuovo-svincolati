@@ -106,4 +106,34 @@ ok(candidates.some((c) => c.name === "StopBreve" && c.label === "Non svendere"),
   "stop breve: non svendere");
 ok(!candidates.some((c) => c.name === "Economico"), "giocatore economico escluso dai consigli");
 
+// Indice personale + miglior undici
+const strongPlayer = model.playerSchierabilita({ name: "Titolare", role: "A",
+  factor: { mp: 15, starts: 15, minutes: 1300, goals: 8, assists: 3, yellow: 1, red: 0, next_ease: 0 },
+  availability: { status: "ok", risk_level: "basso" } });
+ok(strongPlayer.index >= 75 && strongPlayer.semaphore === "verde", "titolare forte: indice personale verde");
+const outPlayer = model.playerSchierabilita({ name: "Fuori", role: "A",
+  factor: { mp: 15, starts: 15, minutes: 1300, goals: 8, assists: 3, yellow: 1, red: 0 },
+  availability: { status: "out", risk_level: "alto" } });
+ok(outPlayer.index < 50 && outPlayer.semaphore === "rosso", "indisponibile: indice personale rosso");
+const mkPlayer = (name, role, starts, status) => ({ name, role,
+  factor: { mp: 15, starts, minutes: starts * 85, goals: role === "A" ? 4 : 1, assists: 1,
+    yellow: 1, red: 0, clean_sheets: 5, saves: 40, goals_against: 12, next_ease: 0 },
+  availability: { status: status || "ok", risk_level: "basso" } });
+const squad = [mkPlayer("P1","P",15), mkPlayer("P2","P",2),
+  ...[1,2,3,4,5,6,7,8].map((i) => mkPlayer("D"+i,"D", i === 1 ? 15 : 10, i === 1 ? "out" : "ok")),
+  ...[1,2,3,4,5,6,7,8].map((i) => mkPlayer("C"+i,"C",12)),
+  ...[1,2,3,4,5,6].map((i) => mkPlayer("A"+i,"A",12))];
+const best = model.bestLineup(squad);
+ok(best.xi.length === 11, "miglior undici: 11 giocatori");
+ok(!best.xi.some((x) => x.player.name === "D1"), "miglior undici: indisponibile evitato con alternative");
+ok(best.xi.filter((x) => x.role === "P").length === 1, "miglior undici: 1 portiere");
+
+// Conguaglio cappato ai crediti disponibili (attuali + 100 gennaio)
+const capped = model.creditAdjustment({ theoretical: 38, available: 120, alreadyGives: 0, alreadyReceives: 0 });
+ok(capped.feasible && capped.payable === 38 && capped.residualAfter === 82, "conguaglio pagabile entro disponibilita'");
+const short = model.creditAdjustment({ theoretical: 38, available: 110, alreadyGives: 90, alreadyReceives: 0 });
+ok(!short.feasible && short.payable === 20 && short.shortfall === 18, "conguaglio cappato: massimo pagabile e sbilancio");
+const unknown = model.creditAdjustment({ theoretical: 38, available: null });
+ok(!unknown.known && unknown.payable === 38, "crediti non caricati: conguaglio solo teorico");
+
 console.log("\n" + n + " test superati");

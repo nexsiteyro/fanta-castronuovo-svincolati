@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="FANTA CASTRONUOVO - Probabili e indice di schierabilita privato">
+  <meta name="description" content="FANTA CASTRONUOVO - Probabili: indice di schierabilita per giocatore e miglior undici consigliato, privati">
   <title>FANTA CASTRONUOVO | Probabili</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO/main/assets/img/logo.png">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body data-page="lineup">
   <div id="app-view" hidden>
@@ -45,30 +45,31 @@
       <section id="view-lineup" class="view">
         <div class="section-heading">
           <div>
-            <h2>Probabili e indice di schierabilità</h2>
-            <p><strong>Privato</strong>: vedi solo la tua rosa e il tuo indice per la prossima giornata. Nessuna squadra può vedere indici o probabili delle altre.</p>
+            <h2>Probabili: indice per giocatore</h2>
+            <p><strong>Privato</strong>: ogni giocatore della tua rosa ha il suo indice 0–100 con semaforo. Sotto trovi il miglior undici consigliato. Nessuna squadra vede rosa, indici o undici delle altre.</p>
           </div>
         </div>
         <div id="lineup-admin-team" class="card" hidden>
           <label for="lineup-team-select">Vista gestione Super Admin: squadra</label>
           <select id="lineup-team-select"></select>
         </div>
-        <article class="card lineup-index-card">
-          <div class="lineup-index-main">
-            <div id="lineup-index-value" class="lineup-index-value">—</div>
-            <div>
-              <h3 id="lineup-index-label">Indice di schierabilità</h3>
-              <p id="lineup-index-note" class="muted">Caricamento…</p>
-              <p class="muted">Semaforo: <span class="semaphore is-rosso"></span> rosso &lt;50 · <span class="semaphore is-giallo"></span> giallo 50–74 · <span class="semaphore is-verde"></span> verde 75–100. Indice = miglior undici schierabile (moduli reali): 75% probabilità titolare + 25% rendimento stagionale.</p>
-            </div>
-          </div>
+        <article class="card">
+          <p class="muted" style="margin:0">Semaforo per giocatore: <span class="semaphore is-rosso"></span> rosso &lt;50 · <span class="semaphore is-giallo"></span> giallo 50–74 · <span class="semaphore is-verde"></span> verde 75–100. Lista per ruolo, dal più schierabile.</p>
           <div id="lineup-counts" class="chip-list"></div>
         </article>
         <div id="lineup-groups"></div>
-        <article class="card">
-          <h3>Fonte e metodo</h3>
-          <p><strong>Stima derivata nel portale</strong> da titolarità/minuti stagionali osservati e disponibilità, con eventuali correzioni manuali del Super Admin dai probabili ufficiali. La percentuale titolare e l’indice non sono dati Fantacalcio.it importati. Per le probabili formazioni ufficiali consulta <a href="https://www.fantacalcio.it/probabili-formazioni-serie-a" target="_blank" rel="noopener">Probabili formazioni Serie A — Fantacalcio.it</a>: i contenuti Fantacalcio.it non sono copiati né importati automaticamente, per termini d'uso. <span id="lineup-updated"></span></p>
+        <article class="card lineup-best-card">
+          <h3>Miglior undici consigliato</h3>
+          <p class="muted" id="lineup-best-note">Caricamento…</p>
+          <div id="lineup-best"></div>
+          <div id="lineup-best-risks"></div>
+          <h4>Prime alternative in panchina</h4>
+          <div id="lineup-alternatives"></div>
         </article>
+        <details class="card trade-details">
+          <summary>Perché? Dettagli e fonti</summary>
+          <p><strong>Indice personale 0–100</strong> = 75% probabilità titolare + 25% rendimento stagionale. La probabilità è una <strong>stima derivata nel portale</strong> da titolarità/minuti stagionali osservati e disponibilità, con eventuali correzioni manuali del Super Admin dai probabili ufficiali. Non è un dato Fantacalcio.it importato. Per le probabili formazioni ufficiali consulta <a href="https://www.fantacalcio.it/probabili-formazioni-serie-a" target="_blank" rel="noopener">Probabili formazioni Serie A — Fantacalcio.it</a>: i contenuti Fantacalcio.it non sono copiati né importati automaticamente, per termini d'uso. <span id="lineup-updated"></span></p>
+        </details>
         <article class="card" id="lineup-editor" hidden>
           <h3>Editor probabili (Super Admin)</h3>
           <p class="muted">Imposta lo stato da probabili ufficiali/ballottaggi: vale solo per la prossima giornata e resta privato per la squadra proprietaria.</p>
@@ -106,7 +107,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="config.js?v=4"></script>
   <script src="supabase.js?v=4"></script>
-  <script src="trade-model.js?v=3"></script>
-  <script src="script.js?v=9"></script>
+  <script src="trade-model.js?v=4"></script>
+  <script src="script.js?v=10"></script>
 </body>
 </html>

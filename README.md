@@ -313,6 +313,15 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   numeri e pulsante "Valuta scambio" che precompila il lato "dai".
   Etichette prudenti "Valuta uno scambio", "Da monitorare" e
   "Non svendere" per stop brevi, pochi dati o valore residuo buono.
+  Crediti: disponibili effettivi = attuali dichiarati da ste il
+  15/12/2026 + 100 gennaio (ACD 132, AL-NASK 120, BORGO 155,
+  BULFARO 202, CAZZ 159, FC MANCA 132, LUKANIA 182, MESSI MALEN 115).
+  Il conguaglio consigliato è cappato alla disponibilità di chi paga
+  (schema `supabase/crediti-scambi.sql`): se il pareggio teorico la
+  supera, mostra massimo pagabile e sbilancio residuo. Privacy
+  prudente: squadra vede i propri crediti esatti e residuo dopo lo
+  scambio; dell'avversaria solo fattibilità/massimo necessario via
+  RPC; Super Admin vede tutto.
   Provenienza: dati osservati (presenze, titolarità, minuti,
   gol/assist o clean sheet/parate, cartellini) da dataset pubblico
   Kaggle; calendario openfootball CC0; disponibilità/rischio da
@@ -325,11 +334,14 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   `trade-factors-sync` in streaming sul solo file Kaggle light;
   cron automatico non attivo perché richiederebbe una credenziale
   di servizio per la chiamata schedulata.
-- Probabili e indice di schierabilità PRIVATO (`probabili.html`):
-  ogni squadra vede solo la propria rosa e il proprio indice 0–100
-  (semaforo rosso <50, giallo 50–74, verde ≥75) per la prossima
-  giornata; nessuna classifica pubblica. Probabilità titolare e
-  indice sono stime derivate nel portale da titolarità/minuti
+- Probabili PRIVATO (`probabili.html`): ogni squadra vede solo la
+  propria rosa, con indice di schierabilità 0–100 PER OGNI SINGOLO
+  GIOCATORE (semaforo rosso <50, giallo 50–74, verde ≥75; 75%
+  probabilità titolare + 25% rendimento), lista per ruolo ordinata
+  per indice e, sotto, "Miglior undici consigliato" con modulo reale,
+  rischi/ballottaggi e prime alternative. Nessun indice generale di
+  rosa protagonista, nessuna classifica pubblica. Probabilità titolare
+  e indice personale sono stime derivate nel portale da titolarità/minuti
   stagionali osservati + disponibilità, con correzioni manuali Super
   Admin (titolare/ballottaggio/panchina/indisponibile) dai probabili
   ufficiali https://www.fantacalcio.it/probabili-formazioni-serie-a

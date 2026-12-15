@@ -10,7 +10,7 @@ const state = {
   roleFilter: "ALL", search: "", sort: "name",
   modalPlayerId: null, realtimeChannel: null, reloadTimer: null,
   confirmResolve: null, promptResolve: null, busy: false,
-  rosterPlayers: [], teamCredits: [], rostersAvailable: false,
+  rosterPlayers: [], teamCredits: [], creditFeasibility: {}, rostersAvailable: false,
   tradeFactors: [], tradeAvailability: [], factorsAvailable: false, lastSync: null, lineupStatus: [],
   tradeInitialized: false, lastTradeResult: null
 };
@@ -973,9 +973,16 @@ function rosterForTeam(profileId) {
     .sort((a, b) => (order[a.role] - order[b.role]) ||
       String(a.name).localeCompare(String(b.name), "it"));
 }
+function creditRowFor(profileId) {
+  return state.teamCredits.find((c) => c.profile_id === profileId) || null;
+}
 function residualCreditsFor(profileId) {
-  const row = state.teamCredits.find((c) => c.profile_id === profileId);
-  return row ? Number(row.credits) : null;
+  const row = creditRowFor(profileId);
+  if (!row) return null;
+  if (row.current_credits !== null && row.current_credits !== undefined) {
+    return Number(row.current_credits) + Number(row.january_bonus ?? 100);
+  }
+  return Number(row.credits);
 }
 function formatTradeValue(value) {
   const n = Number(value);
@@ -1360,21 +1367,77 @@ function updateTradeRowDetails() {
     });
   });
 }
-function renderTradeResidual(side, result) {
+function renderTradeResidual(side, result, adjustment) {
   const el = $("#trade-residual-" + side);
   if (!el) return;
+  if (!isSuperAdmin() && side !== "a") { el.hidden = true; return; }
   const profileId = side === "a" ? result.aId : result.bId;
-  const residual = residualCreditsFor(profileId);
-  if (residual === null || !Number.isFinite(residual)) { el.hidden = true; return; }
-  /* Chi riceve crediti li incassa; chi li cede li scala dai residui. */
-  const after = side === "a"
-    ? residual - result.bCredits + result.aCredits
-    : residual - result.aCredits + result.bCredits;
+  const available = residualCreditsFor(profileId);
+  if (available === null || !Number.isFinite(available)) {
+    el.hidden = side !== "a";
+    if (side === "a") {
+      el.className = "trade-residual";
+      el.textContent = isSuperAdmin()
+        ? "Crediti disponibili non ancora caricati: il conguaglio resta teorico."
+        : "I tuoi crediti disponibili non sono ancora caricati (attuali + 100 di gennaio): il conguaglio resta teorico.";
+    }
+    return;
+  }
+  const row = creditRowFor(profileId);
+  let after = side === "a"
+    ? available - result.bCredits + result.aCredits
+    : available - result.aCredits + result.bCredits;
+  if (adjustment && adjustment.known && result.conguaglioTo) {
+    const payerSide = result.conguaglioTo === "A" ? "b" : "a";
+    if (side === payerSide) after -= adjustment.payable;
+    else after += adjustment.payable;
+  }
   el.hidden = false;
   el.className = "trade-residual" + (after < 0 ? " is-warning" : "");
-  el.textContent = "Crediti residui noti: " + formatTradeValue(residual) +
-    " · dopo lo scambio: " + formatTradeValue(after) +
-    (after < 0 ? " — attenzione, supererebbe i crediti residui noti." : ".");
+  el.textContent = (isSuperAdmin() ? "Crediti disponibili " : "Tuoi crediti disponibili ") +
+    formatTradeValue(available) +
+    (row && row.current_credits !== null && row.current_credits !== undefined
+      ? " (attuali " + formatTradeValue(row.current_credits) + " + " +
+        formatTradeValue(row.january_bonus ?? 100) + " gennaio)"
+      : "") +
+    " · residuo dopo lo scambio: " + formatTradeValue(after) +
+    (after < 0 ? " — non fattibile con i crediti disponibili." : ".");
+}
+async function ensureCreditFeasibility(result) {
+  if (!result.conguaglio || !result.conguaglioTo || isSuperAdmin()) return;
+  if (result.conguaglioTo !== "A") return; // paga l'avversaria
+  const key = result.bId + ":" + result.conguaglio + ":" + result.aCredits + ":" + result.bCredits;
+  if (state.creditFeasibility[key]) return;
+  state.creditFeasibility[key] = { pending: true };
+  try {
+    const { data, error } = await sb.rpc("trade_credit_feasibility", {
+      p_payer: result.bId, p_needed: result.conguaglio,
+      p_already_gives: result.aCredits, p_already_receives: result.bCredits
+    });
+    state.creditFeasibility[key] = error ? { known: false } : (data || { known: false });
+  } catch { state.creditFeasibility[key] = { known: false }; }
+  updateTradeResult();
+}
+function conguaglioAdjustment(result) {
+  const model = window.FantaTradeModel;
+  if (!result.conguaglio || !result.conguaglioTo || !model) return null;
+  const payerId = result.conguaglioTo === "A" ? result.bId : result.aId;
+  const alreadyGives = result.conguaglioTo === "A" ? result.aCredits : result.bCredits;
+  const alreadyReceives = result.conguaglioTo === "A" ? result.bCredits : result.aCredits;
+  const available = residualCreditsFor(payerId);
+  if (available !== null && Number.isFinite(available)) {
+    return model.creditAdjustment({ theoretical: result.conguaglio,
+      available, alreadyGives, alreadyReceives });
+  }
+  const key = result.bId + ":" + result.conguaglio + ":" + result.aCredits + ":" + result.bCredits;
+  const feas = state.creditFeasibility[key];
+  if (feas && feas.known) {
+    return { known: true, theoretical: result.conguaglio,
+      payable: Number(feas.max_payable || 0),
+      shortfall: Number(feas.shortfall || 0),
+      feasible: Boolean(feas.feasible), residualAfter: null };
+  }
+  return model.creditAdjustment({ theoretical: result.conguaglio, available: null });
 }
 function tradeDataUpdatedAt() {
   const dates = state.tradeFactors.map((f) => f.updated_at).filter(Boolean).sort();
@@ -1490,8 +1553,10 @@ function updateTradeResult() {
   $("#trade-share-b").textContent = formatShare(result.bShare);
   $("#trade-balance-a").style.width = result.aShare + "%";
   $("#trade-balance-b").style.width = result.bShare + "%";
-  renderTradeResidual("a", result);
-  renderTradeResidual("b", result);
+  const adjustment = conguaglioAdjustment(result);
+  renderTradeResidual("a", result, adjustment);
+  renderTradeResidual("b", result, adjustment);
+  ensureCreditFeasibility(result);
 
   const breakdown = $("#trade-breakdown");
   if (breakdown) {
@@ -1521,17 +1586,24 @@ function updateTradeResult() {
   pill.className = "trade-verdict-pill is-" + result.category;
   verdict.textContent = simpleVerdict + ".";
   if (result.conguaglio > 0 && result.conguaglioTo) {
-    if (isSuperAdmin()) {
-      const toName = result.conguaglioTo === "A" ? aName : bName;
-      const fromName = result.conguaglioTo === "A" ? bName : aName;
-      conguaglio.textContent = "Conguaglio consigliato: " + fromName +
-        " aggiunge " + result.conguaglio + " crediti a " + toName + ".";
-    } else if (result.conguaglioTo === "A") {
-      conguaglio.textContent = "Conguaglio consigliato: " + bName +
-        " ti aggiunge " + result.conguaglio + " crediti.";
+    const payerName = result.conguaglioTo === "A" ? bName : aName;
+    const receiverName = result.conguaglioTo === "A" ? aName : bName;
+    if (adjustment && adjustment.known && !adjustment.feasible) {
+      conguaglio.textContent = "Conguaglio massimo pagabile: " + adjustment.payable +
+        " crediti da " + payerName + " a " + receiverName +
+        ". Con i crediti disponibili non si pareggia del tutto: resta sbilanciato di " +
+        adjustment.shortfall + " crediti.";
+    } else if (adjustment && adjustment.known) {
+      conguaglio.textContent = isSuperAdmin()
+        ? "Conguaglio consigliato: " + payerName + " aggiunge " + adjustment.payable +
+          " crediti a " + receiverName + " (pagabile)."
+        : result.conguaglioTo === "A"
+          ? "Conguaglio consigliato: " + bName + " ti aggiunge " + adjustment.payable + " crediti (pagabile)."
+          : "Conguaglio consigliato: aggiungi " + adjustment.payable + " crediti a " + bName + " (pagabile).";
     } else {
-      conguaglio.textContent = "Conguaglio consigliato: aggiungi " +
-        result.conguaglio + " crediti a " + bName + ".";
+      conguaglio.textContent = "Conguaglio teorico: " + result.conguaglio +
+        " crediti da " + payerName + " a " + receiverName +
+        ". Crediti disponibili non ancora caricati (attuali + 100 di gennaio): pagabilità da verificare.";
     }
   } else {
     conguaglio.textContent = "Nessun conguaglio necessario.";
@@ -1573,13 +1645,21 @@ function tradeSummaryText(result) {
     "Totale ricevuto: " + formatTradeValue(result.bTotal) +
       " (" + formatShare(result.bShare) + ")",
     "",
-    "Verdetto: " + result.verdict + ".",
-    result.conguaglio > 0 && result.conguaglioTo
-      ? "Conguaglio consigliato: " +
-        (result.conguaglioTo === "A" ? result.bName : result.aName) +
-        " aggiunge " + result.conguaglio + " crediti a favore di " +
-        (result.conguaglioTo === "A" ? result.aName : result.bName) + "."
-      : "Nessun conguaglio necessario.",
+    "Verdetto: " + simpleTradeVerdict(result) + ".",
+    (() => {
+      const adj = conguaglioAdjustment(result);
+      if (!result.conguaglio || !result.conguaglioTo) return "Nessun conguaglio necessario.";
+      const payer = result.conguaglioTo === "A" ? result.bName : result.aName;
+      const receiver = result.conguaglioTo === "A" ? result.aName : result.bName;
+      if (adj && adj.known && !adj.feasible) {
+        return "Conguaglio massimo pagabile: " + adj.payable + " crediti da " + payer +
+          " a " + receiver + "; resta sbilanciato di " + adj.shortfall + " crediti.";
+      }
+      if (adj && adj.known) return "Conguaglio consigliato pagabile: " + payer +
+        " aggiunge " + adj.payable + " crediti a " + receiver + ".";
+      return "Conguaglio teorico: " + result.conguaglio + " crediti da " + payer +
+        " a " + receiver + " (crediti disponibili da caricare: attuali + 100 gennaio).";
+    })(),
     "",
     "Valutazione orientativa e non vincolante: costo acquisto, rendimento stagionale, minuti attesi, disponibilita'/rischio infortuni e calendario residuo. Forma breve e prossime partite pesano poco."
   ].join("\n");
@@ -1707,9 +1787,21 @@ function lineupOverrideFor(player) {
   const row = state.lineupStatus.find((r) => r.player_key === key);
   return row ? row.status : null;
 }
+function lineupPlayerRow(x, roster) {
+  const pl = roster.find((r) => r.name === x.player.name);
+  const f = factorForPlayer(pl);
+  const stateLabel = { titolare: "Titolare probabile", ballottaggio: "Ballottaggio",
+    panchina: "Panchina", indisponibile: "Indisponibile" }[x.category];
+  return '<div class="lineup-player"><div><strong>' + escapeHtml(pl.name) + "</strong> " +
+    '<span class="role-badge role-badge-small role-' + escapeHtml(pl.role) + '">' + escapeHtml(pl.role) + "</span> " +
+    escapeHtml((f && f.club) || "") +
+    "<br><small>" + escapeHtml(stateLabel) + " · " + escapeHtml(x.reason) + "</small>" +
+    (f && f.next_fixtures ? "<br><small>Prossima: " + escapeHtml(f.next_fixtures.split(";")[0]) + "</small>" : "") +
+    '</div><span class="lineup-player-index is-' + x.semaphore + '">' + x.index + "</span></div>";
+}
 function renderProbabili() {
-  const valueEl = $("#lineup-index-value");
-  if (!valueEl || !state.profile) return;
+  const groupsEl = $("#lineup-groups");
+  if (!groupsEl || !state.profile) return;
   const model = window.FantaTradeModel;
   const adminBox = $("#lineup-admin-team");
   const editor = $("#lineup-editor");
@@ -1740,52 +1832,48 @@ function renderProbabili() {
   }
   const roster = rosterForTeam(teamId);
   if (!roster.length || !model) {
-    valueEl.textContent = "—";
-    $("#lineup-index-note").textContent = "Rosa non ancora caricata.";
-    $("#lineup-groups").innerHTML = "";
+    groupsEl.innerHTML = '<article class="card"><p class="muted">Rosa non ancora caricata.</p></article>';
     return;
   }
   const inputs = roster.map((pl) => ({
     name: pl.name, role: pl.role, factor: factorForPlayer(pl),
     availability: availabilityForPlayer(pl), override: lineupOverrideFor(pl)
   }));
-  const result = model.schierabilitaIndex(inputs);
-  valueEl.textContent = result.index;
-  valueEl.className = "lineup-index-value is-" + result.semaphore;
-  $("#lineup-index-label").textContent =
-    "Indice di schierabilità — " + teamNameById(teamId) + " (" + result.semaphore + ")";
-  $("#lineup-index-note").textContent =
-    "Miglior modulo stimato " + result.module + " · " +
-    result.counts.titolare + " probabili titolari, " + result.counts.ballottaggio +
-    " ballottaggi, " + result.counts.panchina + " panchina, " +
-    result.counts.indisponibile + " indisponibili/squalificati nella rosa.";
+  const best = model.bestLineup(inputs);
+  const counts = { titolare: 0, ballottaggio: 0, panchina: 0, indisponibile: 0 };
+  best.scored.forEach((x) => { counts[x.category]++; });
   $("#lineup-counts").innerHTML =
-    ["titolare", "ballottaggio", "panchina", "indisponibile"].map((c) =>
-      '<span class="chip">' + c + ": " + result.counts[c] + "</span>").join("");
-  const labels = { titolare: "Probabili titolari", ballottaggio: "Ballottaggi",
-    panchina: "Panchina", indisponibile: "Indisponibili / squalificati" };
-  $("#lineup-groups").innerHTML =
-    ["titolare", "ballottaggio", "panchina", "indisponibile"].map((cat) => {
-      const rows = result.scored.filter((x) => x.category === cat)
-        .sort((a, b) => b.prob - a.prob);
-      if (!rows.length) return "";
-      return '<article class="card lineup-group"><h3>' + labels[cat] + " (" + rows.length + ")</h3>" +
-        rows.map((x) => {
-          const pl = roster.find((r) => r.name === x.player.name);
-          const f = factorForPlayer(pl); const av = availabilityForPlayer(pl);
-          const badge = statusBadgeText(av);
-          return '<div class="lineup-player"><div><strong>' + escapeHtml(pl.name) + "</strong> " +
-            '<span class="role-badge role-badge-small role-' + escapeHtml(pl.role) + '">' + escapeHtml(pl.role) + "</span> " +
-            escapeHtml((f && f.club) || "") +
-            (badge ? ' <span class="status-badge is-' + escapeHtml(av.status) + '">' + escapeHtml(badge) + "</span>" : "") +
-            (av && av.risk_level === "alto" ? ' <span class="status-badge is-out">RISCHIO INFORTUNI ALTO</span>' : "") +
-            (f && f.next_fixtures ? "<br><small>Prossima: " + escapeHtml(f.next_fixtures.split(";")[0]) + "</small>" : "") +
-            "<br><small>" + (lineupOverrideFor(pl)
-              ? "Stato corretto dal Super Admin dai probabili ufficiali"
-              : "Probabilità stimata nel portale da minuti/titolarità e disponibilità") + "</small>" +
-            '</div><span class="interest-count">' + Math.round(x.prob * 100) + "% titolare</span></div>";
-        }).join("") + "</article>";
-    }).join("");
+    [["titolare", "titolari probabili"], ["ballottaggio", "ballottaggi"],
+     ["panchina", "panchina"], ["indisponibile", "indisponibili"]]
+      .map(([c, label]) => '<span class="chip">' + counts[c] + " " + label + "</span>").join("");
+  const roleLabels = { P: "Portieri", D: "Difensori", C: "Centrocampisti", A: "Attaccanti" };
+  groupsEl.innerHTML = ["P", "D", "C", "A"].map((role) => {
+    const rows = best.scored.filter((x) => x.role === role)
+      .sort((a, b) => b.index - a.index);
+    return '<article class="card lineup-group"><h3>' + roleLabels[role] +
+      " (" + rows.length + ")</h3>" +
+      rows.map((x) => lineupPlayerRow(x, roster)).join("") + "</article>";
+  }).join("");
+  $("#lineup-best-note").textContent = "Modulo " + best.module + " · " +
+    teamNameById(teamId) + " · scelti per indice personale, indisponibili evitati se ci sono alternative.";
+  $("#lineup-best").innerHTML = ["P", "D", "C", "A"].map((role) => {
+    const rows = best.xi.filter((x) => x.role === role)
+      .sort((a, b) => b.index - a.index);
+    return "<h4>" + roleLabels[role] + "</h4>" +
+      rows.map((x) => lineupPlayerRow(x, roster)).join("");
+  }).join("");
+  $("#lineup-best-risks").innerHTML = best.risks.length
+    ? '<p class="alert alert-warning">Rischi nell\'undici: ' +
+      best.risks.map((x) => escapeHtml(x.player.name) + " (" + x.index + ", " +
+        escapeHtml(x.category) + ")").join(", ") + ".</p>"
+    : '<p class="muted">Nessun rischio evidente nell\'undici consigliato.</p>';
+  $("#lineup-alternatives").innerHTML = ["P", "D", "C", "A"].map((role) => {
+    const rows = best.alternatives[role] || [];
+    if (!rows.length) return "";
+    return "<p><strong>" + role + ":</strong> " + rows.map((x) =>
+      escapeHtml(x.player.name) + ' <span class="lineup-player-index is-' +
+      x.semaphore + '">' + x.index + "</span>").join(" · ") + "</p>";
+  }).join("");
   const dates = state.lineupStatus.map((r) => r.updated_at).filter(Boolean).sort();
   const updated = tradeDataUpdatedAt();
   $("#lineup-updated").textContent =
@@ -1936,7 +2024,7 @@ function renderRosterAdmin() {
     return '<div class="compact-row"><div><strong>' + escapeHtml(team.team_name) +
       "</strong><br><small>" + escapeHtml(byRole) + "</small></div>" +
       '<span class="interest-count">' + roster.length + " giocatori" +
-      (residual !== null ? " · " + escapeHtml(formatTradeValue(residual)) + " crediti residui" : "") +
+      (residual !== null ? " · " + escapeHtml(formatTradeValue(residual)) + " crediti disponibili (attuali + 100)" : "") +
       "</span></div>";
   }).join("");
 }
@@ -1962,8 +2050,8 @@ async function handleRosterCsvImport(event) {
       "Importi " + rows.length + " giocatori di " + teamsCount +
       " squadre, sostituendo integralmente le rose attuali." +
       (credits.length
-        ? " Verranno aggiornati anche i crediti residui di " + credits.length + " squadre."
-        : " La colonna crediti residui manca: quelli già salvati restano invariati."),
+        ? " Verranno aggiornati anche i crediti attuali dichiarati di " + credits.length + " squadre (disponibili = attuali + 100 gennaio)."
+        : " La colonna crediti attuali manca: quelli già salvati restano invariati."),
       "Importa rose");
     if (!ok) {
       report.className = "alert alert-warning";

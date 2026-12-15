@@ -187,6 +187,101 @@
       module: best.module, xi: best.xi, scored: scored, counts: counts };
   }
 
+
+  /* Indice personale 0-100 per singolo giocatore della propria rosa.
+     75% probabilita' titolare + 25% rendimento stagionale.
+     Semaforo: rosso <50, giallo 50-74, verde >=75. */
+  function playerSchierabilita(input) {
+    var prob = starterProbability(input);
+    var perf = input.factor ? performanceIndex(input.role, input.factor).index : 0.3;
+    var index = Math.round(clamp(0.75 * prob + 0.25 * perf, 0, 1) * 100);
+    var category = lineupCategory(prob);
+    var av = input.availability || (input.factor && input.factor.availability) || null;
+    var f = input.factor || null;
+    var reason;
+    if (category === "indisponibile") {
+      reason = av && av.status === "squalificato" ? "Squalificato: non schierabile."
+        : "Indisponibile: non schierabile.";
+    } else if (category === "ballottaggio") {
+      reason = "Ballottaggio: titolarita' incerta.";
+    } else if (category === "panchina") {
+      reason = "Panchina probabile: pochi minuti attesi.";
+    } else if (av && av.risk_level === "alto") {
+      reason = "Titolare probabile, ma rischio infortuni alto.";
+    } else if (f && Number(f.next_ease || 0) < -0.35) {
+      reason = "Titolare probabile, avversario difficile.";
+    } else if (f && Number(f.next_ease || 0) > 0.35) {
+      reason = "Titolare probabile, avversario favorevole.";
+    } else {
+      reason = "Titolare probabile e minuti solidi.";
+    }
+    return {
+      player: input, role: input.role, prob: prob, perf: perf,
+      index: index, category: category, reason: reason,
+      semaphore: index >= 75 ? "verde" : index >= 50 ? "giallo" : "rosso"
+    };
+  }
+
+  /* Miglior undici consigliato: moduli reali, indisponibili evitati se
+     esistono alternative nello stesso ruolo. */
+  function bestLineup(players) {
+    var scored = (players || []).map(playerSchierabilita);
+    var modules = [[3,4,3],[3,5,2],[4,3,3],[4,4,2],[4,5,1],[5,3,2],[5,4,1]];
+    var rank = function (x) {
+      return (x.category === "indisponibile" ? -1000 : 0) + x.index;
+    };
+    var best = null;
+    modules.forEach(function (mod) {
+      var need = { P: 1, D: mod[0], C: mod[1], A: mod[2] };
+      var xi = [];
+      ["P","D","C","A"].forEach(function (role) {
+        var pool = scored.filter(function (x) { return x.role === role; })
+          .sort(function (a, b) { return rank(b) - rank(a); });
+        xi = xi.concat(pool.slice(0, need[role]));
+      });
+      var total = xi.reduce(function (sum, x) { return sum + rank(x); }, 0);
+      if (!best || total > best.total) {
+        best = { module: mod.join("-"), xi: xi, total: total };
+      }
+    });
+    var xiNames = {};
+    best.xi.forEach(function (x) { xiNames[x.player.name] = true; });
+    var alternatives = {};
+    ["P","D","C","A"].forEach(function (role) {
+      alternatives[role] = scored
+        .filter(function (x) { return x.role === role && !xiNames[x.player.name]; })
+        .sort(function (a, b) { return rank(b) - rank(a); })
+        .slice(0, 2);
+    });
+    var risks = best.xi.filter(function (x) {
+      return x.category !== "titolare" || x.index < 75;
+    });
+    return { module: best.module, xi: best.xi, alternatives: alternatives,
+      risks: risks, scored: scored };
+  }
+
+
+  /* Conguaglio pagabile: mai oltre i crediti effettivamente disponibili
+     (attuali dichiarati + bonus gennaio), al netto di quanto il pagatore
+     gia' cede/riceve nello scambio inserito. */
+  function creditAdjustment(input) {
+    var theoretical = Math.max(0, Math.round(Number(input.theoretical || 0)));
+    if (input.available === null || input.available === undefined ||
+        !Number.isFinite(Number(input.available))) {
+      return { known: false, theoretical: theoretical, payable: theoretical,
+        shortfall: 0, feasible: null, residualAfter: null };
+    }
+    var available = Math.max(0, Number(input.available));
+    var net = available - Number(input.alreadyGives || 0) +
+      Number(input.alreadyReceives || 0);
+    var payable = Math.max(0, Math.min(theoretical, Math.floor(net)));
+    return {
+      known: true, theoretical: theoretical, payable: payable,
+      shortfall: theoretical - payable, feasible: payable >= theoretical,
+      residualAfter: net - payable
+    };
+  }
+
   /* Consigli privati "Chi potresti scambiare": solo rosa propria.
      players: [{name, role, cost, factor, availability}]
      Restituisce max 5 priorita' con una frase semplice. Prudenza:
@@ -272,7 +367,9 @@
     schierabilitaIndex: schierabilitaIndex,
     availabilityMultiplier: availabilityMultiplier,
     riskMultiplier: riskMultiplier, estimatePlayerValue: estimatePlayerValue,
-    tradeCandidates: tradeCandidates
+    tradeCandidates: tradeCandidates,
+    playerSchierabilita: playerSchierabilita, bestLineup: bestLineup,
+    creditAdjustment: creditAdjustment
   };
   global.FantaTradeModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
