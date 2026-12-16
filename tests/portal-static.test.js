@@ -10,27 +10,27 @@ function check(label, condition) {
   console.log("ok - " + label);
 }
 const pages = ["index.html", "dashboard.html", "svincolati.html", "classifica.html",
-  "aste.html", "scambi.html", "probabili.html", "formazione.html", "admin.html"];
+  "aste.html", "scambi.html", "comparatore.html", "probabili.html", "formazione.html", "admin.html"];
 for (const page of pages) {
   const html = read(page);
   check(page + " title portal name", html.includes("<title>PORTALE INTERATTIVO FANTA CASTRONUOVO |"));
-  check(page + " cache busting", html.includes("style.css?v=24") && html.includes("script.js?v=24"));
-  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=24"'));
+  check(page + " cache busting", html.includes("style.css?v=25") && html.includes("script.js?v=25"));
+  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=25"'));
   check(page + " no official-site image", !html.includes("raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO"));
   if (page === "index.html") {
-    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=24"'));
+    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=25"'));
   } else {
-    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=24"'));
-    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=24"'));
+    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=25"'));
+    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=25"'));
   }
   if (page !== "index.html") {
     check(page + " header portal name", html.includes("PORTALE INTERATTIVO") && html.includes("FANTA CASTRONUOVO"));
     check(page + " system badge", html.includes('id="system-status-badge"') && html.includes("Verifica sistema"));
     check(page + " no prominent market badge", !html.includes('id="market-badge"') && !html.includes("Mercato: APERTO"));
-    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=24"') &&
+    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=25"') &&
       !html.includes('href="dashboard.html"'));
     for (const label of ["Home", "Svincolati", "Classifica interessi", "Aste", "Valutatore scambi",
-      "Probabili", "Formazione consigliata", "Pannello Super Admin"]) {
+      "Comparatore", "Probabili", "Formazione consigliata", "Pannello Super Admin"]) {
       check(page + " nav " + label, html.includes(">" + label + "</a>"));
     }
   }
@@ -51,7 +51,19 @@ check("home admin section hidden by default", /id="home-admin-section"[^>]*hidde
 const probabili = read("probabili.html");
 check("probabili has no best XI section", !probabili.includes('id="lineup-best"') &&
   !probabili.includes("<h3>Miglior undici consigliato</h3>"));
-check("probabili links formazione", probabili.includes('href="formazione.html?v=24"'));
+check("probabili links formazione", probabili.includes('href="formazione.html?v=25"'));
+const comparatore = read("comparatore.html");
+for (const text of ["<h2>Comparatore</h2>", 'id="comparator-player-a"', 'id="comparator-player-b"',
+  'data-comparator-status="roster"', 'data-comparator-status="free"', 'data-comparator-role="P"',
+  'id="comparator-swap-button"', 'id="comparator-reset-button"', 'id="comparator-copy-button"',
+  "https://www.fantacalcio.it/comparatore/"]) {
+  check("comparatore contains " + text, comparatore.includes(text));
+}
+check("comparatore no iframe", !/<iframe/i.test(comparatore));
+check("comparator nav after trades", home.indexOf(">Valutatore scambi</a>") <
+  home.indexOf(">Comparatore</a>") && home.indexOf(">Comparatore</a>") <
+  home.indexOf(">Probabili</a>"));
+check("home comparator card", home.includes('href="comparatore.html?v=25"><strong>Comparatore</strong>'));
 const formazione = read("formazione.html");
 for (const text of ["Formazione consigliata", "Miglior undici consigliato",
   'id="formation-best"', 'id="formation-alternatives"', 'id="formation-copy-button"',
@@ -59,7 +71,7 @@ for (const text of ["Formazione consigliata", "Miglior undici consigliato",
   check("formazione contains " + text, formazione.includes(text));
 }
 const script = read("script.js");
-check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=24"') &&
+check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=25"') &&
   script.includes("dashboard: HOME_URL"));
 check("login/admin redirects cache-busted",
   (script.match(/window\.location\.replace\(HOME_URL\)/g) || []).length === 2 &&
@@ -103,7 +115,7 @@ for (const text of ["<h2>Aste</h2>", "Aste finite", "Programma una nuova asta",
 check("auction nav after ranking", home.indexOf(">Classifica interessi</a>") <
   home.indexOf(">Aste</a>") && home.indexOf(">Aste</a>") <
   home.indexOf(">Valutatore scambi</a>"));
-check("home auction card", home.includes('href="aste.html?v=24"><strong>Aste</strong>'));
+check("home auction card", home.includes('href="aste.html?v=25"><strong>Aste</strong>'));
 for (const text of ["function renderAuctions()", "auction_schedule", "auction_join", "auction_heartbeat",
   "auction_bid", "auction_leave", "auction_admin_validate", "Lascia giocatore",
   "Offerta personalizzata (totale)", "Rimandata / in attesa",
@@ -127,14 +139,14 @@ check("auction sql does not update credits or rosters",
   !/update public\.(team_credits|roster_players|players|interests)/i.test(auctionSql));
 for (const page of pages) {
   const html = read(page);
-  check(page + " no stale cache version", !html.includes("?v=" + "23"));
-  check(page + " internal links v24",
-    !/href="(?:index|dashboard|svincolati|classifica|aste|scambi|probabili|formazione|admin)\.html(?:#|")/.test(html));
+  check(page + " no stale cache version", !html.includes("?v=" + "24"));
+  check(page + " internal links v25",
+    !/href="(?:index|dashboard|svincolati|classifica|aste|scambi|comparatore|probabili|formazione|admin)\.html(?:#|")/.test(html));
 }
-check("script/readme no stale cache version", !script.includes("?v=" + "23") && !readme.includes("?v=" + "23"));
-check("all page redirects v24", ["svincolati.html?v=24", "classifica.html?v=24", "aste.html?v=24",
-  "scambi.html?v=24", "probabili.html?v=24", "formazione.html?v=24", "admin.html?v=24",
-  "index.html?v=24"].every((url) => script.includes(url)));
+check("script/readme no stale cache version", !script.includes("?v=" + "24") && !readme.includes("?v=" + "24"));
+check("all page redirects v25", ["svincolati.html?v=25", "classifica.html?v=25", "aste.html?v=25",
+  "scambi.html?v=25", "probabili.html?v=25", "formazione.html?v=25", "admin.html?v=25",
+  "index.html?v=25"].every((url) => script.includes(url)));
 for (const text of ["Dopo la programmazione, altre società interessate possono aggiungersi fino all’avvio effettivo",
   "All’avvio l’elenco si blocca e nessuna società può più aggiungersi",
   "Dopo la programmazione, altre società interessate potranno aggiungersi fino all’avvio effettivo",
@@ -168,4 +180,21 @@ check("login stale error cleared on input", script.includes('on("#login-username
   script.includes('on("#login-password", "input", clearLoginError)'));
 check("invalid portal session signed out", script.includes("invalidSession") &&
   script.includes("await sb.auth.signOut()"));
+
+for (const text of ["function renderComparator()", "function comparatorEntries()",
+  "function comparatorVerdict(a, b)", "free_agent_stats", "import_assisted_stats",
+  "Indice Probabili: privato della società proprietaria",
+  "Ruoli diversi", "Confronto copiato"]) {
+  check("script comparator " + text, script.includes(text));
+}
+const comparatorSql = read("supabase/comparatore.sql");
+for (const text of ["create table if not exists public.free_agent_stats",
+  "free_agent_stats_select_active", "using (public.is_active_user())",
+  "free_agent_stats_insert_super", "revoke all on public.free_agent_stats from anon",
+  "create or replace function public.import_assisted_stats",
+  "Solo il Super Admin puo importare", "supabase_realtime"]) {
+  check("comparator sql " + text, comparatorSql.includes(text));
+}
+check("readme comparator coverage", readme.includes("343/343 svincolati") &&
+  readme.includes("comparatore.html"));
 console.log("\n" + passed + " static checks passed");

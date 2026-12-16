@@ -1,7 +1,7 @@
 # PORTALE INTERATTIVO FANTA CASTRONUOVO
 
 Portale privato delle squadre FANTA CASTRONUOVO: Home organizzata per aree,
-mercato svincolati, aste indipendenti, valutatore scambi, Probabili per singolo giocatore e
+mercato svincolati, aste indipendenti, valutatore scambi, Comparatore rosa/svincolati, Probabili per singolo giocatore e
 Formazione consigliata privata. URL e repository restano invariati.
 Manifestare interesse **non** significa acquistare o assegnarsi un giocatore:
 il sistema raccoglie e mostra solo le preferenze delle squadre.
@@ -14,12 +14,13 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=24 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=25 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
 ├── aste.html             (aste indipendenti tra società interessate)
 ├── scambi.html           (valutatore scambi tra rose)
+├── comparatore.html      (confronto testa a testa rosa/svincolati)
 ├── probabili.html        (indice privato per giocatore)
 ├── formazione.html       (miglior undici privato)
 ├── admin.html            (solo Super Admin)
@@ -42,6 +43,7 @@ fanta-castronuovo-svincolati/
     ├── cleanup-access-logs.sql
     ├── registro-solo-super-admin.sql
     ├── aste.sql
+    ├── comparatore.sql
     └── functions/
         └── admin-teams/
             └── index.ts
@@ -224,6 +226,10 @@ In Supabase → SQL Editor:
    (openfootball, CC0) in place a blocchi. Disponibilità, rischio
    infortuni e probabilità manuali non vengono sovrascritti e si
    correggono dagli editor Super Admin.
+8. Esegui tutto `supabase/comparatore.sql` (tabella leggera
+   `free_agent_stats`, ultimo stato per svincolato, RLS lettura account
+   attivi/scrittura solo Super Admin, Realtime e RPC atomica
+   `import_assisted_stats` per aggiornare insieme rose e svincolati).
 
 `schema.sql` crea `profiles`, `players`, `interests` (con vincolo
 `UNIQUE(player_id, admin_id)`), `market_settings` (riga singola, mercato
@@ -338,8 +344,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=24`
-  (coerente con `script.js?v=24`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=25`
+  (coerente con `script.js?v=25`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -347,7 +353,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   stato reale mercato, svincolati disponibili, miei/totale interessi e data
   aggiornamento fattori; card Mercato (Svincolati, Classifica interessi,
   Scarica immagine interessi) e Strumenti squadra (Valutatore scambi,
-  Probabili, Formazione consigliata). Registro accessi/azioni e attività
+  Comparatore, Probabili, Formazione consigliata). Registro accessi/azioni e attività
   recenti sono visibili solo al Super Admin.
 - Elenco svincolati con ricerca, filtri Tutti/P/D/C/A, ordinamento per
   nome, quotazione o numero di interessi.
@@ -424,6 +430,23 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   `trade-factors-sync` in streaming sul solo file Kaggle light;
   cron automatico non attivo perché richiederebbe una credenziale
   di servizio per la chiamata schedulata.
+- Comparatore nativo (`comparatore.html`, menu dopo Valutatore scambi):
+  confronto testa a testa tra tutti i 200 giocatori in rosa e i 343
+  svincolati, con ricerca per lato e filtri Tutti/In rosa/Svincolati e
+  P/D/C/A. Mostra società proprietaria o “Svincolato”, club, ruolo,
+  Pv/media voto/fantamedia, bonus/malus per Pv e dettagli disponibili
+  (per le rose presenze/titolarità/minuti, clean sheet/parate, disponibilità,
+  rischio, calendario e valore stimato resto stagione; per gli svincolati
+  quotazione listone, società interessate, gol subiti, rigori, cartellini e
+  autogol). Tabella mobile affiancata con barre relative e vincitore per
+  metrica; avviso se i ruoli differiscono; pulsanti Inverti, Azzera e Copia
+  confronto. Verdetto prudente: fantamedia 40%, continuità Pv 25%,
+  bonus/malus per Pv 20%, disponibilità nota 10% e valore resto stagione
+  5% solo tra due giocatori in rosa; criteri mancanti esclusi e pesi
+  riproporzionati. Costo acquisto, quotazione e interessi sono contesto,
+  non qualità. Indice Probabili solo per la propria rosa o SUPER ADMIN,
+  mai per le rose altrui e mai nel verdetto. Nessun iframe/scraping:
+  il Comparatore originale Fantacalcio.it è solo linkato.
 - Probabili PRIVATO (`probabili.html`): ogni squadra vede solo la
   propria rosa, con indice di schierabilità 0–100 PER OGNI SINGOLO
   GIOCATORE (semaforo rosso <50, giallo 50–74, verde ≥75; 75%
@@ -524,6 +547,6 @@ Ogni lunedì alle 03:00 UTC, `pg_cron` elimina da `activity_logs` solo gli event
 
 ### Aggiornamento fantamedia da file fornito da ste
 
-Il 15/12/2026 ste ha fornito `Statistiche_Fantacalcio_Stagione_2026_27.xlsx` (607 giocatori Serie A). Nel DB sono stati importati solo i 200 in rosa: Pv per tutti, Mv/Fm per 195 (5 con Pv=0 restano senza medie inventate), quotazione/FVM assenti nel file e quindi null. Per gli aggiornamenti successivi il Super Admin usa in Admin il pulsante **“Importa Excel/CSV fantamedia”** (input con `accept` per `.xlsx` e `.csv`): può caricare lo stesso formato Excel scaricabile delle statistiche (foglio `Tutti`, matching esatto nome+ruolo+club, copertura 200/200 obbligatoria; errori, duplicati o copertura incompleta annullano tutto) oppure un CSV assistito. Nessuno scraping automatico da Fantacalcio.it; il sync fattori preserva fantamedia/media/partite a voto.
+Il 15/12/2026 ste ha fornito `Statistiche_Fantacalcio_Stagione_2026_27.xlsx` (607 giocatori Serie A). Per le rose: Pv 200/200, Mv/Fm 195/200 (5 con Pv=0 restano senza medie inventate), quotazione/FVM assenti nel file e quindi null. Per il Comparatore, lo stesso file è stato abbinato in modo rigoroso nome+ruolo+club a **343/343 svincolati** (280 con Pv>0 e Mv/Fm, 63 con Pv=0 e medie null), importando solo ultimo stato leggero in `free_agent_stats`: Pv, Mv, Fm, Gf, Gs, Rp, Rc, R+, R-, Ass, Amm, Esp, Au e id sorgente. Per gli aggiornamenti successivi il Super Admin usa in Admin **“Importa Excel/CSV statistiche”**: l’Excel foglio `Tutti` aggiorna atomicamente rose (copertura 200/200 obbligatoria; errori/duplicati/incompletezza annullano tutto) e svincolati abbinati in modo univoco nome+ruolo+club, segnalando eventuali non abbinati senza inventare dati; il CSV assistito resta per le sole rose. Nessuno scraping automatico da Fantacalcio.it; il sync fattori preserva fantamedia/media/partite a voto e non tocca `free_agent_stats`.
 
 - Login: credenziali errate o account Auth senza profilo portale mostrano solo “Nome società o password non corretti”; la sessione non valida viene chiusa e l’errore sparisce appena si corregge username o password.

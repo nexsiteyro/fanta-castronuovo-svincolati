@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Comparatore giocatori in rosa e svincolati">
+  <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Comparatore</title>
+  <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
+  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=25">
+  <link rel="stylesheet" href="style.css?v=25">
+</head>
+<body data-page="comparator">
+  <div id="app-view" hidden>
+    <header class="app-header site-header">
+      <div class="header-inner header-content container">
+        <div class="header-brand brand">
+          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=25" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
+          <div>
+            <p class="header-eyebrow">PORTALE INTERATTIVO</p>
+            <p class="header-title">FANTA CASTRONUOVO</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="system-status-badge" class="system-status-badge is-loading" role="status" aria-live="polite"><span class="system-status-dot" aria-hidden="true"></span><span id="system-status-text">Verifica sistema…</span></span>
+          <span id="connection-badge" class="connection-badge" title="Stato aggiornamenti in tempo reale">Realtime: …</span>
+          <div class="header-team">
+            <span id="current-team">—</span>
+            <small id="current-role">—</small>
+          </div>
+          <button id="logout-button" class="btn btn-outline-light" type="button">Esci</button>
+        </div>
+      </div>
+    </header>
+    <div class="nav-shell">
+      <nav class="main-nav container" aria-label="Navigazione principale">
+        <a class="nav-item" href="dashboard.html?v=25" data-view="dashboard">Home</a>
+        <a class="nav-item" href="svincolati.html?v=25" data-view="players">Svincolati</a>
+        <a class="nav-item" href="classifica.html?v=25" data-view="ranking">Classifica interessi</a>
+        <a class="nav-item" href="aste.html?v=25" data-view="auctions">Aste</a>
+        <a class="nav-item" href="scambi.html?v=25" data-view="trades">Valutatore scambi</a>
+        <a class="nav-item is-active" href="comparatore.html?v=25" data-view="comparator" aria-current="page">Comparatore</a>
+        <a class="nav-item" href="probabili.html?v=25" data-view="lineup">Probabili</a>
+        <a class="nav-item" href="formazione.html?v=25" data-view="formation">Formazione consigliata</a>
+        <a id="nav-admin" class="nav-item" href="admin.html?v=25" data-view="admin" hidden>Pannello Super Admin</a>
+      </nav>
+    </div>
+    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    <main class="page container">
+      <section id="view-comparator" class="view">
+        <div class="section-heading">
+          <div>
+            <h2>Comparatore</h2>
+            <p>Confronta testa a testa <strong>giocatori in rosa e svincolati</strong> con i dati già presenti nel portale. Il verdetto è orientativo e non usa costo o quotazione come misura di qualità.</p>
+          </div>
+        </div>
+
+        <article class="card comparator-picker-card">
+          <div class="comparator-filters" aria-label="Filtri comparatore">
+            <div>
+              <span class="comparator-filter-label">Stato</span>
+              <div class="chip-list" role="group" aria-label="Filtro stato">
+                <button class="chip comparator-filter is-active" type="button" data-comparator-status="ALL">Tutti</button>
+                <button class="chip comparator-filter" type="button" data-comparator-status="roster">In rosa</button>
+                <button class="chip comparator-filter" type="button" data-comparator-status="free">Svincolati</button>
+              </div>
+            </div>
+            <div>
+              <span class="comparator-filter-label">Ruolo</span>
+              <div class="chip-list" role="group" aria-label="Filtro ruolo">
+                <button class="chip comparator-filter is-active" type="button" data-comparator-role="ALL">Tutti</button>
+                <button class="chip comparator-filter" type="button" data-comparator-role="P">P</button>
+                <button class="chip comparator-filter" type="button" data-comparator-role="D">D</button>
+                <button class="chip comparator-filter" type="button" data-comparator-role="C">C</button>
+                <button class="chip comparator-filter" type="button" data-comparator-role="A">A</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="comparator-select-grid">
+            <div class="comparator-side-picker is-a">
+              <label for="comparator-search-a">Cerca giocatore A</label>
+              <input id="comparator-search-a" type="search" placeholder="Nome, club o società…" autocomplete="off">
+              <label for="comparator-player-a">Giocatore A</label>
+              <select id="comparator-player-a"></select>
+            </div>
+            <div class="comparator-vs" aria-hidden="true">VS</div>
+            <div class="comparator-side-picker is-b">
+              <label for="comparator-search-b">Cerca giocatore B</label>
+              <input id="comparator-search-b" type="search" placeholder="Nome, club o società…" autocomplete="off">
+              <label for="comparator-player-b">Giocatore B</label>
+              <select id="comparator-player-b"></select>
+            </div>
+          </div>
+          <p class="muted comparator-count" id="comparator-count">Caricamento giocatori…</p>
+          <div class="button-row">
+            <button class="btn btn-secondary" id="comparator-swap-button" type="button">⇄ Inverti</button>
+            <button class="btn btn-secondary" id="comparator-reset-button" type="button">Azzera</button>
+            <button class="btn btn-primary" id="comparator-copy-button" type="button">Copia confronto</button>
+          </div>
+        </article>
+
+        <div id="comparator-result" aria-live="polite"></div>
+
+        <details class="card trade-details comparator-details">
+          <summary>Metodo, fonti e privacy</summary>
+          <div id="comparator-method"></div>
+          <p>Questa è una sezione nativa del portale, ispirata alla funzione di confronto: non incorpora né copia automaticamente contenuti esterni. Per il comparatore originale consulta <a href="https://www.fantacalcio.it/comparatore/" target="_blank" rel="noopener">Fantacalcio.it — Comparatore</a>; per le statistiche ufficiali, <a href="https://www.fantacalcio.it/statistiche-serie-a" target="_blank" rel="noopener">Fantacalcio.it — Statistiche Serie A</a>.</p>
+        </details>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <img class="footer-logo" src="assets/portale-interattivo.svg?v=25" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
+      <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
+    </footer>
+  </div>
+
+  <div id="loading" class="loading" hidden aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loading-text">Caricamento…</p>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js?v=4"></script>
+  <script src="supabase.js?v=4"></script>
+  <script src="trade-model.js?v=5"></script>
+  <script src="script.js?v=25"></script>
+</body>
+</html>

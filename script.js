@@ -14,6 +14,9 @@ const state = {
   tradeFactors: [], tradeAvailability: [], factorsAvailable: false, lastSync: null, lineupStatus: [],
   tradeInitialized: false, lastTradeResult: null, loadSequence: 0,
   systemStatus: "loading", lastFormation: null,
+  freeAgentStats: [], freeAgentStatsAvailable: false,
+  comparatorStatus: "ALL", comparatorRole: "ALL", comparatorSearchA: "", comparatorSearchB: "",
+  comparatorA: "", comparatorB: "", comparatorInitialized: false, lastComparator: null,
   auctions: [], auctionParticipants: [], auctionPresence: [], auctionBids: [], auctionEvents: [],
   auctionsAvailable: false, selectedAuctionId: new URLSearchParams(window.location.search).get("asta"),
   auctionBusy: false, auctionServerOffsetMs: 0, auctionHeartbeatTimer: null, auctionClockTimer: null,
@@ -23,10 +26,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=24: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=25: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=24";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=24", ranking: "classifica.html?v=24", auctions: "aste.html?v=24", trades: "scambi.html?v=24", lineup: "probabili.html?v=24", formation: "formazione.html?v=24", admin: "admin.html?v=24" };
+const HOME_URL = "dashboard.html?v=25";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=25", ranking: "classifica.html?v=25", auctions: "aste.html?v=25", trades: "scambi.html?v=25", comparator: "comparatore.html?v=25", lineup: "probabili.html?v=25", formation: "formazione.html?v=25", admin: "admin.html?v=25" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -331,7 +334,7 @@ function renderAdmin() {
 }
 function renderAll() {
   renderHeader(); renderDashboard(); renderPlayers(); renderRanking(); renderAdmin();
-  renderRosterAdmin(); renderTradeAdmin(); renderTrades(); renderProbabili(); renderFormazione(); renderAuctions();
+  renderRosterAdmin(); renderTradeAdmin(); renderTrades(); renderComparator(); renderProbabili(); renderFormazione(); renderAuctions();
   const pm = $("#player-modal");
   if (state.modalPlayerId && pm && !pm.hidden) fillPlayerModal(state.modalPlayerId);
 }
@@ -379,13 +382,14 @@ async function loadAll() {
     state.market = market.data || { is_open: false };
     state.activity = isSuperAdmin() ? (activity.data || []) : [];
     const [rosterPlayers, teamCredits, tradeFactors, tradeAvailability, syncLog, lineupStatus,
-      auctions, auctionParticipants, auctionPresence, auctionBids, auctionEvents] = await Promise.all([
+      freeAgentStats, auctions, auctionParticipants, auctionPresence, auctionBids, auctionEvents] = await Promise.all([
       sb.from("roster_players").select("*").order("name", { ascending: true }),
       sb.from("team_credits").select("*"),
       sb.from("roster_player_factors").select("*"),
       sb.from("player_availability").select("*"),
       sb.from("data_sync_log").select("*").order("id", { ascending: false }).limit(1),
       sb.from("lineup_status").select("*"),
+      sb.from("free_agent_stats").select("*"),
       sb.from("auctions").select("*").neq("status", "cancelled").order("scheduled_at", { ascending: true }),
       sb.from("auction_participants").select("*").order("team_name", { ascending: true }),
       sb.from("auction_presence").select("*"),
@@ -403,6 +407,8 @@ async function loadAll() {
     state.lastSync = (!syncLog.error && syncLog.data && syncLog.data[0]) || null;
     /* RLS: un account squadra riceve solo gli stati della propria rosa. */
     state.lineupStatus = lineupStatus.error ? [] : (lineupStatus.data || []);
+    state.freeAgentStats = freeAgentStats.error ? [] : (freeAgentStats.data || []);
+    state.freeAgentStatsAvailable = !freeAgentStats.error;
     if (rosterPlayers.error || teamCredits.error) {
       /* Tabelle rose non ancora create: il portale resta funzionante e il
          valutatore mostra lo stato vuoto. */
@@ -454,7 +460,7 @@ async function loadAll() {
       }
     }
     const secondaryOk = !rosterPlayers.error && !teamCredits.error &&
-      !tradeFactors.error && !tradeAvailability.error && !lineupStatus.error &&
+      !tradeFactors.error && !tradeAvailability.error && !lineupStatus.error && !freeAgentStats.error &&
       !auctions.error && !auctionParticipants.error;
     setSystemStatus(secondaryOk ? "ok" : "error");
     renderAll();
@@ -483,6 +489,7 @@ function subscribeRealtime() {
   if (isSuperAdmin()) tables.push("activity_logs");
   if (state.rostersAvailable) tables.push("roster_players", "team_credits");
   if (state.factorsAvailable) tables.push("roster_player_factors", "player_availability");
+  if (state.freeAgentStatsAvailable) tables.push("free_agent_stats");
   if (state.auctionsAvailable) {
     tables.push("auctions", "auction_participants");
     if (PAGE === "auctions") tables.push("auction_presence", "auction_bids", "auction_events");
@@ -570,7 +577,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=24");
+  window.location.replace("index.html?v=25");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -1942,6 +1949,396 @@ function handleTradeTeamChange() {
   });
 }
 
+
+/* ---------- Comparatore nativo: rosa + svincolati ---------- */
+function comparatorNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+function comparatorFormat(value, decimals = 2) {
+  const n = comparatorNumber(value);
+  return n === null ? "—" : n.toLocaleString("it-IT", {
+    minimumFractionDigits: decimals, maximumFractionDigits: decimals
+  });
+}
+function comparatorPrivateIndex(rosterPlayer) {
+  /* Privacy Probabili: indice solo per la propria rosa o SUPER ADMIN.
+     Per le rose altrui non viene calcolato né mostrato. */
+  if (!rosterPlayer || !state.profile) return null;
+  if (!isSuperAdmin() && rosterPlayer.profile_id !== state.profile.id) return null;
+  const model = window.FantaTradeModel;
+  if (!model || !model.playerSchierabilita) return null;
+  const scored = model.playerSchierabilita({
+    name: rosterPlayer.name, role: rosterPlayer.role,
+    factor: factorForPlayer(rosterPlayer),
+    availability: availabilityForPlayer(rosterPlayer),
+    override: lineupOverrideFor(rosterPlayer)
+  });
+  return scored ? scored : null;
+}
+function comparatorEntries() {
+  const statsByPlayer = new Map(state.freeAgentStats.map((row) => [row.player_id, row]));
+  const roster = state.rosterPlayers.map((player) => {
+    const factor = factorForPlayer(player);
+    const availability = availabilityForPlayer(player);
+    const estimate = estimateForPlayer(player);
+    const privateIndex = comparatorPrivateIndex(player);
+    return {
+      key: "roster:" + player.id, kind: "roster", id: player.id,
+      name: player.name, role: player.role,
+      club: (factor && factor.club) || player.club || "—",
+      owner: teamNameById(player.profile_id), ownerId: player.profile_id,
+      statusLabel: "In rosa · " + teamNameById(player.profile_id),
+      purchaseCost: comparatorNumber(player.quotation), quotation: null,
+      interests: null, interestedTeams: [],
+      pv: factor ? comparatorNumber(factor.partite_voto) : null,
+      mediaVoto: factor ? comparatorNumber(factor.media_voto) : null,
+      fantamedia: factor ? comparatorNumber(factor.fantamedia) : null,
+      appearances: factor ? comparatorNumber(factor.mp) : null,
+      starts: factor ? comparatorNumber(factor.starts) : null,
+      minutes: factor ? comparatorNumber(factor.minutes) : null,
+      goals: factor ? comparatorNumber(factor.goals) : null,
+      assists: factor ? comparatorNumber(factor.assists) : null,
+      goalsAgainst: factor ? comparatorNumber(factor.goals_against) : null,
+      cleanSheets: factor ? comparatorNumber(factor.clean_sheets) : null,
+      saves: factor ? comparatorNumber(factor.saves) : null,
+      penaltiesSaved: null, penaltiesTaken: null, penaltiesScored: null,
+      penaltiesMissed: null, ownGoals: null,
+      yellow: factor ? comparatorNumber(factor.yellow) : null,
+      red: factor ? comparatorNumber(factor.red) : null,
+      availability, estimate, privateIndex,
+      nextFixtures: factor ? factor.next_fixtures : "",
+      statsSource: factor && factor.fantamedia_source_name ? factor.fantamedia_source_name : "",
+      statsUpdatedAt: factor ? factor.fantamedia_updated_at : null,
+      factorUpdatedAt: factor ? factor.updated_at : null
+    };
+  });
+  const free = state.players.map((player) => {
+    const stats = statsByPlayer.get(player.id) || null;
+    const teams = interestedTeamNames(player.id);
+    return {
+      key: "free:" + player.id, kind: "free", id: player.id,
+      name: player.name, role: player.role, club: player.team || "—",
+      owner: "Svincolato", ownerId: null, statusLabel: "Svincolato",
+      purchaseCost: null, quotation: comparatorNumber(player.quotation),
+      interests: teams.length, interestedTeams: teams,
+      pv: stats ? comparatorNumber(stats.partite_voto) : null,
+      mediaVoto: stats ? comparatorNumber(stats.media_voto) : null,
+      fantamedia: stats ? comparatorNumber(stats.fantamedia) : null,
+      appearances: null, starts: null, minutes: null,
+      goals: stats ? comparatorNumber(stats.goals_for) : null,
+      assists: stats ? comparatorNumber(stats.assists) : null,
+      goalsAgainst: stats ? comparatorNumber(stats.goals_against) : null,
+      cleanSheets: null, saves: null,
+      penaltiesSaved: stats ? comparatorNumber(stats.penalties_saved) : null,
+      penaltiesTaken: stats ? comparatorNumber(stats.penalties_taken) : null,
+      penaltiesScored: stats ? comparatorNumber(stats.penalties_scored) : null,
+      penaltiesMissed: stats ? comparatorNumber(stats.penalties_missed) : null,
+      ownGoals: stats ? comparatorNumber(stats.own_goals) : null,
+      yellow: stats ? comparatorNumber(stats.yellow_cards) : null,
+      red: stats ? comparatorNumber(stats.red_cards) : null,
+      availability: null, estimate: null, privateIndex: null,
+      nextFixtures: "",
+      statsSource: stats ? stats.source_name : "",
+      statsUpdatedAt: stats ? stats.updated_at : null,
+      factorUpdatedAt: null
+    };
+  });
+  return roster.concat(free).sort((a, b) =>
+    ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
+    (b.fantamedia ?? -1) - (a.fantamedia ?? -1) ||
+    a.name.localeCompare(b.name, "it"));
+}
+function comparatorBonusMalus(entry) {
+  if (!entry || entry.pv === null || entry.pv <= 0) return null;
+  const goalValue = { P: 3, D: 5, C: 4.5, A: 3 }[entry.role] || 3;
+  let total = 0; let known = false;
+  const add = (value, weight) => {
+    const n = comparatorNumber(value);
+    if (n !== null) { total += n * weight; known = true; }
+  };
+  add(entry.goals, goalValue); add(entry.assists, 1);
+  add(entry.penaltiesSaved, 3); add(entry.penaltiesMissed, -3);
+  add(entry.yellow, -0.5); add(entry.red, -1); add(entry.ownGoals, -2);
+  if (entry.role === "P") add(entry.cleanSheets, 1);
+  return known ? total / entry.pv : null;
+}
+function comparatorAvailabilityScore(entry) {
+  if (!entry || entry.kind !== "roster" || !entry.availability) return null;
+  const av = entry.availability;
+  let score = { ok: 1, dubbio: 0.55, squalificato: 0.7, out: 0.15 }[av.status];
+  if (score === undefined) score = 0.6;
+  if (av.risk_level === "alto") score -= 0.2;
+  else if (av.risk_level === "moderato") score -= 0.08;
+  return Math.max(0, Math.min(1, score));
+}
+function comparatorVerdict(a, b) {
+  if (!a || !b) return null;
+  const clamp01 = (n) => Math.max(0, Math.min(1, n));
+  const components = [];
+  const addComponent = (label, weight, scoreA, scoreB) => {
+    if (scoreA === null || scoreB === null) return;
+    components.push({ label, weight, a: clamp01(scoreA), b: clamp01(scoreB) });
+  };
+  addComponent("fantamedia", 40,
+    a.fantamedia === null ? null : (a.fantamedia - 5) / 3,
+    b.fantamedia === null ? null : (b.fantamedia - 5) / 3);
+  const maxPv = Math.max(a.pv || 0, b.pv || 0);
+  addComponent("continuità (partite a voto)", 25,
+    a.pv === null || !maxPv ? null : a.pv / maxPv,
+    b.pv === null || !maxPv ? null : b.pv / maxPv);
+  const bonusA = comparatorBonusMalus(a); const bonusB = comparatorBonusMalus(b);
+  addComponent("bonus/malus per partita a voto", 20,
+    bonusA === null ? null : 0.5 + bonusA / 4,
+    bonusB === null ? null : 0.5 + bonusB / 4);
+  addComponent("disponibilità nota", 10,
+    comparatorAvailabilityScore(a), comparatorAvailabilityScore(b));
+  if (a.kind === "roster" && b.kind === "roster" && a.estimate && b.estimate) {
+    const maxValue = Math.max(a.estimate.value || 0, b.estimate.value || 0);
+    addComponent("valore stimato resto stagione", 5,
+      maxValue ? a.estimate.value / maxValue : null,
+      maxValue ? b.estimate.value / maxValue : null);
+  }
+  const totalWeight = components.reduce((sum, c) => sum + c.weight, 0);
+  if (!totalWeight) {
+    return { scoreA: null, scoreB: null, components, label: "Dati insufficienti per un verdetto prudente", winner: null };
+  }
+  const scoreA = components.reduce((sum, c) => sum + c.a * c.weight, 0) / totalWeight * 100;
+  const scoreB = components.reduce((sum, c) => sum + c.b * c.weight, 0) / totalWeight * 100;
+  const diff = Math.abs(scoreA - scoreB);
+  const lowSample = (a.pv !== null && a.pv < 4) || (b.pv !== null && b.pv < 4) ||
+    a.fantamedia === null || b.fantamedia === null;
+  let winner = null; let label = "Confronto sostanzialmente pari";
+  if (diff >= 3) {
+    winner = scoreA > scoreB ? a : b;
+    label = (diff >= 9 ? "Vantaggio " : "Leggero vantaggio ") + winner.name;
+  }
+  if (lowSample) label += " · campione ridotto, giudizio prudente";
+  const reasons = components
+    .map((c) => ({ label: c.label, diff: (c.a - c.b) * c.weight / totalWeight * 100 }))
+    .filter((c) => Math.abs(c.diff) >= 1)
+    .sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff))
+    .slice(0, 3)
+    .map((c) => (c.diff > 0 ? a.name : b.name) + " avanti per " + c.label);
+  return { scoreA, scoreB, components, label, winner, reasons, lowSample };
+}
+function comparatorOptionLabel(entry) {
+  return entry.name + " · " + entry.role + " · " + entry.club + " · " +
+    (entry.kind === "free" ? "Svincolato" : entry.owner) +
+    (entry.fantamedia !== null ? " · Fm " + comparatorFormat(entry.fantamedia) : " · Fm —");
+}
+function comparatorFilteredEntries(entries, search, selectedKey) {
+  const q = normalizeKey(search);
+  return entries.filter((entry) => {
+    if (entry.key === selectedKey) return true;
+    if (state.comparatorStatus !== "ALL" && entry.kind !== state.comparatorStatus) return false;
+    if (state.comparatorRole !== "ALL" && entry.role !== state.comparatorRole) return false;
+    if (!q) return true;
+    return normalizeKey(entry.name + " " + entry.club + " " + entry.owner + " " +
+      entry.role + " " + entry.statusLabel).includes(q);
+  });
+}
+function comparatorDefaultKeys(entries) {
+  const own = entries.filter((e) => e.kind === "roster" && state.profile &&
+    (isSuperAdmin() || e.ownerId === state.profile.id));
+  const a = own.slice().sort((x, y) => (y.fantamedia ?? -1) - (x.fantamedia ?? -1))[0] ||
+    entries.find((e) => e.kind === "roster") || entries[0];
+  const b = entries.filter((e) => e.kind === "free" && a && e.role === a.role)
+    .sort((x, y) => (y.fantamedia ?? -1) - (x.fantamedia ?? -1))[0] ||
+    entries.find((e) => a && e.key !== a.key);
+  return { a: a ? a.key : "", b: b ? b.key : "" };
+}
+function comparatorMetricRows(a, b) {
+  const rows = [
+    { label: "Fantamedia", a: a.fantamedia, b: b.fantamedia, decimals: 2 },
+    { label: "Media voto", a: a.mediaVoto, b: b.mediaVoto, decimals: 2 },
+    { label: "Partite a voto", a: a.pv, b: b.pv, decimals: 0 },
+    { label: "Bonus/malus per Pv", a: comparatorBonusMalus(a), b: comparatorBonusMalus(b), decimals: 2 },
+    { label: "Gol", a: a.goals, b: b.goals, decimals: 0 },
+    { label: "Assist", a: a.assists, b: b.assists, decimals: 0 },
+    { label: "Presenze", a: a.appearances, b: b.appearances, decimals: 0 },
+    { label: "Titolarità", a: a.starts, b: b.starts, decimals: 0 },
+    { label: "Minuti", a: a.minutes, b: b.minutes, decimals: 0 },
+    { label: "Clean sheet", a: a.cleanSheets, b: b.cleanSheets, decimals: 0 },
+    { label: "Parate", a: a.saves, b: b.saves, decimals: 0 },
+    { label: "Gol subiti", a: a.goalsAgainst, b: b.goalsAgainst, decimals: 0, lower: true },
+    { label: "Rigori parati", a: a.penaltiesSaved, b: b.penaltiesSaved, decimals: 0 },
+    { label: "Rigori calciati", a: a.penaltiesTaken, b: b.penaltiesTaken, decimals: 0 },
+    { label: "Rigori segnati", a: a.penaltiesScored, b: b.penaltiesScored, decimals: 0 },
+    { label: "Rigori sbagliati", a: a.penaltiesMissed, b: b.penaltiesMissed, decimals: 0, lower: true },
+    { label: "Ammonizioni", a: a.yellow, b: b.yellow, decimals: 0, lower: true },
+    { label: "Espulsioni", a: a.red, b: b.red, decimals: 0, lower: true },
+    { label: "Autogol", a: a.ownGoals, b: b.ownGoals, decimals: 0, lower: true }
+  ];
+  return rows.filter((row) => row.a !== null || row.b !== null);
+}
+function comparatorIdentityHtml(entry, side) {
+  const price = entry.kind === "free"
+    ? "Quotazione listone: <strong>" + comparatorFormat(entry.quotation, 0) + "</strong>"
+    : "Costo acquisto (non quotazione attuale): <strong>" + comparatorFormat(entry.purchaseCost, 0) + "</strong>";
+  const extra = entry.kind === "free"
+    ? "Società interessate: <strong>" + entry.interests + "</strong>" +
+      (entry.interestedTeams.length ? " (" + escapeHtml(entry.interestedTeams.join(", ")) + ")" : "") +
+      "<br><small>L’interesse è una preferenza non vincolante.</small>"
+    : "Valore stimato resto stagione: <strong>" +
+      (entry.estimate ? comparatorFormat(entry.estimate.value, 0) : "—") + "</strong>" +
+      (entry.privateIndex
+        ? "<br>Indice Probabili privato: <strong>" + entry.privateIndex.index + "</strong> · " +
+          escapeHtml(entry.privateIndex.category)
+        : (!isSuperAdmin() && entry.ownerId !== state.profile.id
+          ? "<br><small>Indice Probabili: privato della società proprietaria.</small>" : ""));
+  const availability = entry.kind === "roster" && entry.availability
+    ? "<br>Disponibilità: <strong>" + escapeHtml(entry.availability.status === "ok"
+        ? "disponibile" : entry.availability.status) + "</strong>" +
+      (entry.availability.note ? " — " + escapeHtml(entry.availability.note) : "") +
+      "<br>Rischio infortuni: <strong>" + escapeHtml(riskLabel(entry.availability.risk_level)) + "</strong>"
+    : entry.kind === "free" ? "<br><small>Disponibilità/rischio: non presenti nei dati svincolati.</small>" : "";
+  return '<article class="comparator-identity is-' + side + '">' +
+    '<span class="role-badge role-' + escapeHtml(entry.role) + '">' + escapeHtml(entry.role) + "</span>" +
+    "<div><h3>" + escapeHtml(entry.name) + "</h3>" +
+    "<p><strong>" + escapeHtml(entry.club) + "</strong> · " + escapeHtml(ROLE_NAMES[entry.role] || entry.role) +
+    "<br>" + escapeHtml(entry.statusLabel) + "<br>" + price + "<br>" + extra + availability +
+    (entry.nextFixtures ? "<br><small>Prossime avversarie: " + escapeHtml(entry.nextFixtures) + "</small>" : "") +
+    "</p></div></article>";
+}
+function comparatorMetricHtml(row) {
+  const a = comparatorNumber(row.a); const b = comparatorNumber(row.b);
+  let winner = "";
+  if (a !== null && b !== null && a !== b) {
+    winner = row.lower ? (a < b ? "a" : "b") : (a > b ? "a" : "b");
+  }
+  const max = Math.max(Math.abs(a || 0), Math.abs(b || 0), 0.0001);
+  const width = (value) => value === null ? 0 : Math.max(4, Math.abs(value) / max * 100);
+  const cell = (value, side) =>
+    '<div class="comparator-metric-value is-' + side + (winner === side ? " is-winner" : "") + '">' +
+    "<strong>" + comparatorFormat(value, row.decimals) + "</strong>" +
+    '<span class="comparator-bar"><span style="width:' + width(value).toFixed(1) + '%"></span></span></div>';
+  return '<div class="comparator-metric-row">' + cell(a, "a") +
+    '<div class="comparator-metric-label">' + escapeHtml(row.label) + "</div>" + cell(b, "b") + "</div>";
+}
+function renderComparator() {
+  const resultEl = $("#comparator-result");
+  if (!resultEl || !state.profile) return;
+  const entries = comparatorEntries();
+  if (!state.comparatorInitialized && entries.length) {
+    const defaults = comparatorDefaultKeys(entries);
+    state.comparatorA = defaults.a; state.comparatorB = defaults.b;
+    state.comparatorInitialized = true;
+  }
+  const byKey = new Map(entries.map((entry) => [entry.key, entry]));
+  if (!byKey.has(state.comparatorA)) state.comparatorA = entries[0] ? entries[0].key : "";
+  if (!byKey.has(state.comparatorB) || state.comparatorB === state.comparatorA) {
+    const other = entries.find((entry) => entry.key !== state.comparatorA);
+    state.comparatorB = other ? other.key : "";
+  }
+  [["a", state.comparatorSearchA, state.comparatorA],
+   ["b", state.comparatorSearchB, state.comparatorB]].forEach(([side, search, selected]) => {
+    const select = $("#comparator-player-" + side);
+    if (!select) return;
+    const options = comparatorFilteredEntries(entries, search, selected);
+    select.innerHTML = options.map((entry) =>
+      '<option value="' + escapeHtml(entry.key) + '">' +
+      escapeHtml(comparatorOptionLabel(entry)) + "</option>").join("");
+    select.value = selected;
+  });
+  $$("[data-comparator-status]").forEach((btn) =>
+    btn.classList.toggle("is-active", btn.dataset.comparatorStatus === state.comparatorStatus));
+  $$("[data-comparator-role]").forEach((btn) =>
+    btn.classList.toggle("is-active", btn.dataset.comparatorRole === state.comparatorRole));
+  const rosterCount = entries.filter((e) => e.kind === "roster").length;
+  const freeCount = entries.filter((e) => e.kind === "free").length;
+  const statsCount = state.freeAgentStats.length;
+  const countEl = $("#comparator-count");
+  if (countEl) countEl.textContent = rosterCount + " giocatori in rosa · " + freeCount +
+    " svincolati · statistiche svincolati caricate per " + statsCount + "/" + freeCount + ".";
+  const a = byKey.get(state.comparatorA); const b = byKey.get(state.comparatorB);
+  if (!a || !b) {
+    resultEl.innerHTML = '<article class="card"><p class="muted">Dati non ancora disponibili per il confronto.</p></article>';
+    state.lastComparator = null;
+    return;
+  }
+  const verdict = comparatorVerdict(a, b);
+  state.lastComparator = { a, b, verdict };
+  const roleWarning = a.role !== b.role
+    ? '<p class="alert alert-warning"><strong>Ruoli diversi:</strong> il confronto è meno omogeneo, perché bonus, malus e compiti in campo cambiano per ruolo.</p>'
+    : "";
+  const scoreHtml = verdict.scoreA === null ? "" :
+    '<div class="comparator-scores"><span><strong>' + comparatorFormat(verdict.scoreA, 0) +
+    "</strong><small>" + escapeHtml(a.name) + '</small></span><span class="comparator-score-vs">indice confronto</span><span><strong>' +
+    comparatorFormat(verdict.scoreB, 0) + "</strong><small>" + escapeHtml(b.name) + "</small></span></div>";
+  resultEl.innerHTML =
+    '<article class="card comparator-result-card">' +
+      '<div class="comparator-identities">' + comparatorIdentityHtml(a, "a") +
+      comparatorIdentityHtml(b, "b") + "</div>" + roleWarning +
+      '<div class="comparator-verdict"><p class="eyebrow">Verdetto orientativo</p><h3>' +
+      escapeHtml(verdict.label) + "</h3>" + scoreHtml +
+      (verdict.reasons && verdict.reasons.length
+        ? "<ul>" + verdict.reasons.map((reason) => "<li>" + escapeHtml(reason) + "</li>").join("") + "</ul>"
+        : "<p class=\"muted\">Nessun criterio separa nettamente i due giocatori.</p>") +
+      "</div>" +
+      '<div class="comparator-metrics">' +
+      comparatorMetricRows(a, b).map(comparatorMetricHtml).join("") + "</div>" +
+      '<p class="muted comparator-note">Barre relative tra i due giocatori; il valore evidenziato vince la singola metrica. “—” significa dato non disponibile, non zero inventato.</p>' +
+    "</article>";
+  const method = $("#comparator-method");
+  if (method) {
+    const freeDates = state.freeAgentStats.map((row) => row.updated_at).filter(Boolean).sort();
+    const rosterDates = state.tradeFactors.map((row) => row.fantamedia_updated_at).filter(Boolean).sort();
+    method.innerHTML =
+      "<p><strong>Criteri del verdetto:</strong> fantamedia 40%, continuità in partite a voto 25%, " +
+      "bonus/malus per partita a voto 20%, disponibilità nota 10% e, solo tra due giocatori in rosa, " +
+      "valore stimato resto stagione 5%. Se un criterio manca per uno dei due, viene escluso e i pesi " +
+      "restanti vengono riproporzionati. Costo acquisto, quotazione listone e numero di interessi sono " +
+      "mostrati come contesto ma non determinano il verdetto. L’indice è una sintesi prudente, non una previsione certa.</p>" +
+      "<p><strong>Fonti e date.</strong> Svincolati: statistiche leggere da file fornito/caricato dal SUPER ADMIN" +
+      (freeDates.length ? ", aggiornate il " + escapeHtml(formatDate(freeDates[freeDates.length - 1])) : "") +
+      ". Giocatori in rosa: Pv/media voto/fantamedia da import assistito" +
+      (rosterDates.length ? " aggiornato il " + escapeHtml(formatDate(rosterDates[rosterDates.length - 1])) : "") +
+      "; presenze, titolarità, minuti e dettagli stagionali dai fattori già presenti nel portale; disponibilità, " +
+      "rischio, calendario e valore resto stagione sono gli stessi dati/stime del Valutatore scambi.</p>" +
+      "<p><strong>Privacy.</strong> L’indice Probabili compare solo per la propria rosa o in vista SUPER ADMIN; " +
+      "per le rose altrui resta privato e non entra nel verdetto.</p>";
+  }
+}
+function comparatorSummaryText() {
+  const current = state.lastComparator;
+  if (!current) return "";
+  const { a, b, verdict } = current;
+  const lines = [
+    "COMPARATORE — PORTALE INTERATTIVO FANTA CASTRONUOVO",
+    a.name + " (" + a.role + " · " + a.club + " · " + a.statusLabel + ") VS " +
+      b.name + " (" + b.role + " · " + b.club + " · " + b.statusLabel + ")",
+    "Fantamedia: " + comparatorFormat(a.fantamedia) + " vs " + comparatorFormat(b.fantamedia) +
+      " · Pv: " + comparatorFormat(a.pv, 0) + " vs " + comparatorFormat(b.pv, 0),
+    "Verdetto orientativo: " + verdict.label +
+      (verdict.scoreA === null ? "" : " (" + comparatorFormat(verdict.scoreA, 0) +
+        "–" + comparatorFormat(verdict.scoreB, 0) + ")")
+  ];
+  (verdict.reasons || []).forEach((reason) => lines.push("• " + reason));
+  if (a.role !== b.role) lines.push("Attenzione: ruoli diversi, confronto meno omogeneo.");
+  return lines.join("\n");
+}
+async function copyComparatorSummary() {
+  const text = comparatorSummaryText();
+  if (!text) { toast("Confronto non ancora disponibile.", "error"); return; }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const area = document.createElement("textarea");
+      area.value = text; area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.appendChild(area); area.select();
+      document.execCommand("copy"); area.remove();
+    }
+    toast("Confronto copiato: incollalo dove vuoi.", "success");
+  } catch (_) {
+    toast("Copia non riuscita in questo browser.", "error");
+  }
+}
+window.FantaComparator = { verdict: comparatorVerdict, bonusMalus: comparatorBonusMalus };
+
+
 /* ---------- Probabili / schierabilita' PRIVATO ---------- */
 function lineupOverrideFor(player) {
   const key = tradePlayerKey(player.name);
@@ -2363,6 +2760,7 @@ function renderTradeAdmin() {
     ? '<div class="compact-row"><div><strong>Fattori caricati per ' + matched +
       ' giocatori</strong><br><small>Non disponibili/in dubbio/squalificati: ' + nonOk +
       " · Fantamedia assistita caricata: " + fantasyLoaded + "/200" +
+      " · Statistiche svincolati Comparatore: " + state.freeAgentStats.length + "/" + state.players.length +
       " · Dati aggiornati il " + escapeHtml(updated ? formatDate(updated) : "—") +
       (state.lastSync ? " · Ultima sincronizzazione: " + escapeHtml(formatDate(state.lastSync.created_at)) : "") +
       '</small></div><span class="interest-count">' + matched + "/200</span></div>"
@@ -2425,8 +2823,8 @@ async function handleAvailabilitySave(event) {
 function parseAssistedFantasyStatsTable(table, options = {}) {
   const rowsIn = (table || []).filter((row) =>
     Array.isArray(row) && row.some((cell) => String(cell ?? "").trim() !== ""));
-  if (!rowsIn.length) return { rows: [], errors: ["File statistiche vuoto."] };
-  const normHeader = (value) => normalizeKey(value).replace(/[^a-z0-9]/g, "");
+  if (!rowsIn.length) return { rows: [], freeRows: [], freeWarnings: [], errors: ["File statistiche vuoto."] };
+  const normHeader = (value) => normalizeKey(value).replace(/\+/g, "plus").replace(/-/g, "minus").replace(/[^a-z0-9]/g, "");
   let headerRow = -1; let indexes = null;
   for (let i = 0; i < Math.min(rowsIn.length, 5); i++) {
     const headers = rowsIn[i].map(normHeader);
@@ -2439,18 +2837,31 @@ function parseAssistedFantasyStatsTable(table, options = {}) {
       mediaVoto: col("mediavoto", "mv", "media"),
       partiteVoto: col("partitevoto", "pv", "presenzeavoto", "partite"),
       quotation: col("quotazioneattuale", "quotazione", "qa"),
-      fvm: col("fvm", "fantavaloredimercato")
+      fvm: col("fvm", "fantavaloredimercato"),
+      sourceId: col("id"),
+      goalsFor: col("gf", "golfatti"), goalsAgainst: col("gs", "golsubiti"),
+      penaltiesSaved: col("rp", "rigoriparati"), penaltiesTaken: col("rc", "rigoricalciati"),
+      penaltiesScored: col("rplus", "rigorisegnati"), penaltiesMissed: col("rminus", "rigorisbagliati"),
+      assists: col("ass", "assist"), yellow: col("amm", "ammonizioni"),
+      red: col("esp", "espulsioni"), ownGoals: col("au", "autogol")
     };
     if (candidate.name >= 0 && (candidate.fantamedia >= 0 || candidate.mediaVoto >= 0)) {
       headerRow = i; indexes = candidate; break;
     }
   }
   if (!indexes) {
-    return { rows: [], errors: ["Intestazione non valida: servono Nome/Giocatore e almeno Fm/Fantamedia oppure Mv/MediaVoto. Colonne facoltative: R, Squadra, Pv/PartiteVoto, QuotazioneAttuale, FVM."] };
+    return { rows: [], freeRows: [], freeWarnings: [], errors: ["Intestazione non valida: servono Nome/Giocatore e almeno Fm/Fantamedia oppure Mv/MediaVoto. Colonne facoltative: R, Squadra, Pv/PartiteVoto, QuotazioneAttuale, FVM."] };
   }
   const rosterByKey = new Map(state.rosterPlayers.map((pl) => [tradePlayerKey(pl.name), pl]));
   const factorByKey = new Map(state.tradeFactors.map((f) => [f.player_key, f]));
   const seen = new Set(); const rows = []; const errors = [];
+  const freeRows = []; const freeWarnings = []; const seenFree = new Set();
+  const freeByKey = new Map();
+  state.players.forEach((player) => {
+    const freeKey = tradePlayerKey(player.name) + "|" + player.role + "|" + normalizeKey(player.team);
+    if (!freeByKey.has(freeKey)) freeByKey.set(freeKey, []);
+    freeByKey.get(freeKey).push(player);
+  });
   const num = (raw) => {
     if (typeof raw === "number") return raw;
     const value = String(raw ?? "").trim().replace(",", ".");
@@ -2464,7 +2875,67 @@ function parseAssistedFantasyStatsTable(table, options = {}) {
     if (!player) {
       if (!options.allSerieA) {
         errors.push("Riga " + rowNumber + ": giocatore non in rosa o non abbinato (" + name + ").");
+        return;
       }
+      /* Svincolati Comparatore: matching rigoroso e univoco nome+ruolo+club.
+         Un mancato abbinamento non annulla l'import rose e non inventa dati. */
+      const role = indexes.role >= 0 ? String(cells[indexes.role] ?? "").trim().toUpperCase() : "";
+      const club = indexes.club >= 0 ? String(cells[indexes.club] ?? "").trim() : "";
+      const freeKey = tradePlayerKey(name) + "|" + role + "|" + normalizeKey(club);
+      const matches = freeByKey.get(freeKey) || [];
+      if (!matches.length) return;
+      if (matches.length !== 1 || seenFree.has(matches[0].id)) {
+        freeWarnings.push(name + " (" + role + " · " + club + "): abbinamento svincolato ambiguo/duplicato, statistiche non aggiornate.");
+        return;
+      }
+      const freePlayer = matches[0];
+      const partiteFree = indexes.partiteVoto >= 0 ? num(cells[indexes.partiteVoto]) : null;
+      if (partiteFree === null || !Number.isInteger(partiteFree) || partiteFree < 0 || partiteFree > 38) {
+        freeWarnings.push(freePlayer.name + ": Pv non valido, statistiche svincolato non aggiornate.");
+        return;
+      }
+      const freeRow = { player_id: freePlayer.id, partite_voto: partiteFree };
+      let freeValid = true;
+      const freeFields = [
+        ["source_player_id", indexes.sourceId, 0, 100000000],
+        ["media_voto", indexes.mediaVoto, 3, 10],
+        ["fantamedia", indexes.fantamedia, 3, 12],
+        ["goals_for", indexes.goalsFor, 0, 100],
+        ["goals_against", indexes.goalsAgainst, 0, 100],
+        ["penalties_saved", indexes.penaltiesSaved, 0, 100],
+        ["penalties_taken", indexes.penaltiesTaken, 0, 100],
+        ["penalties_scored", indexes.penaltiesScored, 0, 100],
+        ["penalties_missed", indexes.penaltiesMissed, 0, 100],
+        ["assists", indexes.assists, 0, 100],
+        ["yellow_cards", indexes.yellow, 0, 100],
+        ["red_cards", indexes.red, 0, 100],
+        ["own_goals", indexes.ownGoals, 0, 100]
+      ];
+      freeFields.forEach(([field, index, min, max]) => {
+        if (index < 0 || !freeValid) return;
+        let value = num(cells[index]);
+        if (partiteFree === 0 && (field === "fantamedia" || field === "media_voto")) value = null;
+        if (value === null) {
+          if (partiteFree > 0 && (field === "fantamedia" || field === "media_voto")) freeValid = false;
+          else if (field === "fantamedia" || field === "media_voto") freeRow[field] = null;
+          return;
+        }
+        const integerField = field !== "fantamedia" && field !== "media_voto";
+        if (!Number.isFinite(value) || value < min || value > max ||
+            (integerField && !Number.isInteger(value))) { freeValid = false; return; }
+        freeRow[field] = value;
+      });
+      if (freeValid && freeRow.penalties_taken !== undefined &&
+          freeRow.penalties_scored !== undefined && freeRow.penalties_missed !== undefined &&
+          freeRow.penalties_taken !== freeRow.penalties_scored + freeRow.penalties_missed) {
+        freeValid = false;
+      }
+      if (!freeValid) {
+        freeWarnings.push(freePlayer.name + ": statistiche non valide, svincolato non aggiornato.");
+        return;
+      }
+      seenFree.add(freePlayer.id);
+      freeRows.push(freeRow);
       return;
     }
     const key = tradePlayerKey(player.name);
@@ -2526,7 +2997,16 @@ function parseAssistedFantasyStatsTable(table, options = {}) {
     errors.push("Copertura rose incompleta: " + rows.length + "/" + state.rosterPlayers.length +
       (missing.length ? "; mancanti: " + missing.slice(0, 20).join(", ") : "") + ".");
   }
-  return { rows, errors };
+  if (options.allSerieA && freeRows.length < state.players.length) {
+    const updatedIds = new Set(freeRows.map((row) => row.player_id));
+    const missingFree = state.players.filter((player) => !updatedIds.has(player.id));
+    if (missingFree.length) {
+      freeWarnings.push("Svincolati senza statistiche aggiornate: " + missingFree.length + "/" +
+        state.players.length + " (" + missingFree.slice(0, 12).map((player) => player.name).join(", ") +
+        (missingFree.length > 12 ? ", …" : "") + ").");
+    }
+  }
+  return { rows, freeRows, freeWarnings, errors };
 }
 function parseAssistedFantasyStatsCsv(text) {
   const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/)
@@ -2571,7 +3051,7 @@ async function handleAssistedFantasyStatsImport(event) {
   report.hidden = false; report.className = "alert";
   report.textContent = "Lettura file statistiche assistite…";
   try {
-    const { rows, errors } = await parseAssistedFantasyStatsFile(file);
+    const { rows, freeRows = [], freeWarnings = [], errors } = await parseAssistedFantasyStatsFile(file);
     if (errors.length) {
       report.className = "alert alert-error";
       report.innerHTML = "<strong>Import annullato, nulla modificato:</strong><br>" +
@@ -2584,7 +3064,9 @@ async function handleAssistedFantasyStatsImport(event) {
       row.fantamedia !== undefined).length;
     const ok = await confirmDialog("Importare statistiche assistite?",
       "Aggiorni fantamedia/media voto di " + rows.length + " giocatori in rosa (" +
-      fantasyCount + " con fantamedia; Pv=0 senza media inventata; ultimo stato, nessuna cronologia). " +
+      fantasyCount + " con fantamedia) e statistiche Comparatore di " + freeRows.length +
+      " svincolati abbinati nome+ruolo+club; Pv=0 senza media inventata; ultimo stato, nessuna cronologia. " +
+      (freeWarnings.length ? "Avvisi svincolati: " + freeWarnings.slice(0, 3).join(" ") + " " : "") +
       "Usa solo dati che hai il diritto di utilizzare: Fantacalcio.it vieta scraping, copia e archiviazione automatica, quindi il portale non li importa da solo.",
       "Importa statistiche");
     if (!ok) {
@@ -2592,25 +3074,25 @@ async function handleAssistedFantasyStatsImport(event) {
       report.textContent = "Import annullato: dati attuali invariati.";
       return;
     }
-    const now = new Date().toISOString();
     const sourceName = /\.xlsx$/i.test(file.name)
       ? "File statistiche fornito da ste da Fantacalcio.it"
       : "Import assistito Super Admin";
-    const payload = rows.map((row) => ({ ...row,
-      fantamedia_source_name: sourceName,
-      fantamedia_source_url: sourceUrl,
-      fantamedia_updated_at: now
-    }));
     setLoading(true, "Import statistiche assistite…");
-    for (let i = 0; i < payload.length; i += 50) {
-      const { error } = await sb.from("roster_player_factors")
-        .upsert(payload.slice(i, i + 50), { onConflict: "player_key" });
-      if (error) throw error;
-    }
-    report.className = "alert alert-success";
-    report.textContent = "Statistiche assistite aggiornate per " + rows.length +
-      " giocatori (" + fantasyCount + " con fantamedia). Scambi e Probabili le useranno nel rendimento stimato.";
-    toast("Statistiche assistite aggiornate: " + rows.length + " giocatori.", "success");
+    const { data, error } = await sb.rpc("import_assisted_stats", {
+      p_roster: rows,
+      p_free_agents: freeRows,
+      p_source_name: sourceName,
+      p_source_url: sourceUrl
+    });
+    if (error) throw error;
+    const rosterUpdated = data && data.roster_updated !== undefined ? data.roster_updated : rows.length;
+    const freeUpdated = data && data.free_agents_updated !== undefined ? data.free_agents_updated : freeRows.length;
+    report.className = freeWarnings.length ? "alert alert-warning" : "alert alert-success";
+    report.innerHTML = "<strong>Statistiche assistite aggiornate:</strong> " + escapeHtml(rosterUpdated) +
+      " giocatori in rosa (" + fantasyCount + " con fantamedia) e " + escapeHtml(freeUpdated) +
+      " svincolati per il Comparatore." +
+      (freeWarnings.length ? "<br>" + freeWarnings.slice(0, 12).map(escapeHtml).join("<br>") : "");
+    toast("Statistiche aggiornate: " + rosterUpdated + " in rosa, " + freeUpdated + " svincolati.", "success");
     await loadAll();
   } catch (error) {
     report.className = "alert alert-error";
@@ -3457,6 +3939,30 @@ function bindEvents() {
   on("#fantasy-stats-csv-file", "change", handleAssistedFantasyStatsImport);
   on("#availability-player", "change", fillAvailabilityForm);
   on("#availability-form", "submit", handleAvailabilitySave);
+  $$("[data-comparator-status]").forEach((btn) => btn.addEventListener("click", () => {
+    state.comparatorStatus = btn.dataset.comparatorStatus; renderComparator();
+  }));
+  $$("[data-comparator-role]").forEach((btn) => btn.addEventListener("click", () => {
+    state.comparatorRole = btn.dataset.comparatorRole; renderComparator();
+  }));
+  on("#comparator-search-a", "input", (e) => { state.comparatorSearchA = e.target.value; renderComparator(); });
+  on("#comparator-search-b", "input", (e) => { state.comparatorSearchB = e.target.value; renderComparator(); });
+  on("#comparator-player-a", "change", (e) => { state.comparatorA = e.target.value; renderComparator(); });
+  on("#comparator-player-b", "change", (e) => { state.comparatorB = e.target.value; renderComparator(); });
+  on("#comparator-swap-button", "click", () => {
+    const oldA = state.comparatorA; state.comparatorA = state.comparatorB; state.comparatorB = oldA;
+    renderComparator();
+  });
+  on("#comparator-reset-button", "click", () => {
+    state.comparatorStatus = "ALL"; state.comparatorRole = "ALL";
+    state.comparatorSearchA = ""; state.comparatorSearchB = "";
+    const searchA = $("#comparator-search-a"); if (searchA) searchA.value = "";
+    const searchB = $("#comparator-search-b"); if (searchB) searchB.value = "";
+    const defaults = comparatorDefaultKeys(comparatorEntries());
+    state.comparatorA = defaults.a; state.comparatorB = defaults.b;
+    renderComparator();
+  });
+  on("#comparator-copy-button", "click", copyComparatorSummary);
   on("#lineup-team-select", "change", () => {
     const playerSelect = $("#lineup-player");
     if (playerSelect) { playerSelect.value = ""; playerSelect.dataset.teamId = ""; }
@@ -3533,7 +4039,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=24");
+      window.location.replace("index.html?v=25");
     }
   } catch (error) {
     console.warn(error);
@@ -3543,7 +4049,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=24"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=25"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");
