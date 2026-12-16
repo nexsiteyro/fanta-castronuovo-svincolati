@@ -19,6 +19,7 @@ const state = {
   comparatorA: "", comparatorB: "", comparatorInitialized: false, lastComparator: null,
   auctions: [], auctionParticipants: [], auctionPresence: [], auctionBids: [], auctionEvents: [],
   playerMarketStates: [], directPurchases: [], marketAutomationAvailable: false,
+  autoAuctionPreview: null, autoAuctionPreviewAvailable: false,
   auctionsAvailable: false, selectedAuctionId: new URLSearchParams(window.location.search).get("asta"),
   auctionBusy: false, auctionServerOffsetMs: 0, auctionHeartbeatTimer: null, auctionClockTimer: null,
   auctionScheduleSignature: "", lastAuctionPollLoad: 0,
@@ -30,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=27: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=28: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=27";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=27", ranking: "classifica.html?v=27", auctions: "aste.html?v=27", purchases: "acquisti.html?v=27", trades: "scambi.html?v=27", comparator: "comparatore.html?v=27", lineup: "probabili.html?v=27", formation: "formazione.html?v=27", admin: "admin.html?v=27" };
+const HOME_URL = "dashboard.html?v=28";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=28", ranking: "classifica.html?v=28", auctions: "aste.html?v=28", purchases: "acquisti.html?v=28", trades: "scambi.html?v=28", comparator: "comparatore.html?v=28", lineup: "probabili.html?v=28", formation: "formazione.html?v=28", admin: "admin.html?v=28" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -51,8 +52,24 @@ function formatQuotation(value) {
 function formatDate(value) {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("it-IT", {
-    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit",
+    minute: "2-digit", timeZone: "Europe/Rome"
   });
+}
+function formatAuctionDateTime(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("it-IT", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    timeZone: "Europe/Rome"
+  }).formatToParts(d);
+  const part = (type) => {
+    const found = parts.find((row) => row.type === type);
+    return found ? found.value : "";
+  };
+  return part("weekday") + " " + part("day") + " " + part("month") + " " +
+    part("year") + " alle " + part("hour") + ":" + part("minute");
 }
 function isSuperAdmin() { return state.profile && state.profile.role === "super_admin"; }
 function marketOpen() { return Boolean(state.market && state.market.is_open); }
@@ -197,6 +214,59 @@ function formatCountdownUntil(date) {
   if (hours > 0) return "tra " + hours + "h" + (mins ? " " + mins + "m" : "");
   return "tra " + mins + " minuti";
 }
+function autoAuctionPreviewItems() {
+  return state.autoAuctionPreview && Array.isArray(state.autoAuctionPreview.items)
+    ? state.autoAuctionPreview.items : [];
+}
+function autoAuctionPreviewForPlayer(playerId) {
+  return autoAuctionPreviewItems().find((row) => row.player_id === playerId) || null;
+}
+function autoAuctionBlockedForPlayer(playerId) {
+  const blocked = state.autoAuctionPreview &&
+    Array.isArray(state.autoAuctionPreview.blocked)
+    ? state.autoAuctionPreview.blocked : [];
+  return blocked.find((row) => row.player_id === playerId) || null;
+}
+function autoAuctionBlockedText(blocked) {
+  if (!blocked) return "";
+  if (blocked.reason === "automation_disabled") {
+    return "programmazione automatica disattivata: il SUPER ADMIN programmerà l’asta manualmente.";
+  }
+  if (blocked.reason === "suppressed_by_super_admin") {
+    return "programmazione automatica sospesa dal SUPER ADMIN: nessuna data automatica prevista finché non interviene manualmente o cambiano gli interessi.";
+  }
+  if (blocked.reason === "insufficient_eligible_teams") {
+    return "data non ancora prevista: servono almeno due società interessate con un posto acquisti libero (ora " +
+      blocked.eligible_count + ").";
+  }
+  if (blocked.reason === "already_acquired") {
+    return "giocatore già acquistato: nessuna asta automatica prevista.";
+  }
+  return "data automatica non ancora prevista.";
+}
+function autoAuctionStatusText(player) {
+  const auction = state.auctions.find((row) =>
+    row.player_id === player.id &&
+    ["scheduled","waiting","live","paused","awaiting_validation"].includes(row.status));
+  if (auction) {
+    return (auction.is_recovery ? "Recupero programmato: " : "Asta programmata: ") +
+      formatAuctionDateTime(auction.scheduled_at) + ".";
+  }
+  if (!autoAuctionsEnabled()) {
+    return "Programmazione automatica disattivata: il SUPER ADMIN programmerà l’asta manualmente.";
+  }
+  const preview = autoAuctionPreviewForPlayer(player.id);
+  if (preview) {
+    return "Asta automatica prevista: " +
+      formatAuctionDateTime(preview.predicted_at) +
+      ". Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi o se il SUPER ADMIN sposta/annulla.";
+  }
+  const blocked = autoAuctionBlockedForPlayer(player.id);
+  if (blocked) return "Asta automatica: " + autoAuctionBlockedText(blocked);
+  return state.autoAuctionPreviewAvailable
+    ? "Asta automatica: data prevista in aggiornamento in base agli interessi attuali."
+    : "Asta automatica: data prevista in caricamento.";
+}
 function marketStatusHtml(player, compact = false) {
   if (!playerIsAvailable(player)) {
     return '<div class="market-status is-acquired"><strong>Già acquistato</strong>' +
@@ -230,15 +300,22 @@ function marketStatusHtml(player, compact = false) {
   }
   if (info.interests.length >= 2) {
     const auction = info.openAuction;
-    return '<div class="market-status is-auction"><strong>Asta automatica:</strong> ' +
-      (auction
-        ? (auction.is_recovery ? 'Recupero programmato il ' : 'programmata il ') +
-          '<strong>' + escapeHtml(formatDate(auction.scheduled_at)) + '</strong>.'
-        : purchasesAreOpen()
-          ? (autoAuctionsEnabled()
-              ? 'verrà programmata martedì o giovedì alle 21:00.'
-              : 'programmazione automatica disattivata dal SUPER ADMIN.')
-          : 'verrà programmata dal 01/01/2027, martedì o giovedì alle 21:00.') +
+    const preview = autoAuctionPreviewForPlayer(player.id);
+    const blocked = autoAuctionBlockedForPlayer(player.id);
+    const auctionText = auction
+      ? (auction.is_recovery ? 'Recupero programmato: ' : 'Asta programmata: ') +
+        '<strong>' + escapeHtml(formatAuctionDateTime(auction.scheduled_at)) + '</strong>.'
+      : !autoAuctionsEnabled()
+        ? 'programmazione automatica disattivata: il SUPER ADMIN programmerà l’asta manualmente.'
+        : preview
+          ? 'prevista <strong>' + escapeHtml(formatAuctionDateTime(preview.predicted_at)) +
+            '</strong>. <small>Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi o se il SUPER ADMIN sposta/annulla.</small>'
+          : blocked
+            ? escapeHtml(autoAuctionBlockedText(blocked))
+            : 'data prevista in aggiornamento in base agli interessi attuali.';
+    return '<div class="market-status is-auction"><strong>' +
+      (auction ? 'Asta:' : 'Asta automatica:') + '</strong> ' +
+      auctionText +
       ' Puoi aggiungerti manifestando interesse fino all’avvio.' +
       (!isSuperAdmin() && purchaseSlotsFull(myPurchaseCounts())
         ? '<div class="purchase-limit-inline"><strong>' +
@@ -402,7 +479,7 @@ function renderPurchaseLimitBanner() {
       '<div class="purchase-limit-banner is-info"><strong>Limite acquisti: massimo ' +
       limit + ' per società.</strong> A ' + limit + '/' + limit +
       ' completati una società non può più manifestare interessi, partecipare ad aste o acquistare. ' +
-      '<a href="acquisti.html?v=27">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=28">Vai ad Acquisti</a></div>';
     return;
   }
   const counts = myPurchaseCounts();
@@ -414,23 +491,23 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=27">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=28">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=27">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=28">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=27">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=28">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = '<div class="purchase-limit-banner is-info">' +
       '<strong>' + escapeHtml(purchaseCountsText(counts)) + '.</strong> ' +
       'Massimo ' + counts.limit + ' acquisti completati per società. ' +
-      '<a href="acquisti.html?v=27">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=28">Vai ad Acquisti</a></div>';
   }
 }
 function renderHeader() {
@@ -514,6 +591,24 @@ function renderDashboard() {
       : state.systemStatus === "error"
         ? "Caricamento non riuscito: ricarica la pagina o riprova tra poco."
         : "Caricamento dei dati in corso.";
+  }
+  const homeNextAuction = $("#home-next-auction");
+  if (homeNextAuction) {
+    const nextScheduled = state.auctions
+      .filter((auction) => ["scheduled","waiting"].includes(auction.status) && !auction.started_at)
+      .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at))[0];
+    const nextPreview = autoAuctionPreviewItems()[0];
+    homeNextAuction.textContent = nextScheduled
+      ? "Prossima asta programmata: " + nextScheduled.player_name + ", " +
+        formatAuctionDateTime(nextScheduled.scheduled_at) +
+        ". Ci si può aggiungere fino all’avvio."
+      : !autoAuctionsEnabled()
+        ? "Programmazione automatica disattivata: le aste vengono programmate manualmente dal SUPER ADMIN."
+        : nextPreview
+          ? "Prossima asta automatica prevista: " + nextPreview.player_name + ", " +
+            formatAuctionDateTime(nextPreview.predicted_at) +
+            ". Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi o se il SUPER ADMIN sposta/annulla."
+          : "Con almeno due interessi, qui vedrai giorno, data e ora precisi della prossima asta automatica prevista.";
   }
   const adminSection = $("#home-admin-section");
   if (adminSection) adminSection.hidden = !isSuperAdmin();
@@ -689,7 +784,7 @@ async function loadAll() {
     state.activity = isSuperAdmin() ? (activity.data || []) : [];
     const [rosterPlayers, teamCredits, tradeFactors, tradeAvailability, syncLog, lineupStatus,
       freeAgentStats, auctions, auctionParticipants, auctionPresence, auctionBids, auctionEvents,
-      playerMarketStates, directPurchases, purchaseSummary] = await Promise.all([
+      playerMarketStates, directPurchases, purchaseSummary, autoAuctionPreview] = await Promise.all([
       sb.from("roster_players").select("*").order("name", { ascending: true }),
       sb.from("team_credits").select("*"),
       sb.from("roster_player_factors").select("*"),
@@ -705,7 +800,8 @@ async function loadAll() {
       sb.from("player_market_state").select("*"),
       sb.from("direct_purchases").select("*").eq("status", "active")
         .order("purchased_at", { ascending: false }),
-      sb.rpc("market_purchase_limit_summary")
+      sb.rpc("market_purchase_limit_summary"),
+      sb.rpc("market_auto_auction_preview")
     ]);
     if (loadId !== state.loadSequence) return; /* caricamento superato */
     if (tradeFactors.error || tradeAvailability.error) {
@@ -725,6 +821,8 @@ async function loadAll() {
     state.marketAutomationAvailable = !playerMarketStates.error && !directPurchases.error;
     state.purchaseSummary = purchaseSummary.error ? null : purchaseSummary.data;
     state.purchaseLimitAvailable = !purchaseSummary.error;
+    state.autoAuctionPreview = autoAuctionPreview.error ? null : autoAuctionPreview.data;
+    state.autoAuctionPreviewAvailable = !autoAuctionPreview.error;
     if (rosterPlayers.error || teamCredits.error) {
       /* Tabelle rose non ancora create: il portale resta funzionante e il
          valutatore mostra lo stato vuoto. */
@@ -901,7 +999,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=27");
+  window.location.replace("index.html?v=28");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -931,6 +1029,7 @@ async function toggleInterest(playerId, button) {
       toast("Interesse manifestato. Ricorda: non e un acquisto.", "success");
     }
     renderAll();
+    scheduleReload();
   } catch (error) {
     toast(friendlyError(error), "error");
     scheduleReload();
@@ -2524,6 +2623,10 @@ function comparatorIdentityHtml(entry, side) {
   const extra = entry.kind === "free"
     ? "Società interessate: <strong>" + entry.interests + "</strong>" +
       (entry.interestedTeams.length ? " (" + escapeHtml(entry.interestedTeams.join(", ")) + ")" : "") +
+      (entry.interests >= 2
+        ? "<br>" + escapeHtml(autoAuctionStatusText(
+            state.players.find((player) => player.id === entry.id) || entry))
+        : "") +
       "<br><small>L’interesse è una preferenza non vincolante.</small>"
     : "Valore stimato resto stagione: <strong>" +
       (entry.estimate && entry.estimate.matched ? comparatorFormat(entry.estimate.value, 0) : "—") + "</strong>" +
@@ -3797,7 +3900,7 @@ function auctionCardHtml(auction) {
     '<div class="auction-card-main"><p class="eyebrow">' + escapeHtml(auctionStatusLabel(auction)) + '</p>' +
     '<h3>' + auctionPlayerHtml(auction) + '</h3>' +
     '<p>' + (auction.is_recovery ? 'Recupero: ' : 'Programmata: ') +
-    '<strong>' + escapeHtml(formatDate(auction.scheduled_at)) + '</strong>' +
+    '<strong>' + escapeHtml(formatAuctionDateTime(auction.scheduled_at)) + '</strong>' +
     (auction.scheduling_mode === 'automatic' ? ' · <span class="status-pill">Automatica</span>' : '') +
     (auction.is_recovery ? ' · <span class="status-pill">Recupero</span>' : '') +
     (auction.scheduling_mode === 'manual' && auction.status !== 'validated' ? ' · <span class="status-pill">Manuale</span>' : '') +
@@ -3853,7 +3956,8 @@ function renderAuctionScheduleForm() {
   $('#auction-participants-preview').textContent = chosen
     ? 'Partecipanti iniziali con posto acquisti libero: ' +
       chosen.eligibleTeamNames.join(', ') +
-      '. Le società senza posti liberi non vengono aggiunte. Altre società potranno aggiungersi manifestando interesse fino all’avvio; dopo l’avvio l’elenco sarà bloccato.'
+      '. Le società senza posti liberi non vengono aggiunte. Altre società potranno aggiungersi manifestando interesse fino all’avvio; dopo l’avvio l’elenco sarà bloccato. ' +
+      autoAuctionStatusText(chosen.player)
     : 'Servono almeno due società interessate con un posto acquisti libero. Con un solo interesse vale l’acquisto diretto a 1 credito dopo 10 giorni.';
   const submit = $('#auction-schedule-form button[type="submit"]');
   if (submit) submit.disabled = !chosen || state.auctionBusy;
@@ -3994,7 +4098,7 @@ function auctionRoomHtml(auction) {
   }).join('');
   return '<article class="card auction-room status-' + escapeHtml(auction.status) + '">' +
     '<div class="auction-room-heading"><div><p class="eyebrow">Sala asta · ' + escapeHtml(auctionStatusLabel(auction)) + '</p>' +
-    '<h3>' + auctionPlayerHtml(auction) + '</h3><p>Programmata: <strong>' + escapeHtml(formatDate(auction.scheduled_at)) + '</strong></p></div>' +
+    '<h3>' + auctionPlayerHtml(auction) + '</h3><p>Programmata: <strong>' + escapeHtml(formatAuctionDateTime(auction.scheduled_at)) + '</strong></p></div>' +
     '<div class="auction-timer" aria-live="polite"><span>Timer</span><strong id="auction-timer-value">' + escapeHtml(auctionTimerText(auction)) + '</strong></div></div>' +
     banner +
     '<div class="auction-current"><span>Offerta corrente</span><strong>' +
@@ -4138,7 +4242,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=27&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=28&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -4368,7 +4472,7 @@ async function handleAutoAuctionsToggle() {
   if (!await confirmDialog(
     next ? 'Riattivare la programmazione automatica?' : 'Disattivare la programmazione automatica?',
     next
-      ? 'Dal 01/01/2027 il sistema programmerà automaticamente i giocatori con almeno due interessi martedì/giovedì alle 21:00 e gestirà i recuperi.'
+      ? 'Dal 01/01/2027 il sistema programmerà automaticamente i giocatori con almeno due interessi martedì/giovedì alle 21:00 e gestirà i recuperi. Le date previste precise torneranno visibili in Aste, Svincolati e Classifica interessi.'
       : 'Non verranno create nuove aste automatiche né recuperi automatici. Le aste già programmate e quelle manuali non verranno annullate.',
     next ? 'Riattiva' : 'Disattiva')) return;
   state.auctionBusy = true;
@@ -4386,6 +4490,62 @@ async function handleAutoAuctionsToggle() {
     renderAll();
   }
 }
+function predictedAuctionCardHtml(item) {
+  const teams = Array.isArray(item.teams) ? item.teams : [];
+  const eligibleTeams = Array.isArray(item.eligible_teams) ? item.eligible_teams : [];
+  const chips = teams.map((name) =>
+    '<span class="chip' + (state.profile && name === state.profile.team_name ? ' is-mine' : '') + '">' +
+    escapeHtml(name) + (state.profile && name === state.profile.team_name ? ' (tu)' : '') +
+    '</span>').join('');
+  return '<article class="card auction-card status-predicted">' +
+    '<div class="auction-card-main"><p class="eyebrow">Prevista · non ancora programmata</p>' +
+    '<h3><span class="role-badge role-badge-small role-' + escapeHtml(item.player_role) + '">' +
+    escapeHtml(item.player_role) + '</span> <strong>' + escapeHtml(item.player_name) + '</strong>' +
+    '<span class="muted"> · ' + escapeHtml(ROLE_NAMES[item.player_role] || item.player_role) +
+    ' · ' + escapeHtml(item.player_team) +
+    (item.player_quotation !== null && item.player_quotation !== undefined
+      ? ' · Quotazione ' + escapeHtml(formatQuotation(item.player_quotation)) : '') +
+    '</span></h3>' +
+    '<p>Asta automatica prevista: <strong>' +
+    escapeHtml(formatAuctionDateTime(item.predicted_at)) + '</strong></p>' +
+    '<p class="muted">' + escapeHtml(item.interest_count) +
+    (item.interest_count === 1 ? ' interesse' : ' interessi') + ' · ' +
+    escapeHtml(item.eligible_count) + ' società con posto acquisti libero' +
+    (eligibleTeams.length ? ': ' + escapeHtml(eligibleTeams.join(', ')) : '') + '.</p>' +
+    '<div class="chip-list">' + chips + '</div>' +
+    '<p class="form-hint">Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi o se il SUPER ADMIN sposta/annulla. Puoi aggiungerti manifestando interesse fino all’avvio effettivo.</p>' +
+    '</div></article>';
+}
+function renderPredictedAuctions() {
+  const list = $('#auction-predicted-list');
+  if (!list) return;
+  const items = autoAuctionPreviewItems();
+  const empty = $('#auction-predicted-empty');
+  const note = $('#auction-predicted-note');
+  list.innerHTML = items.map(predictedAuctionCardHtml).join('');
+  if (empty) {
+    empty.hidden = items.length > 0;
+    const title = empty.querySelector('h3');
+    const text = empty.querySelector('p');
+    if (!autoAuctionsEnabled()) {
+      if (title) title.textContent = 'Programmazione automatica disattivata';
+      if (text) text.textContent = 'Nessuna data automatica prevista: il SUPER ADMIN programmerà le aste manualmente.';
+    } else if (!state.autoAuctionPreviewAvailable) {
+      if (title) title.textContent = 'Previsioni in caricamento';
+      if (text) text.textContent = 'Stiamo calcolando giorno, data e ora previsti in base agli interessi attuali.';
+    } else {
+      if (title) title.textContent = 'Nessuna asta automatica prevista';
+      if (text) text.textContent = 'Al momento non ci sono giocatori con almeno due società interessate con un posto acquisti libero e senza un’asta già programmata.';
+    }
+  }
+  if (note) {
+    note.textContent = !autoAuctionsEnabled()
+      ? 'Automazione disattivata dal SUPER ADMIN: queste date non vengono generate e le aste restano manuali.'
+      : items.length
+        ? 'Queste sono previsioni precise in base agli interessi attuali, non aste già create. Le aste automatiche vengono programmate dal sistema dal 01/01/2027; le date possono cambiare se cambiano gli interessi o se il SUPER ADMIN sposta/annulla.'
+        : 'Quando un giocatore avrà almeno due interessi eleggibili, qui compariranno giorno, data e ora previsti.';
+  }
+}
 function renderAuctions() {
   if (PAGE !== 'auctions' || !$('#auction-open-list')) return;
   const preserved = {};
@@ -4394,6 +4554,7 @@ function renderAuctions() {
     if (el && el.value) preserved[id] = el.value;
   });
   renderAuctionScheduleForm();
+  renderPredictedAuctions();
   const openStatuses = ['live','paused','waiting','awaiting_validation','scheduled'];
   const open = state.auctions.filter((a) => openStatuses.includes(a.status))
     .sort((a, b) => openStatuses.indexOf(a.status) - openStatuses.indexOf(b.status) ||
@@ -4841,7 +5002,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=27");
+      window.location.replace("index.html?v=28");
     }
   } catch (error) {
     console.warn(error);
@@ -4851,7 +5012,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=27"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=28"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");

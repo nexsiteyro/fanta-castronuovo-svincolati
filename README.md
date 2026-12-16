@@ -9,7 +9,8 @@ diretti e aste partono dal **01/01/2027**. Con un solo interesse la società
 interessata può acquistare direttamente a **1 credito dopo 10 giorni** dal
 01/01/2027 o da quando l’interesse è diventato unico. Con almeno due
 interessi il sistema programma automaticamente l’asta martedì/giovedì alle
-21:00 Europe/Rome. Ogni società può completare al massimo **5 acquisti**:
+21:00 Europe/Rome e il portale mostra già giorno, data e ora previsti
+(es. martedì 5 gennaio 2027 alle 21:00), aggiornati in base agli interessi. Ogni società può completare al massimo **5 acquisti**:
 a 5/5 non può più manifestare interessi, partecipare ad aste o acquistare.
 
 Stack: HTML5, CSS3, JavaScript Vanilla ES6+, Supabase Auth, PostgreSQL,
@@ -20,7 +21,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=27 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=28 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -52,6 +53,7 @@ fanta-castronuovo-svincolati/
     ├── aste.sql
     ├── mercato-aste-2027.sql
     ├── acquisti-limite-5.sql
+    ├── aste-automatiche-previsioni.sql
     ├── comparatore.sql
     └── functions/
         └── admin-teams/
@@ -147,7 +149,7 @@ ripristinati automaticamente.
 
 ### Limite massimo: 5 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=27`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=28`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
 (es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
@@ -188,6 +190,19 @@ L’ordine è deterministico: più interessi prima, poi data in cui il giocatore
 ha raggiunto due interessi, poi nome. Le nuove programmazioni automatiche
 hanno almeno due ore di preavviso. Un cron Supabase ogni 5 minuti esegue
 l’automazione anche se nessuno apre il portale; prima del 01/01/2027 è no-op.
+Già prima del 01/01/2027 la sezione Aste mostra **Prossime aste automatiche
+previste**, distinta dalle aste già programmate: per ogni giocatore con almeno
+due interessi eleggibili compaiono società interessate e **giorno, data e ora
+precisi Europe/Rome**. La stessa data prevista è mostrata in Svincolati,
+Classifica interessi, dettaglio giocatore, Comparatore e, per la prossima
+asta, nella card Aste della Home. È una simulazione in sola lettura
+(`market_auto_auction_preview`) che replica ordine, slot ogni 10 minuti,
+massimo 12 per sera, due ore di preavviso, conflitti con aste
+programmate/manuali e recuperi dovuti, senza creare aste prima
+dell’apertura. La data è etichettata come prevista e può cambiare se cambiano
+gli interessi o se il SUPER ADMIN sposta/annulla; con automazione disattivata,
+programmazione soppressa o meno di due società con posto libero non viene
+mostrata una data fuorviante.
 Il SUPER ADMIN può disattivare/riattivare la programmazione automatica da
 Aste o dal Pannello Super Admin senza annullare aste già programmate/manuali,
 e può sempre programmare, spostare, annullare, avviare, sospendere,
@@ -319,7 +334,11 @@ In Supabase → SQL Editor:
    validazione, blocco interessi/partecipazioni a 5/5, cleanup interessi
    residui, controlli atomici in diretto/join/offerta/validazione, cambio
    limite SUPER ADMIN con audit e riepilogo pubblico alle società autenticate).
-10. Esegui tutto `supabase/comparatore.sql` (tabella leggera
+10. Esegui tutto `supabase/aste-automatiche-previsioni.sql` (RPC in sola
+   lettura `market_auto_auction_preview`: date previste precise delle aste
+   automatiche prima ancora che vengano create, con stessa priorità/slot/
+   conflitti dell’automazione; anonimo bloccato).
+11. Esegui tutto `supabase/comparatore.sql` (tabella leggera
    `free_agent_stats`, ultimo stato per svincolato, RLS lettura account
    attivi/scrittura solo Super Admin, Realtime e RPC atomica
    `import_assisted_stats` per aggiornare insieme rose e svincolati).
@@ -437,8 +456,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=27`
-  (coerente con `script.js?v=27`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=28`
+  (coerente con `script.js?v=28`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -452,8 +471,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   nome, quotazione o numero di interessi.
 - Pulsante MANIFESTA INTERESSE / RIMUOVI INTERESSE, un solo interesse per
   squadra e giocatore, disabilitato a mercato chiuso. Svincolati, Classifica
-  e dettaglio mostrano stato acquisto diretto/asta automatica, data/ora e
-  countdown; il pulsante “Acquista ora — 1 credito” compare solo alla
+  e dettaglio mostrano stato acquisto diretto/asta automatica, giorno/data/ora
+  previsti precisi e countdown; il pulsante “Acquista ora — 1 credito” compare solo alla
   società con l’unico interesse quando è eleggibile.
 - Dettaglio giocatore con squadre interessate.
 - Classifica degli interessi aggiornata in tempo reale.

@@ -428,6 +428,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 .auction-card.status-live{border-left-color:var(--it-green)}
 .auction-card.status-paused,.auction-card.status-waiting{border-left-color:var(--gold)}
 .auction-card.status-awaiting_validation{border-left-color:#7c3aed}
+.auction-card.status-predicted{border-left-color:var(--gold);background:linear-gradient(90deg,#fffaf0,#fff)}
 .auction-card h3,.auction-room h3{margin:.25rem 0 .5rem}
 .auction-card-main{min-width:0}
 .auction-result{font-weight:800;color:var(--ink);font-size:1.08rem}
