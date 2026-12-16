@@ -1,5 +1,5 @@
--- FANTA CASTRONUOVO - Probabili / indice di schierabilita' PRIVATO
--- Solo override di stato per la prossima giornata (ultimo stato, storage
+-- FANTA CASTRONUOVO - Probabili a categorie PRIVATO, senza indice numerico
+-- Solo correzione manuale di categoria per la prossima giornata (ultimo stato, storage
 -- leggero). Lettura: SOLO giocatori della propria rosa (RLS), Super Admin
 -- vista gestione. Scrittura: solo Super Admin.
 create table if not exists public.lineup_status (
@@ -8,6 +8,8 @@ create table if not exists public.lineup_status (
   status text not null check (status in ('titolare','ballottaggio','panchina','indisponibile')),
   source_name text not null default '',
   source_url text not null default '',
+  reason text not null default '',
+  expires_at timestamptz,
   updated_at timestamptz not null default now()
 );
 alter table public.lineup_status enable row level security;

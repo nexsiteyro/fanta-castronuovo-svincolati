@@ -68,20 +68,24 @@ const rabAlto = est("Rabiot", 93, "C", { status: "ok", missed_rounds: 0, risk_le
 ok((rabAlto.rangeHigh - rabAlto.rangeLow) / rabAlto.value > 0.3,
   "rischio alto: fascia confidenza piu' larga");
 
-// Schierabilita' privata: rosa sintetica forte vs rosa decimata
+// Probabili privati a categorie: rosa sintetica forte vs rosa decimata
 const mk = (role, starts, status) => ({ role,
   factor: { mp: 15, starts, minutes: starts * 85, goals: 2, assists: 1, yellow: 1, red: 0,
     clean_sheets: 5, saves: 40, goals_against: 12, team_ga_pg: 1.1, stats_present: true },
   availability: { status: status || "ok", missed_rounds: 0, risk_level: "basso" } });
 const strong = [mk("P",15),...Array(8).fill(mk("D",14)),...Array(8).fill(mk("C",14)),...Array(6).fill(mk("A",14))];
 const weak = strong.map((p,i)=> i%2 ? mk(p.role,2,"out") : mk(p.role,3));
-const idxStrong = model.schierabilitaIndex(strong), idxWeak = model.schierabilitaIndex(weak);
-console.log("indice forte", idxStrong.index, idxStrong.semaphore, idxStrong.module,
-  "| indice debole", idxWeak.index, idxWeak.semaphore);
-ok(idxStrong.index >= 75 && idxStrong.semaphore === "verde", "rosa forte: semaforo verde");
-ok(idxWeak.index < idxStrong.index, "rosa decimata: indice piu' basso");
-ok(model.starterProbability({ override: "ballottaggio" }) === 0.55, "override ballottaggio 55%");
-ok(model.starterProbability({ availability: { status: "out" } }) === 0, "out: probabilita' 0");
+const lineupStrong = model.bestLineup(strong), lineupWeak = model.bestLineup(weak);
+console.log("categorie forti", lineupStrong.counts, lineupStrong.module,
+  "| categorie deboli", lineupWeak.counts);
+ok(lineupStrong.counts.titolare === 23, "rosa forte: tutti titolari probabili");
+ok(lineupWeak.counts.indisponibile > 0 && lineupWeak.counts.titolare < lineupStrong.counts.titolare,
+  "rosa decimata: categorie peggiori senza indice numerico");
+ok(model.lineupAssessment({ override: "ballottaggio" }).category === "ballottaggio",
+  "override manuale ballottaggio");
+ok(model.lineupAssessment({ availability: { status: "out" },
+  override: "titolare" }).category === "indisponibile",
+  "out fattuale prevale su override titolare");
 
 // Consigli privati "Chi potresti scambiare": max 5, prudenza su stop brevi
 const candidateInputs = [
@@ -106,15 +110,52 @@ ok(candidates.some((c) => c.name === "StopBreve" && c.label === "Non svendere"),
   "stop breve: non svendere");
 ok(!candidates.some((c) => c.name === "Economico"), "giocatore economico escluso dai consigli");
 
-// Indice personale + miglior undici
+// Categorie personali + miglior undici
 const strongPlayer = model.playerSchierabilita({ name: "Titolare", role: "A",
   factor: { mp: 15, starts: 15, minutes: 1300, goals: 8, assists: 3, yellow: 1, red: 0, next_ease: 0 },
   availability: { status: "ok", risk_level: "basso" } });
-ok(strongPlayer.index >= 75 && strongPlayer.semaphore === "verde", "titolare forte: indice personale verde");
+ok(strongPlayer.category === "titolare" && strongPlayer.categoryLabel === "Titolare probabile",
+  "titolare forte: categoria testuale");
+ok(!("index" in strongPlayer) && !("semaphore" in strongPlayer) && !("prob" in strongPlayer),
+  "nessun indice/semaforo/probabilita' esposto dal modello Probabili");
 const outPlayer = model.playerSchierabilita({ name: "Fuori", role: "A",
   factor: { mp: 15, starts: 15, minutes: 1300, goals: 8, assists: 3, yellow: 1, red: 0 },
   availability: { status: "out", risk_level: "alto" } });
-ok(outPlayer.index < 50 && outPlayer.semaphore === "rosso", "indisponibile: indice personale rosso");
+ok(outPlayer.category === "indisponibile", "indisponibile: categoria testuale");
+const lineupSolidTop = model.lineupAssessment({ name: "McTominay-like", role: "C", playedRounds: 15,
+  factor: { mp: 12, starts: 11, minutes: 985, goals: 4, assists: 0, yellow: 1, red: 0,
+    fantamedia: 6.79, fantamedia_updated_at: "2026-12-15T18:23:29Z",
+    updated_at: "2026-12-15T18:04:42Z", next_ease: -0.5, next_fixtures: "Inter (T) 21/12" },
+  availability: { status: "ok", risk_level: "basso" }, now: "2026-12-16T18:00:00Z" });
+ok(lineupSolidTop.category === "titolare", "top/titolare solido non declassato");
+ok(lineupSolidTop.factors.some((x) => x.includes("difficoltà partita: ostica")),
+  "difficolta' partita ostica mostrata a parole");
+const insufficient = model.lineupAssessment({ name: "PochiDati", role: "D",
+  factor: { mp: 1, starts: 0, minutes: 12, stats_present: true },
+  availability: { status: "ok", risk_level: "dati_insufficienti" } });
+ok(insufficient.category === "dati_insufficienti", "pochi dati: Dati insufficienti");
+const bench = model.lineupAssessment({ name: "Riserva", role: "A", playedRounds: 15,
+  factor: { mp: 10, starts: 1, minutes: 250, stats_present: true },
+  availability: { status: "ok", risk_level: "basso" } });
+ok(bench.category === "panchina", "riserva con campione sufficiente: Panchina");
+const doubt = model.lineupAssessment({ name: "Dubbio", role: "C", playedRounds: 15,
+  factor: { mp: 15, starts: 14, minutes: 1200, stats_present: true },
+  availability: { status: "dubbio", risk_level: "moderato" } });
+ok(doubt.category === "ballottaggio", "dubbio: Ballottaggio spiegato");
+const manual = model.lineupAssessment({ name: "Manuale", role: "D", playedRounds: 15,
+  factor: { mp: 15, starts: 2, minutes: 300, stats_present: true },
+  availability: { status: "ok", risk_level: "basso" },
+  override: { status: "titolare", reason: "Confermato in conferenza",
+    expires_at: "2026-12-20T00:00:00Z" }, now: "2026-12-16T18:00:00Z" });
+ok(manual.category === "titolare" && manual.manual && manual.reason.includes("conferenza"),
+  "correzione manuale con motivo ha precedenza");
+const expiredManual = model.lineupAssessment({ name: "Manuale", role: "D", playedRounds: 15,
+  factor: { mp: 15, starts: 2, minutes: 300, stats_present: true },
+  availability: { status: "ok", risk_level: "basso" },
+  override: { status: "titolare", reason: "Vecchia", expires_at: "2026-12-15T00:00:00Z" },
+  now: "2026-12-16T18:00:00Z" });
+ok(expiredManual.category !== "titolare" && !expiredManual.manual,
+  "correzione manuale scaduta ignorata");
 const mkPlayer = (name, role, starts, status) => ({ name, role,
   factor: { mp: 15, starts, minutes: starts * 85, goals: role === "A" ? 4 : 1, assists: 1,
     yellow: 1, red: 0, clean_sheets: 5, saves: 40, goals_against: 12, next_ease: 0 },
@@ -127,6 +168,11 @@ const best = model.bestLineup(squad);
 ok(best.xi.length === 11, "miglior undici: 11 giocatori");
 ok(!best.xi.some((x) => x.player.name === "D1"), "miglior undici: indisponibile evitato con alternative");
 ok(best.xi.filter((x) => x.role === "P").length === 1, "miglior undici: 1 portiere");
+ok(Object.values(best.alternatives).flat().length > 0 &&
+  Object.values(best.alternatives).flat().every((x) => x.categoryLabel && x.reason),
+  "alternative con categoria e motivo");
+ok(best.risks.every((x) => x.categoryLabel && x.reason),
+  "rischi formazione spiegati a parole");
 
 // Conguaglio cappato ai crediti disponibili (attuali + 100 gennaio)
 const capped = model.creditAdjustment({ theoretical: 38, available: 120, alreadyGives: 0, alreadyReceives: 0 });

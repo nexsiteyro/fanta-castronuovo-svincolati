@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=28: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=29: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=28";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=28", ranking: "classifica.html?v=28", auctions: "aste.html?v=28", purchases: "acquisti.html?v=28", trades: "scambi.html?v=28", comparator: "comparatore.html?v=28", lineup: "probabili.html?v=28", formation: "formazione.html?v=28", admin: "admin.html?v=28" };
+const HOME_URL = "dashboard.html?v=29";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=29", ranking: "classifica.html?v=29", auctions: "aste.html?v=29", purchases: "acquisti.html?v=29", trades: "scambi.html?v=29", comparator: "comparatore.html?v=29", lineup: "probabili.html?v=29", formation: "formazione.html?v=29", admin: "admin.html?v=29" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -479,7 +479,7 @@ function renderPurchaseLimitBanner() {
       '<div class="purchase-limit-banner is-info"><strong>Limite acquisti: massimo ' +
       limit + ' per società.</strong> A ' + limit + '/' + limit +
       ' completati una società non può più manifestare interessi, partecipare ad aste o acquistare. ' +
-      '<a href="acquisti.html?v=28">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=29">Vai ad Acquisti</a></div>';
     return;
   }
   const counts = myPurchaseCounts();
@@ -491,23 +491,23 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=28">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=29">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=28">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=29">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=28">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=29">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = '<div class="purchase-limit-banner is-info">' +
       '<strong>' + escapeHtml(purchaseCountsText(counts)) + '.</strong> ' +
       'Massimo ' + counts.limit + ' acquisti completati per società. ' +
-      '<a href="acquisti.html?v=28">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=29">Vai ad Acquisti</a></div>';
   }
 }
 function renderHeader() {
@@ -999,7 +999,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=28");
+  window.location.replace("index.html?v=29");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -2405,9 +2405,9 @@ function comparatorFormat(value, decimals = 2) {
     minimumFractionDigits: decimals, maximumFractionDigits: decimals
   });
 }
-function comparatorPrivateIndex(rosterPlayer) {
-  /* Privacy Probabili: indice solo per la propria rosa o SUPER ADMIN.
-     Per le rose altrui non viene calcolato né mostrato. */
+function comparatorPrivateCategory(rosterPlayer) {
+  /* Privacy Probabili: categoria solo per la propria rosa o SUPER ADMIN.
+     Per le rose altrui non viene calcolata né mostrata e non entra nel verdetto. */
   if (!rosterPlayer || !state.profile) return null;
   if (!isSuperAdmin() && rosterPlayer.profile_id !== state.profile.id) return null;
   const model = window.FantaTradeModel;
@@ -2416,7 +2416,8 @@ function comparatorPrivateIndex(rosterPlayer) {
     name: rosterPlayer.name, role: rosterPlayer.role,
     factor: factorForPlayer(rosterPlayer),
     availability: availabilityForPlayer(rosterPlayer),
-    override: lineupOverrideFor(rosterPlayer)
+    override: lineupOverrideFor(rosterPlayer),
+    playedRounds: lineupPlayedRounds(), dataUpdatedAt: tradeDataUpdatedAt()
   });
   return scored ? scored : null;
 }
@@ -2426,7 +2427,7 @@ function comparatorEntries() {
     const factor = factorForPlayer(player);
     const availability = availabilityForPlayer(player);
     const estimate = estimateForPlayer(player);
-    const privateIndex = comparatorPrivateIndex(player);
+    const privateCategory = comparatorPrivateCategory(player);
     return {
       key: "roster:" + player.id, kind: "roster", id: player.id,
       name: player.name, role: player.role,
@@ -2450,7 +2451,7 @@ function comparatorEntries() {
       penaltiesMissed: null, ownGoals: null,
       yellow: factor ? comparatorNumber(factor.yellow) : null,
       red: factor ? comparatorNumber(factor.red) : null,
-      availability, estimate, privateIndex,
+      availability, estimate, privateCategory,
       nextFixtures: factor ? factor.next_fixtures : "",
       statsSource: factor && factor.fantamedia_source_name ? factor.fantamedia_source_name : "",
       statsUpdatedAt: factor ? factor.fantamedia_updated_at : null,
@@ -2481,7 +2482,7 @@ function comparatorEntries() {
       ownGoals: stats ? comparatorNumber(stats.own_goals) : null,
       yellow: stats ? comparatorNumber(stats.yellow_cards) : null,
       red: stats ? comparatorNumber(stats.red_cards) : null,
-      availability: null, estimate: null, privateIndex: null,
+      availability: null, estimate: null, privateCategory: null,
       nextFixtures: "",
       statsSource: stats ? stats.source_name : "",
       statsUpdatedAt: stats ? stats.updated_at : null,
@@ -2630,11 +2631,12 @@ function comparatorIdentityHtml(entry, side) {
       "<br><small>L’interesse è una preferenza non vincolante.</small>"
     : "Valore stimato resto stagione: <strong>" +
       (entry.estimate && entry.estimate.matched ? comparatorFormat(entry.estimate.value, 0) : "—") + "</strong>" +
-      (entry.privateIndex
-        ? "<br>Indice Probabili privato: <strong>" + entry.privateIndex.index + "</strong> · " +
-          escapeHtml(entry.privateIndex.category)
+      (entry.privateCategory
+        ? "<br>Probabili (privato): <strong>" +
+          escapeHtml(entry.privateCategory.categoryLabel) + "</strong> · " +
+          escapeHtml(entry.privateCategory.reason)
         : (!isSuperAdmin() && entry.ownerId !== state.profile.id
-          ? "<br><small>Indice Probabili: privato della società proprietaria.</small>" : ""));
+          ? "<br><small>Probabili: categoria privata della società proprietaria.</small>" : ""));
   const availability = entry.kind === "roster" && entry.availability
     ? "<br>Disponibilità: <strong>" + escapeHtml(entry.availability.status === "ok"
         ? "disponibile" : entry.availability.status) + "</strong>" +
@@ -2744,8 +2746,8 @@ function renderComparator() {
       (rosterDates.length ? " aggiornato il " + escapeHtml(formatDate(rosterDates[rosterDates.length - 1])) : "") +
       "; presenze, titolarità, minuti e dettagli stagionali dai fattori già presenti nel portale; disponibilità, " +
       "rischio, calendario e valore resto stagione sono gli stessi dati/stime del Valutatore scambi.</p>" +
-      "<p><strong>Privacy.</strong> L’indice Probabili compare solo per la propria rosa o in vista SUPER ADMIN; " +
-      "per le rose altrui resta privato e non entra nel verdetto.</p>";
+      "<p><strong>Privacy.</strong> La categoria Probabili compare solo per la propria rosa o in vista SUPER ADMIN; " +
+      "per le rose altrui resta privata e non entra nel verdetto.</p>";
   }
 }
 function comparatorSummaryText() {
@@ -2786,26 +2788,49 @@ async function copyComparatorSummary() {
 window.FantaComparator = { verdict: comparatorVerdict, bonusMalus: comparatorBonusMalus };
 
 
-/* ---------- Probabili / schierabilita' PRIVATO ---------- */
-function lineupOverrideFor(player) {
+/* ---------- Probabili a categorie, PRIVATO ---------- */
+function lineupOverrideRowFor(player) {
+  if (!player) return null;
   const key = tradePlayerKey(player.name);
-  const row = state.lineupStatus.find((r) => r.player_key === key);
-  return row ? row.status : null;
+  return state.lineupStatus.find((r) => r.player_key === key) || null;
+}
+function lineupOverrideFor(player) {
+  const row = lineupOverrideRowFor(player);
+  if (!row) return null;
+  if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) return null;
+  return row;
+}
+function lineupPlayedRounds() {
+  const values = state.tradeFactors.map((f) =>
+    Math.max(Number(f.starts || 0), Number(f.mp || 0))).filter(Number.isFinite);
+  return values.length ? Math.max(1, ...values) : 15;
+}
+function lineupCategoryClass(category) {
+  return "is-" + String(category || "dati_insufficienti").replace(/_/g, "-");
 }
 function lineupPlayerRow(x, roster) {
   const pl = roster.find((r) => r.name === x.player.name);
   const f = factorForPlayer(pl);
-  const stateLabel = { titolare: "Titolare probabile", ballottaggio: "Ballottaggio",
-    panchina: "Panchina", indisponibile: "Indisponibile" }[x.category];
+  const fantamediaAge = x.fantamediaAgeDays;
   return '<div class="lineup-player"><div><strong>' + escapeHtml(pl.name) + "</strong> " +
     '<span class="role-badge role-badge-small role-' + escapeHtml(pl.role) + '">' + escapeHtml(pl.role) + "</span> " +
     escapeHtml((f && f.club) || "") +
     (f && f.fantamedia !== null && f.fantamedia !== undefined
-      ? " · fantamedia " + escapeHtml(String(f.fantamedia).replace(".", ","))
+      ? " · fantamedia " + escapeHtml(String(f.fantamedia).replace(".", ",")) +
+        (x.fantamediaUpdatedAt ? " (agg. " + escapeHtml(formatDate(x.fantamediaUpdatedAt)) + ")" : "") +
+        (fantamediaAge !== null && fantamediaAge > 14 ? " · peso ridotto" : "")
       : "") +
-    "<br><small>" + escapeHtml(stateLabel) + " · " + escapeHtml(x.reason) + "</small>" +
-    (f && f.next_fixtures ? "<br><small>Prossima: " + escapeHtml(f.next_fixtures.split(";")[0]) + "</small>" : "") +
-    '</div><span class="lineup-player-index is-' + x.semaphore + '">' + x.index + "</span></div>";
+    "<br><small><strong>" + escapeHtml(x.categoryLabel) + "</strong> · " +
+    escapeHtml(x.reason) + "</small>" +
+    (x.factors && x.factors.length
+      ? "<br><small>Fattori: " + escapeHtml(x.factors.join(" · ")) + ".</small>" : "") +
+    "<br><small>Affidabilità dati: " + escapeHtml(x.reliability) +
+    (x.dataUpdatedAt ? " · dati aggiornati il " + escapeHtml(formatDate(x.dataUpdatedAt)) : " · data aggiornamento non disponibile") +
+    (x.manual ? " · correzione SUPER ADMIN" +
+      (x.overrideExpiresAt ? " fino al " + escapeHtml(formatDate(x.overrideExpiresAt)) : "") : "") +
+    "</small></div>" +
+    '<span class="lineup-category ' + lineupCategoryClass(x.category) + '">' +
+    escapeHtml(x.categoryLabel) + "</span></div>";
 }
 function lineupTeamIdForPage(prefix) {
   let teamId = state.profile.id;
@@ -2827,18 +2852,30 @@ function computeLineup(teamId) {
   if (!roster.length || !model) return null;
   const inputs = roster.map((pl) => ({
     name: pl.name, role: pl.role, factor: factorForPlayer(pl),
-    availability: availabilityForPlayer(pl), override: lineupOverrideFor(pl)
+    availability: availabilityForPlayer(pl), override: lineupOverrideFor(pl),
+    playedRounds: lineupPlayedRounds(), dataUpdatedAt: tradeDataUpdatedAt()
   }));
   const best = model.bestLineup(inputs);
-  const counts = { titolare: 0, ballottaggio: 0, panchina: 0, indisponibile: 0 };
-  best.scored.forEach((x) => { counts[x.category]++; });
+  const counts = best.counts || { titolare: 0, ballottaggio: 0, panchina: 0,
+    indisponibile: 0, dati_insufficienti: 0 };
   return { roster, best, counts };
 }
 function lineupUpdatedText() {
   const dates = state.lineupStatus.map((r) => r.updated_at).filter(Boolean).sort();
   const updated = tradeDataUpdatedAt();
-  return "Dati aggiornati il " + (updated ? formatDate(updated) : "—") +
-    (dates.length ? " · correzioni probabili aggiornate il " + formatDate(dates[dates.length - 1]) + "." : ".");
+  const fantamediaDates = state.tradeFactors.map((f) => f.fantamedia_updated_at)
+    .filter(Boolean).sort();
+  const ageDays = updated ? (Date.now() - new Date(updated).getTime()) / 86400000 : null;
+  const freshness = ageDays === null ? "freschezza non verificabile"
+    : ageDays <= 7 ? "dati recenti" : ageDays <= 14 ? "dati da ricontrollare"
+    : "dati non recenti: categorie più prudenti";
+  return "Statistiche/calendario aggiornati il " + (updated ? formatDate(updated) : "—") +
+    " (" + freshness + ")" +
+    (fantamediaDates.length ? " · fantamedia aggiornata il " +
+      formatDate(fantamediaDates[fantamediaDates.length - 1]) +
+      "; se non è recente ha peso ridotto nella formazione" : "") +
+    (dates.length ? " · correzioni manuali aggiornate il " +
+      formatDate(dates[dates.length - 1]) + "." : ".");
 }
 function renderProbabili() {
   const groupsEl = $("#lineup-groups");
@@ -2881,12 +2918,13 @@ function renderProbabili() {
   const { roster, best, counts } = computed;
   $("#lineup-counts").innerHTML =
     [["titolare", "titolari probabili"], ["ballottaggio", "ballottaggi"],
-     ["panchina", "panchina"], ["indisponibile", "indisponibili"]]
+     ["panchina", "panchina"], ["indisponibile", "indisponibili"],
+     ["dati_insufficienti", "dati insufficienti"]]
       .map(([c, label]) => '<span class="chip">' + counts[c] + " " + label + "</span>").join("");
   const roleLabels = { P: "Portieri", D: "Difensori", C: "Centrocampisti", A: "Attaccanti" };
   groupsEl.innerHTML = ["P", "D", "C", "A"].map((role) => {
     const rows = best.scored.filter((x) => x.role === role)
-      .sort((a, b) => b.index - a.index);
+      .sort((a, b) => b.rankScore - a.rankScore);
     return '<article class="card lineup-group"><h3>' + roleLabels[role] +
       " (" + rows.length + ")</h3>" +
       rows.map((x) => lineupPlayerRow(x, roster)).join("") + "</article>";
@@ -2912,24 +2950,25 @@ function renderFormazione() {
   state.lastFormation = { teamId, roster, best };
   const roleLabels = { P: "Portieri", D: "Difensori", C: "Centrocampisti", A: "Attaccanti" };
   $("#formation-best-note").textContent = "Modulo " + best.module + " · " +
-    teamNameById(teamId) + " · scelti per indice personale, indisponibili evitati se ci sono alternative.";
+    teamNameById(teamId) + " · scelti per categoria Probabili, continuità, rendimento/fantamedia e calendario; indisponibili evitati se ci sono alternative.";
   bestEl.innerHTML = ["P", "D", "C", "A"].map((role) => {
     const rows = best.xi.filter((x) => x.role === role)
-      .sort((a, b) => b.index - a.index);
+      .sort((a, b) => b.rankScore - a.rankScore);
     return "<h4>" + roleLabels[role] + "</h4>" +
       rows.map((x) => lineupPlayerRow(x, roster)).join("");
   }).join("");
   $("#formation-best-risks").innerHTML = best.risks.length
     ? '<p class="alert alert-warning">Rischi nell\'undici: ' +
-      best.risks.map((x) => escapeHtml(x.player.name) + " (" + x.index + ", " +
-        escapeHtml(x.category) + ")").join(", ") + ".</p>"
+      best.risks.map((x) => escapeHtml(x.player.name) + " (" +
+        escapeHtml(x.categoryLabel) + ": " + escapeHtml(x.reason) + ")").join(", ") + ".</p>"
     : '<p class="muted">Nessun rischio evidente nell\'undici consigliato.</p>';
   $("#formation-alternatives").innerHTML = ["P", "D", "C", "A"].map((role) => {
     const rows = best.alternatives[role] || [];
     if (!rows.length) return "";
     return "<p><strong>" + role + ":</strong> " + rows.map((x) =>
-      escapeHtml(x.player.name) + ' <span class="lineup-player-index is-' +
-      x.semaphore + '">' + x.index + "</span>").join(" · ") + "</p>";
+      escapeHtml(x.player.name) + ' <span class="lineup-category ' +
+      lineupCategoryClass(x.category) + '">' + escapeHtml(x.categoryLabel) +
+      "</span> <small>" + escapeHtml(x.reason) + "</small>").join(" · ") + "</p>";
   }).join("");
   const updatedEl = $("#formation-updated");
   if (updatedEl) updatedEl.textContent = lineupUpdatedText();
@@ -2951,15 +2990,17 @@ function formationSummaryText() {
       .forEach((x) => {
         const pl = roster.find((r) => r.name === x.player.name);
         const f = pl ? factorForPlayer(pl) : null;
-        lines.push("• " + x.player.name + " — indice " + x.index +
+        lines.push("• " + x.player.name + " — " + x.categoryLabel + ": " + x.reason +
           (f && f.fantamedia !== null && f.fantamedia !== undefined
-            ? " · fantamedia " + String(f.fantamedia).replace(".", ",") : ""));
+            ? " · fantamedia " + String(f.fantamedia).replace(".", ",") +
+              (x.fantamediaUpdatedAt ? " (agg. " + formatDate(x.fantamediaUpdatedAt) + ")" : "")
+            : ""));
       });
     lines.push("");
   });
   if (best.risks.length) {
     lines.push("Rischi: " + best.risks.map((x) =>
-      x.player.name + " (" + x.index + ", " + x.category + ")").join(", ") + ".");
+      x.player.name + " (" + x.categoryLabel + ": " + x.reason + ")").join(", ") + ".");
   }
   lines.push(lineupUpdatedText());
   return lines.join("\n");
@@ -3005,9 +3046,15 @@ async function handleLineupSave(event) {
         .delete().eq("player_key", tradePlayerKey(player.name));
       if (error) throw error;
     } else {
+      const expiryInput = $("#lineup-expires") ? $("#lineup-expires").value : "";
+      const expiresAt = expiryInput
+        ? new Date(expiryInput).toISOString()
+        : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
       const { error } = await sb.from("lineup_status").upsert({
         player_key: tradePlayerKey(player.name), roster_name: player.name, status,
-        source_name: "Editor Super Admin (correzione da probabili ufficiali)",
+        reason: $("#lineup-reason") ? $("#lineup-reason").value.trim() : "",
+        expires_at: expiresAt,
+        source_name: "Editor Super Admin (correzione Probabili)",
         source_url: $("#lineup-source").value.trim(),
         updated_at: new Date().toISOString()
       });
@@ -4242,7 +4289,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=28&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=29&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -4916,6 +4963,17 @@ function bindEvents() {
     if (playerSelect) { playerSelect.value = ""; playerSelect.dataset.teamId = ""; }
     renderProbabili();
   });
+  on("#lineup-player", "change", () => {
+    const player = state.rosterPlayers.find((pl) => pl.id === $("#lineup-player").value);
+    const row = player ? lineupOverrideRowFor(player) : null;
+    if ($("#lineup-status")) $("#lineup-status").value = row ? row.status : "ballottaggio";
+    if ($("#lineup-reason")) $("#lineup-reason").value = row && row.reason ? row.reason : "";
+    if ($("#lineup-source")) $("#lineup-source").value = row && row.source_url ? row.source_url : "";
+    if ($("#lineup-expires")) {
+      $("#lineup-expires").value = row && row.expires_at
+        ? new Date(row.expires_at).toISOString().slice(0, 16) : "";
+    }
+  });
   on("#lineup-form", "submit", handleLineupSave);
   on("#formation-team-select", "change", renderFormazione);
   on("#formation-copy-button", "click", copyFormationSummary);
@@ -5002,7 +5060,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=28");
+      window.location.replace("index.html?v=29");
     }
   } catch (error) {
     console.warn(error);
@@ -5012,7 +5070,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=28"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=29"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");

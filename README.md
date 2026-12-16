@@ -21,7 +21,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=28 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=29 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -29,7 +29,7 @@ fanta-castronuovo-svincolati/
 ├── acquisti.html         (contatore max 5, riservati, diretti e completati)
 ├── scambi.html           (valutatore scambi tra rose)
 ├── comparatore.html      (confronto testa a testa rosa/svincolati)
-├── probabili.html        (indice privato per giocatore)
+├── probabili.html        (categorie private per giocatore, senza indice)
 ├── formazione.html       (miglior undici privato)
 ├── admin.html            (solo Super Admin)
 ├── style.css
@@ -54,6 +54,7 @@ fanta-castronuovo-svincolati/
     ├── mercato-aste-2027.sql
     ├── acquisti-limite-5.sql
     ├── aste-automatiche-previsioni.sql
+    ├── probabili-categorie.sql
     ├── comparatore.sql
     └── functions/
         └── admin-teams/
@@ -149,7 +150,7 @@ ripristinati automaticamente.
 
 ### Limite massimo: 5 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=28`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=29`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
 (es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
@@ -305,7 +306,7 @@ In Supabase → SQL Editor:
    `team_credits` per il Valutatore scambi, con RLS: lettura per le
    squadre attive, scrittura solo Super Admin, e RPC atomica
    `import_rosters`).
-4. Esegui `supabase/probabili.sql` (indice schierabilità privato).
+4. Esegui `supabase/probabili.sql` e poi `supabase/probabili-categorie.sql` (categorie private senza indice numerico; correzioni manuali con motivo/scadenza).
 5. Esegui tutto `supabase/crediti-scambi.sql` (crediti attuali +
    bonus gennaio; lettura pubblica per gli account autenticati attivi,
    scrittura solo Super Admin, nessuna lettura anonima).
@@ -322,7 +323,7 @@ In Supabase → SQL Editor:
    (mai zip/CSV intero in memoria: conserva solo aggregati Serie A e i
    200 giocatori in rosa) e aggiorna statistiche e calendario
    (openfootball, CC0) in place a blocchi. Disponibilità, rischio
-   infortuni e probabilità manuali non vengono sovrascritti e si
+   infortuni e correzioni manuali Probabili non vengono sovrascritte e si
    correggono dagli editor Super Admin.
 8. Esegui tutto `supabase/mercato-aste-2027.sql` (apertura acquisti
    01/01/2027 Europe/Rome, stato interessi/acquisti diretti con RLS e
@@ -456,8 +457,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=28`
-  (coerente con `script.js?v=28`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=29`
+  (coerente con `script.js?v=29`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -521,14 +522,14 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   Valutatore si vedono attuali, +100 gennaio e disponibili della
   propria squadra e dell'avversaria, più l'elenco compatto di tutte le
   8 squadre in sezione chiusa; scrittura solo Super Admin e nessuna
-  esposizione anonima. Restano invece privati Probabili/indici e
+  esposizione anonima. Restano invece privati Probabili/categorie e
   consigli "Chi potresti scambiare".
   Provenienza: dati osservati (presenze, titolarità, minuti,
   gol/assist o clean sheet/parate, cartellini) da dataset pubblico
   Kaggle; calendario openfootball CC0; disponibilità/rischio da
   snapshot fattuali SoccerNews/TuttoFantacalcio + editor Super Admin.
-  Minuti attesi, titolarità futura, rendimento, valore, probabilità
-  titolare e indice sono stime derivate nel portale ed etichettate
+  Minuti attesi, titolarità futura, rendimento, valore e categorie
+  Probabili sono stime derivate nel portale ed etichettate
   come stimate nei dettagli. Nessun dato Fantacalcio.it viene
   importato automaticamente: la pagina richiesta
   https://www.fantacalcio.it/statistiche-serie-a è linkata, ma i
@@ -538,8 +539,9 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   (`supabase/statistiche-assistite.sql`, colonne nullable ultimo stato
   sui 200 fattori, fonte/data dichiarate, matching verificato sulle
   rose, errori = nulla importato); se caricate lecitamente, incidono
-  su rendimento stimato Scambi, consigli e componente rendimento
-  dell'indice Probabili/miglior undici. Senza import restano assenti
+  su rendimento stimato Scambi e consigli; nella formazione la
+  fantamedia già presente è solo un fattore con data mostrata e peso
+  ridotto se non recente. Senza import resta assente
   e il modello usa i dati osservati già presenti.
   Aggiornamento con pulsante Super Admin via Edge Function
   `trade-factors-sync` in streaming sul solo file Kaggle light;
@@ -559,35 +561,33 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   bonus/malus per Pv 20%, disponibilità nota 10% e valore resto stagione
   5% solo tra due giocatori in rosa; criteri mancanti esclusi e pesi
   riproporzionati. Costo acquisto, quotazione e interessi sono contesto,
-  non qualità. Indice Probabili solo per la propria rosa o SUPER ADMIN,
+  non qualità. Categoria Probabili solo per la propria rosa o SUPER ADMIN,
   mai per le rose altrui e mai nel verdetto. Nessun iframe/scraping:
   il Comparatore originale Fantacalcio.it è solo linkato.
 - Probabili PRIVATO (`probabili.html`): ogni squadra vede solo la
-  propria rosa, con indice di schierabilità 0–100 PER OGNI SINGOLO
-  GIOCATORE (semaforo rosso <50, giallo 50–74, verde ≥75; 75%
-  probabilità titolare + 25% rendimento), lista per ruolo ordinata
-  per indice. Il "Miglior undici consigliato" è nella pagina separata
-  Formazione consigliata (`formazione.html`), con modulo reale,
-  rischi/ballottaggi, prime alternative e pulsante Copia formazione.
-  Nessun indice generale di
-  rosa protagonista, nessuna classifica pubblica. Probabilità titolare
-  e indice personale sono stime derivate nel portale da titolarità/minuti
-  stagionali osservati + disponibilità, con correzioni manuali Super
-  Admin (titolare/ballottaggio/panchina/indisponibile) dai probabili
-  ufficiali https://www.fantacalcio.it/probabili-formazioni-serie-a
-  (link fonte; contenuti non copiati né importati automaticamente).
-  Tabella `lineup_status` con RLS: lettura solo per la rosa propria,
-  Super Admin vista gestione; storage leggero, solo ultimo stato.
-  Editor Probabili sincronizzato con la squadra in gestione: mostra
-  solo i suoi 25 giocatori, azzera la selezione al cambio squadra e
-  blocca salvataggi incoerenti. Navigazione mobile: header statico,
-  barra nav sticky opaca a scorrimento orizzontale con voce attiva
-  centrata (la nav è fuori dall'header, altrimenti lo sticky si
-  esaurirebbe col contenitore); Scambi mobile mostra prima "Tu dai",
-  poi "Tu ricevi", con label giocatori corte `Nome (Club) · valore`,
-  inizializzazione squadre/liste coerente al primo render, toast
-  compatti e nessun overflow orizzontale di pagina in Admin (le
-  tabelle scorrono solo nel proprio contenitore).
+  propria rosa, senza indici numerici 0–100, percentuali o semafori.
+  Ogni giocatore ha una categoria semplice — **Titolare probabile**,
+  **Ballottaggio**, **Panchina**, **Indisponibile** o **Dati
+  insufficienti** — con motivo, fattori (presenze/titolarità/minuti
+  stagionali, disponibilità/infortunio/squalifica, difficoltà partita
+  facile/fattibile/ostica e prossima avversaria), data aggiornamento e
+  affidabilità/freschezza dati. La categoria deriva automaticamente dai
+  dati già sincronizzati martedì/venerdì, senza richiedere un file
+  settimanale a ste e senza scraping Fantacalcio.it. Un titolare stabile
+  e disponibile non viene declassato per artefatti; indisponibili e
+  squalificati sono sempre Indisponibile; pochi dati producono Dati
+  insufficienti. Correzioni manuali SUPER ADMIN con motivo e scadenza
+  (default 7 giorni) hanno precedenza fino a scadenza, salvo
+  indisponibilità fattuale; alla scadenza torna la categoria automatica.
+  Il "Miglior undici consigliato" è nella pagina separata Formazione
+  consigliata (`formazione.html`): moduli reali, scelta per categoria,
+  continuità, rendimento/fantamedia esistente e calendario, rischi e
+  prime alternative spiegati a parole, pulsante Copia formazione senza
+  indici. Se la fantamedia non è recente ne viene mostrata la data e il
+  peso nella scelta è ridotto; la funzione non si blocca in attesa di un
+  nuovo file. Tabella `lineup_status` con RLS: lettura solo per la rosa
+  propria, SUPER ADMIN vista gestione/editor sincronizzato con la
+  squadra selezionata; storage leggero, solo ultimo stato.
 - Importazione rose dal Pannello Super Admin con CSV
   `Squadra,Giocatore,Ruolo,Club,Quotazione` e colonna facoltativa
   `CreditiResidui`: sostituzione integrale e atomica tramite RPC
