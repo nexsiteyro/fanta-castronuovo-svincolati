@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=30: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=31: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=30";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=30", ranking: "classifica.html?v=30", auctions: "aste.html?v=30", purchases: "acquisti.html?v=30", trades: "scambi.html?v=30", comparator: "comparatore.html?v=30", lineup: "probabili.html?v=30", formation: "formazione.html?v=30", admin: "admin.html?v=30" };
+const HOME_URL = "dashboard.html?v=31";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=31", ranking: "classifica.html?v=31", auctions: "aste.html?v=31", purchases: "acquisti.html?v=31", trades: "scambi.html?v=31", comparator: "comparatore.html?v=31", lineup: "probabili.html?v=31", formation: "formazione.html?v=31", admin: "admin.html?v=31" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -525,7 +525,7 @@ function renderPurchaseLimitBanner() {
       '<div class="purchase-limit-banner is-info"><strong>Limite acquisti: massimo ' +
       limit + ' per società.</strong> A ' + limit + '/' + limit +
       ' completati una società non può più manifestare interessi, partecipare ad aste o acquistare. ' +
-      '<a href="acquisti.html?v=30">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=31">Vai ad Acquisti</a></div>';
     return;
   }
   const counts = myPurchaseCounts();
@@ -537,23 +537,23 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=30">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=31">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=30">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=31">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=30">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=31">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = '<div class="purchase-limit-banner is-info">' +
       '<strong>' + escapeHtml(purchaseCountsText(counts)) + '.</strong> ' +
       'Massimo ' + counts.limit + ' acquisti completati per società. ' +
-      '<a href="acquisti.html?v=30">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=31">Vai ad Acquisti</a></div>';
   }
 }
 function renderHeader() {
@@ -1046,7 +1046,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=30");
+  window.location.replace("index.html?v=31");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -1133,6 +1133,195 @@ const ROLE_COLORS = {
   A: { main: "#dc2626", dark: "#991b1b", light: "#fee2e2", text: "#ffffff" }
 };
 
+function buildAuctionsImageData(source) {
+  const data = source || {};
+  const players = Array.isArray(data.players) ? data.players : state.players;
+  const interests = Array.isArray(data.interests) ? data.interests : state.interests;
+  const profiles = Array.isArray(data.profiles) ? data.profiles : state.profiles;
+  const auctions = Array.isArray(data.auctions) ? data.auctions : state.auctions;
+  const participants = Array.isArray(data.auctionParticipants)
+    ? data.auctionParticipants : state.auctionParticipants;
+  const previewSource = data.autoAuctionPreview !== undefined
+    ? data.autoAuctionPreview : state.autoAuctionPreview;
+  const previewItems = Array.isArray(previewSource)
+    ? previewSource
+    : (previewSource && Array.isArray(previewSource.items) ? previewSource.items : []);
+  const playerById = new Map(players.map((player) => [player.id, player]));
+  const teamById = new Map(profiles.map((profile) => [profile.id, profile]));
+  const interestedTeams = (playerId) => interests
+    .filter((interest) => interest.player_id === playerId)
+    .map((interest) => teamById.get(interest.admin_id))
+    .filter(Boolean)
+    .map((profile) => profile.team_name || profile.username || "Squadra")
+    .sort((a, b) => a.localeCompare(b, "it"));
+  const participantTeams = (auction) => {
+    const rows = participants
+      .filter((row) => row.auction_id === auction.id && row.status !== "removed")
+      .sort((a, b) => String(a.team_name).localeCompare(String(b.team_name), "it"));
+    if (!rows.length) return interestedTeams(auction.player_id);
+    return rows.map((row) => row.team_name +
+      (row.status === "left" ? " (ha lasciato)" :
+        row.status === "excluded" ? " (esclusa)" : ""));
+  };
+  const statusFor = (auction) => {
+    if (auction.status === "live") return "In corso";
+    if (auction.status === "paused") return auction.pause_reason === "disconnect"
+      ? "In corso · sospesa per disconnessione" : "In corso · sospesa dal SUPER ADMIN";
+    if (auction.status === "waiting") return auction.is_recovery
+      ? "Recupero · in attesa delle società coinvolte"
+      : "In attesa delle società coinvolte";
+    if (auction.status === "awaiting_validation") return "Conclusa · in attesa di validazione";
+    if (auction.is_recovery) return "Recupero programmato";
+    if (auction.scheduling_mode === "proposed") return "Programmata · data proposta da una società";
+    if (auction.scheduling_mode === "automatic") return "Programmata automaticamente";
+    if (auction.scheduling_mode === "manual") return "Programmata dal SUPER ADMIN";
+    return "Programmata";
+  };
+  const visibleStatuses = ["scheduled", "waiting", "live", "paused", "awaiting_validation"];
+  const actual = auctions
+    .filter((auction) => auction && visibleStatuses.includes(auction.status))
+    .map((auction) => {
+      const player = playerById.get(auction.player_id) || {};
+      return {
+        id: auction.id,
+        kind: "actual",
+        playerId: auction.player_id,
+        playerName: auction.player_name || player.name || "Giocatore",
+        role: auction.player_role || player.role || "C",
+        club: auction.player_team || player.team || "Club non indicato",
+        quotation: auction.player_quotation ?? player.quotation,
+        scheduledAt: auction.scheduled_at,
+        status: statusFor(auction),
+        teams: participantTeams(auction),
+        proposer: ["proposed", "manual"].includes(auction.scheduling_mode)
+          ? (auction.schedule_proposed_by_team_name || "") : ""
+      };
+    });
+  const actualPlayerIds = new Set(actual.map((auction) => auction.playerId));
+  const predicted = previewItems
+    .filter((item) => item && item.player_id && !actualPlayerIds.has(item.player_id))
+    .map((item) => {
+      const player = playerById.get(item.player_id) || {};
+      const teams = Array.isArray(item.teams) && item.teams.length
+        ? item.teams.slice().sort((a, b) => String(a).localeCompare(String(b), "it"))
+        : interestedTeams(item.player_id);
+      return {
+        id: "preview-" + item.player_id,
+        kind: "predicted",
+        playerId: item.player_id,
+        playerName: item.player_name || player.name || "Giocatore",
+        role: item.player_role || player.role || "C",
+        club: item.player_team || player.team || "Club non indicato",
+        quotation: item.player_quotation ?? player.quotation,
+        scheduledAt: item.predicted_at,
+        status: "Prevista automatica",
+        teams,
+        proposer: ""
+      };
+    });
+  const items = actual.concat(predicted)
+    .filter((auction) => auction.scheduledAt && !Number.isNaN(new Date(auction.scheduledAt).getTime()))
+    .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt) ||
+      String(a.playerName).localeCompare(String(b.playerName), "it"));
+  return {
+    generatedAt: data.generatedAt ? new Date(data.generatedAt) : new Date(),
+    items,
+    total: items.length,
+    predicted: items.filter((auction) => auction.kind === "predicted").length,
+    scheduled: items.filter((auction) => auction.kind === "actual" &&
+      /Programmata|Recupero programmato/.test(auction.status)).length,
+    liveOrWaiting: items.filter((auction) => /In corso|In attesa|validazione/.test(auction.status)).length,
+    next: items[0] || null
+  };
+}
+
+function prepareAuctionImageCards(auctions, S, wrapText, fs) {
+  const BODY = 'Arial, Helvetica, sans-serif';
+  for (const auction of auctions) {
+    const quotation = auction.quotation === null || auction.quotation === undefined || auction.quotation === ""
+      ? "" : "  •  Quotazione " + formatQuotation(auction.quotation);
+    auction._dateLines = wrapText(formatAuctionDateTime(auction.scheduledAt), 800,
+      "700 " + fs(29) + "px " + BODY);
+    auction._playerLines = wrapText(auction.playerName, 800, "700 " + fs(34) + "px " + BODY);
+    auction._metaLines = wrapText(
+      (ROLE_NAMES[auction.role] || auction.role) + "  •  " + auction.club + quotation +
+      "  •  " + auction.status,
+      800, "600 " + fs(25) + "px " + BODY);
+    auction._teamLines = wrapText(
+      (auction.kind === "predicted" ? "Società interessate: " : "Partecipanti: ") +
+        (auction.teams.length ? auction.teams.join("  •  ") : "da confermare"),
+      800, "400 " + fs(26) + "px " + BODY);
+    auction._proposerLines = auction.proposer
+      ? wrapText("Data proposta/spostata da " + auction.proposer, 800,
+          "italic 400 " + fs(24) + "px " + BODY)
+      : [];
+    auction._imageHeight = Math.ceil((48 +
+      auction._dateLines.length * 35 + 4 +
+      auction._playerLines.length * 40 + 4 +
+      auction._metaLines.length * 31 + 6 +
+      auction._teamLines.length * 33 +
+      (auction._proposerLines.length ? 6 + auction._proposerLines.length * 30 : 0)) * S);
+  }
+  return auctions;
+}
+function auctionImageCardsHeight(auctions, S) {
+  return auctions.length
+    ? auctions.reduce((sum, auction) => sum + auction._imageHeight + Math.ceil(12 * S), 0)
+    : Math.ceil((92 + 12) * S);
+}
+function drawAuctionImageCards(ctx, auctions, M, y, CW, S, fs, roundedRect, drawLines) {
+  const INK = "#04193a", LINE = "#d8e1ef", MUTED = "#5d6f8d";
+  const DISPLAY = '"Arial Narrow", Arial, sans-serif';
+  const BODY = 'Arial, Helvetica, sans-serif';
+  if (!auctions.length) {
+    roundedRect(M, y, CW, 92 * S, 16);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.strokeStyle = LINE; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = MUTED;
+    ctx.font = "italic 400 " + fs(27) + "px " + BODY;
+    ctx.textAlign = "left";
+    ctx.fillText("Nessuna asta programmata o prevista al momento.", M + 32, y + 30 * S);
+    return y + (92 + 12) * S;
+  }
+  for (const auction of auctions) {
+    const colors = ROLE_COLORS[auction.role] || ROLE_COLORS.C;
+    roundedRect(M, y, CW, auction._imageHeight, 16);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.strokeStyle = LINE; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = colors.main;
+    ctx.fillRect(M + 2, y + 14 * S, 10, auction._imageHeight - 28 * S);
+    ctx.beginPath();
+    ctx.arc(M + 58, y + 48 * S, 27 * S, 0, Math.PI * 2);
+    ctx.fillStyle = colors.main; ctx.fill();
+    ctx.fillStyle = colors.text;
+    ctx.font = "700 " + fs(29) + "px " + DISPLAY;
+    ctx.textAlign = "center";
+    ctx.fillText(auction.role || "?", M + 58, y + 33 * S);
+    ctx.textAlign = "left";
+    let textY = y + 24 * S;
+    ctx.fillStyle = "#9a6a00";
+    ctx.font = "700 " + fs(29) + "px " + BODY;
+    textY = drawLines(auction._dateLines, M + 104, textY, 35 * S) + 4 * S;
+    ctx.fillStyle = INK;
+    ctx.font = "700 " + fs(34) + "px " + BODY;
+    textY = drawLines(auction._playerLines, M + 104, textY, 40 * S) + 4 * S;
+    ctx.fillStyle = MUTED;
+    ctx.font = "600 " + fs(25) + "px " + BODY;
+    textY = drawLines(auction._metaLines, M + 104, textY, 31 * S) + 6 * S;
+    ctx.fillStyle = "#24365a";
+    ctx.font = "400 " + fs(26) + "px " + BODY;
+    textY = drawLines(auction._teamLines, M + 104, textY, 33 * S);
+    if (auction._proposerLines.length) {
+      ctx.fillStyle = MUTED;
+      ctx.font = "italic 400 " + fs(24) + "px " + BODY;
+      drawLines(auction._proposerLines, M + 104, textY + 6 * S, 30 * S);
+    }
+    y += auction._imageHeight + 12 * S;
+  }
+  return y;
+}
+
+
 function buildInterestsImageData(source) {
   const data = source || {};
   const players = (Array.isArray(data.players) ? data.players : state.players)
@@ -1178,7 +1367,8 @@ function buildInterestsImageData(source) {
     activeTeams: teamGroups.filter((team) => team.count > 0).length,
     totalTeams: teamGroups.length,
     roleGroups,
-    teamGroups
+    teamGroups,
+    auctions: buildAuctionsImageData(data)
   };
 }
 
@@ -1197,7 +1387,7 @@ function createInterestsImageCanvas(source, scaleOverride) {
   const MUTED = "#5d6f8d";
   const DISPLAY = '"Arial Narrow", Arial, sans-serif';
   const BODY = 'Arial, Helvetica, sans-serif';
-  const density = report.followedPlayers + report.totalInterests * 0.6;
+  const density = report.followedPlayers + report.totalInterests * 0.6 + report.auctions.total * 2.4;
   const S = scaleOverride || (density <= 42 ? 1 : density <= 75 ? 0.84 : density <= 110 ? 0.68 : density <= 160 ? 0.54 : 0.44);
   const fs = (size) => Math.max(10, Math.round(size * S));
   const measureCanvas = document.createElement("canvas");
@@ -1232,6 +1422,7 @@ function createInterestsImageCanvas(source, scaleOverride) {
     return lines;
   }
 
+  prepareAuctionImageCards(report.auctions.items, S, wrapText, fs);
   // Prepara righe e altezze: il canvas finale ha altezza dinamica.
   for (const group of report.roleGroups) {
     group.interestCount = group.entries.reduce((sum, entry) => sum + entry.count, 0);
@@ -1262,7 +1453,9 @@ function createInterestsImageCanvas(source, scaleOverride) {
       : Math.ceil(38 * S));
   }
   const footerText = "Manifestare interesse è solo una preferenza non vincolante: " +
-    "non è un acquisto, non è un’assegnazione e non comporta alcun impegno d’asta.";
+    "non è un acquisto, non è un’assegnazione e non comporta alcun impegno d’asta. " +
+    "Le date previste possono cambiare se cambiano gli interessi o se una società propone un’altra data mar/mer/gio. " +
+    "Gli acquisti completati sono nella sezione Acquisti.";
   const footerLines = wrapText(footerText, CW - 64, "400 " + fs(26) + "px " + BODY);
   const footerHeight = Math.ceil((64 + footerLines.length * 34) * S);
 
@@ -1271,6 +1464,8 @@ function createInterestsImageCanvas(source, scaleOverride) {
   const sectionTitleHeight = Math.round(68 * S);
   const totalHeight = Math.ceil(
     headerHeight + 26 + statsHeight + 38 +
+    sectionTitleHeight + Math.ceil(22 * S) +
+    auctionImageCardsHeight(report.auctions.items, S) + Math.ceil(26 * S) +
     sectionTitleHeight + Math.ceil(22 * S) +
     report.roleGroups.reduce((sum, group) => sum + group.height, 0) +
     Math.ceil(26 * S) + sectionTitleHeight + Math.ceil(22 * S) +
@@ -1348,7 +1543,7 @@ function createInterestsImageCanvas(source, scaleOverride) {
   ctx.fillText("MERCATO SVINCOLATI", M, 72);
   ctx.font = "700 42px " + DISPLAY;
   ctx.fillStyle = SKY;
-  ctx.fillText("RIEPILOGO INTERESSI", M, 142);
+  ctx.fillText("RIEPILOGO INTERESSI E ASTE", M, 142);
   const generatedLabel = new Intl.DateTimeFormat("it-IT", {
     timeZone: "Europe/Rome", day: "2-digit", month: "long", year: "numeric",
     hour: "2-digit", minute: "2-digit"
@@ -1394,6 +1589,12 @@ function createInterestsImageCanvas(source, scaleOverride) {
   });
   ctx.textAlign = "left";
   y += statsHeight + 38;
+
+  // Aste programmate e previste, in ordine cronologico.
+  y = sectionTitle("ASTE PROGRAMMATE E PREVISTE", y,
+    report.auctions.total + (report.auctions.total === 1 ? " asta" : " aste"));
+  y = drawAuctionImageCards(ctx, report.auctions.items, M, y, CW, S, fs, roundedRect, drawLines);
+  y += 14 * S;
 
   // Interessi per ruolo.
   y = sectionTitle("INTERESSI PER RUOLO", y, report.followedPlayers + " giocatori seguiti");
@@ -1536,19 +1737,168 @@ function createInterestsImageCanvas(source, scaleOverride) {
   return canvas;
 }
 
-function interestsImageFilename(date) {
+function imageFilename(prefix, date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit"
   }).formatToParts(date || new Date());
   const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return "fanta-castronuovo-interessi-" + value.year + "-" + value.month + "-" + value.day + ".png";
+  return prefix + "-" + value.year + "-" + value.month + "-" + value.day + ".png";
+}
+function interestsImageFilename(date) {
+  return imageFilename("fanta-castronuovo-interessi", date);
+}
+function auctionsImageFilename(date) {
+  return imageFilename("fanta-castronuovo-aste", date);
 }
 
-async function downloadInterestsImage(button) {
+function createAuctionsImageCanvas(source, scaleOverride) {
+  const report = buildAuctionsImageData(source);
+  const W = 1080, M = 56, CW = W - M * 2;
+  const INK = "#04193a", INK2 = "#0a2a5c", SKY = "#8fc0ff", GOLD = "#c9a24a";
+  const PAPER = "#f3f6fb", LINE = "#d8e1ef", MUTED = "#5d6f8d";
+  const DISPLAY = '"Arial Narrow", Arial, sans-serif';
+  const BODY = 'Arial, Helvetica, sans-serif';
+  const S = scaleOverride || (report.total <= 8 ? 1 : report.total <= 16 ? 0.86 :
+    report.total <= 28 ? 0.7 : report.total <= 45 ? 0.56 : 0.45);
+  const fs = (size) => Math.max(10, Math.round(size * S));
+  const measureCanvas = document.createElement("canvas");
+  const mctx = measureCanvas.getContext("2d");
+  function wrapText(text, maxWidth, font) {
+    mctx.font = font;
+    const words = String(text ?? "").split(/\s+/).filter(Boolean);
+    if (!words.length) return [""];
+    const lines = []; let line = "";
+    const pushLongWord = (word) => {
+      let chunk = "";
+      for (const ch of word) {
+        if (chunk && mctx.measureText(chunk + ch).width > maxWidth) {
+          lines.push(chunk); chunk = ch;
+        } else chunk += ch;
+      }
+      return chunk;
+    };
+    for (const word of words) {
+      const candidate = line ? line + " " + word : word;
+      if (mctx.measureText(candidate).width <= maxWidth) line = candidate;
+      else {
+        if (line) lines.push(line);
+        line = mctx.measureText(word).width > maxWidth ? pushLongWord(word) : word;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+  prepareAuctionImageCards(report.items, S, wrapText, fs);
+  const footerText = "Le date previste possono cambiare se cambiano gli interessi, " +
+    "se una società interessata propone un’altra data martedì/mercoledì/giovedì o se il SUPER ADMIN sposta/annulla. " +
+    "Gli acquisti completati sono nella sezione Acquisti.";
+  const footerLines = wrapText(footerText, CW - 64, "400 " + fs(26) + "px " + BODY);
+  const footerHeight = Math.ceil((64 + footerLines.length * 34) * S);
+  const headerHeight = 262, statsHeight = 126;
+  const sectionTitleHeight = Math.round(68 * S);
+  const totalHeight = Math.ceil(headerHeight + 26 + statsHeight + 38 +
+    sectionTitleHeight + Math.ceil(22 * S) +
+    auctionImageCardsHeight(report.items, S) +
+    Math.ceil(24 * S) + footerHeight + 52);
+  if (totalHeight > 14500 && S > 0.34) {
+    return createAuctionsImageCanvas(source, Math.max(0.34, S * 14500 / totalHeight * 0.98));
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = totalHeight;
+  const ctx = canvas.getContext("2d");
+  ctx.textBaseline = "top";
+  function roundedRect(x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+  function drawLines(lines, x, y, lineHeight) {
+    lines.forEach((line, index) => ctx.fillText(line, x, y + index * lineHeight));
+    return y + lines.length * lineHeight;
+  }
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, totalHeight);
+  const gradient = ctx.createLinearGradient(0, 0, W, headerHeight);
+  gradient.addColorStop(0, INK); gradient.addColorStop(1, INK2);
+  ctx.fillStyle = gradient; ctx.fillRect(0, 0, W, headerHeight);
+  ctx.fillStyle = "#009246"; ctx.fillRect(0, 0, W / 3, 8);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(W / 3, 0, W / 3, 8);
+  ctx.fillStyle = "#ce2b37"; ctx.fillRect((W / 3) * 2, 0, W / 3, 8);
+  ctx.fillStyle = GOLD; ctx.fillRect(0, headerHeight - 6, W, 6);
+  ctx.textAlign = "left";
+  ctx.fillStyle = GOLD; ctx.font = "700 24px " + BODY;
+  ctx.fillText("PORTALE INTERATTIVO FANTA CASTRONUOVO  •  2026/2027", M, 38);
+  ctx.fillStyle = "#ffffff"; ctx.font = "700 64px " + DISPLAY;
+  ctx.fillText("MERCATO SVINCOLATI", M, 72);
+  ctx.font = "700 42px " + DISPLAY; ctx.fillStyle = SKY;
+  ctx.fillText("ASTE PROGRAMMATE E PREVISTE", M, 142);
+  const generatedLabel = new Intl.DateTimeFormat("it-IT", {
+    timeZone: "Europe/Rome", day: "2-digit", month: "long", year: "numeric",
+    hour: "2-digit", minute: "2-digit"
+  }).format(report.generatedAt);
+  ctx.font = "400 25px " + BODY; ctx.fillStyle = "#dbeafe";
+  ctx.fillText("Generato il " + generatedLabel, M, 202);
+
+  let y = headerHeight + 26;
+  ctx.save();
+  ctx.shadowColor = "rgba(4,25,58,.14)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+  roundedRect(M, y, CW, statsHeight, 18);
+  ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.restore();
+  const stats = [
+    { value: String(report.total), label: "ASTE TOTALI" },
+    { value: String(report.predicted), label: "PREVISTE" },
+    { value: String(report.scheduled), label: "PROGRAMMATE" },
+    { value: String(report.liveOrWaiting), label: "IN CORSO / ATTESA" }
+  ];
+  stats.forEach((stat, index) => {
+    const colW = CW / 4, x = M + colW * index;
+    if (index > 0) {
+      ctx.strokeStyle = LINE; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(x, y + 22); ctx.lineTo(x, y + statsHeight - 22); ctx.stroke();
+    }
+    ctx.textAlign = "center"; ctx.fillStyle = INK;
+    ctx.font = "700 48px " + DISPLAY;
+    ctx.fillText(stat.value, x + colW / 2, y + 20);
+    ctx.fillStyle = MUTED; ctx.font = "700 19px " + BODY;
+    ctx.fillText(stat.label, x + colW / 2, y + 82);
+  });
+  ctx.textAlign = "left";
+  y += statsHeight + 38;
+  roundedRect(M, y, CW, sectionTitleHeight, 16);
+  ctx.fillStyle = INK; ctx.fill();
+  ctx.fillStyle = GOLD;
+  ctx.fillRect(M + 18, y + 14 * S, 8, sectionTitleHeight - 28 * S);
+  ctx.fillStyle = "#ffffff"; ctx.font = "700 " + fs(36) + "px " + DISPLAY;
+  ctx.fillText("CALENDARIO ASTE", M + 42, y + 15 * S);
+  ctx.font = "600 " + fs(23) + "px " + BODY; ctx.fillStyle = SKY;
+  ctx.textAlign = "right";
+  ctx.fillText("ordine cronologico", M + CW - 28, y + 21 * S);
+  ctx.textAlign = "left";
+  y += sectionTitleHeight + 22 * S;
+  y = drawAuctionImageCards(ctx, report.items, M, y, CW, S, fs, roundedRect, drawLines);
+  y += 12 * S;
+  roundedRect(M, y, CW, footerHeight, 18);
+  ctx.fillStyle = INK; ctx.fill();
+  ctx.fillStyle = GOLD; ctx.font = "700 " + fs(24) + "px " + BODY;
+  ctx.fillText("NOTA", M + 32, y + 22 * S);
+  ctx.fillStyle = "#ffffff"; ctx.font = "400 " + fs(26) + "px " + BODY;
+  drawLines(footerLines, M + 32, y + 56 * S, 34 * S);
+  return canvas;
+}
+
+async function downloadPortalImage(kind) {
   if (state.downloadingImage) return;
   if (!sb) { toast("Supabase non è configurato: impossibile generare l’immagine.", "error"); return; }
   state.downloadingImage = true;
-  const buttons = $$(".btn-download-image");
+  const buttons = $$(".btn-download-image, .btn-download-auctions-image");
   const originalLabels = buttons.map((btn) => btn.textContent);
   buttons.forEach((btn) => {
     btn.disabled = true;
@@ -1557,11 +1907,12 @@ async function downloadInterestsImage(button) {
   });
   try {
     await loadAll();
-    const canvas = createInterestsImageCanvas();
+    const isAuctions = kind === "auctions";
+    const canvas = isAuctions ? createAuctionsImageCanvas() : createInterestsImageCanvas();
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("Generazione PNG non riuscita.");
     const url = URL.createObjectURL(blob);
-    const filename = interestsImageFilename(new Date());
+    const filename = isAuctions ? auctionsImageFilename(new Date()) : interestsImageFilename(new Date());
     const link = document.createElement("a");
     if ("download" in link) {
       link.href = url;
@@ -1570,7 +1921,7 @@ async function downloadInterestsImage(button) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      toast("Immagine interessi generata: " + filename, "success");
+      toast((isAuctions ? "Immagine aste generata: " : "Immagine interessi generata: ") + filename, "success");
     } else {
       const opened = window.open(url, "_blank");
       if (!opened) throw new Error("Download bloccato dal browser: consenti le finestre popup e riprova.");
@@ -1588,12 +1939,18 @@ async function downloadInterestsImage(button) {
     state.downloadingImage = false;
   }
 }
+async function downloadInterestsImage() { return downloadPortalImage("interests"); }
+async function downloadAuctionsImage() { return downloadPortalImage("auctions"); }
 window.FantaInterestsImage = {
   createCanvas: createInterestsImageCanvas,
   buildData: buildInterestsImageData,
   download: downloadInterestsImage
 };
-
+window.FantaAuctionsImage = {
+  createCanvas: createAuctionsImageCanvas,
+  buildData: buildAuctionsImageData,
+  download: downloadAuctionsImage
+};
 
 
 /* ---------- Valutatore scambi (solo rose reali) ---------- */
@@ -4378,7 +4735,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=30&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=31&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -4983,7 +5340,8 @@ function bindEvents() {
   on("#login-username", "input", clearLoginError);
   on("#login-password", "input", clearLoginError);
   on("#logout-button", "click", handleLogout);
-  $$(".btn-download-image").forEach((btn) => btn.addEventListener("click", () => downloadInterestsImage(btn)));
+  $$(".btn-download-image").forEach((btn) => btn.addEventListener("click", () => downloadInterestsImage()));
+  $$(".btn-download-auctions-image").forEach((btn) => btn.addEventListener("click", () => downloadAuctionsImage()));
   $$('a[href="dashboard.html"]').forEach((link) => { link.href = HOME_URL; });
   $$(".nav-item").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.view)));
   $$("[data-goto]").forEach((btn) => btn.addEventListener("click", () => showView(btn.dataset.goto)));
@@ -5196,7 +5554,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=30");
+      window.location.replace("index.html?v=31");
     }
   } catch (error) {
     console.warn(error);
@@ -5206,7 +5564,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=30"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=31"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");

@@ -24,7 +24,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=30 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=31 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -154,7 +154,7 @@ ripristinati automaticamente.
 
 ### Limite massimo: 5 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=30`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=31`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
 (es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
@@ -487,8 +487,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=30`
-  (coerente con `script.js?v=30`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=31`
+  (coerente con `script.js?v=31`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -508,8 +508,16 @@ caricare. Nessun repository è stato pubblicato automaticamente.
 - Dettaglio giocatore con squadre interessate.
 - Classifica degli interessi aggiornata in tempo reale.
 - Pulsante "Scarica immagine interessi" in Home e Classifica: genera
-  un PNG verticale da 1080 px con riepilogo per ruolo e per squadra,
-  statistiche, data di generazione e nota sulla preferenza non vincolante.
+  un PNG verticale da 1080 px con sezione "ASTE PROGRAMMATE E PREVISTE"
+  (giorno/data/ora Europe/Rome, giocatore, ruolo colorato, club/quotazione,
+  società interessate/partecipanti, stato e proponente), riepilogo interessi
+  per ruolo e per squadra, statistiche, data di generazione e note.
+- Pulsante "↓ Scarica immagine aste" in Aste: genera un PNG verticale
+  dedicato da 1080 px (`fanta-castronuovo-aste-YYYY-MM-DD.png`) con
+  riepilogo e calendario cronologico delle aste previste/programmate/in
+  corso o in attesa; dati ricaricati al click, cancellate/non validate
+  escluse, nota su possibili cambi data mar/mer/gio e acquisti completati
+  nella sezione Acquisti.
 - Valutatore scambi (`scambi.html`, modello in `trade-model.js`, test in
   `tests/trade-model.test.js`): vista semplice mobile-first. La squadra
   loggata è bloccata (Super Admin sceglie entrambe), sceglie avversaria,
