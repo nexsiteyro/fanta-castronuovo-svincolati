@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Acquisti">
+  <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Acquisti</title>
+  <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
+  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=27">
+  <link rel="stylesheet" href="style.css?v=27">
+</head>
+<body data-page="purchases">
+  <div id="app-view" hidden>
+    <header class="app-header site-header">
+      <div class="header-inner header-content container">
+        <div class="header-brand brand">
+          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=27" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
+          <div>
+            <p class="header-eyebrow">PORTALE INTERATTIVO</p>
+            <p class="header-title">FANTA CASTRONUOVO</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="system-status-badge" class="system-status-badge is-loading" role="status" aria-live="polite"><span class="system-status-dot" aria-hidden="true"></span><span id="system-status-text">Verifica sistema…</span></span>
+          <span id="connection-badge" class="connection-badge" title="Stato aggiornamenti in tempo reale">Realtime: …</span>
+          <div class="header-team">
+            <span id="current-team">—</span>
+            <small id="current-role">—</small>
+          </div>
+          <button id="logout-button" class="btn btn-outline-light" type="button">Esci</button>
+        </div>
+      </div>
+    </header>
+    <div class="nav-shell">
+      <nav class="main-nav container" aria-label="Navigazione principale">
+        <a class="nav-item" href="dashboard.html?v=27" data-view="dashboard">Home</a>
+        <a class="nav-item" href="svincolati.html?v=27" data-view="players">Svincolati</a>
+        <a class="nav-item" href="classifica.html?v=27" data-view="ranking">Classifica interessi</a>
+        <a class="nav-item" href="aste.html?v=27" data-view="auctions">Aste</a>
+        <a class="nav-item is-active" href="acquisti.html?v=27" data-view="purchases" aria-current="page">Acquisti</a>
+        <a class="nav-item" href="scambi.html?v=27" data-view="trades">Valutatore scambi</a>
+        <a class="nav-item" href="comparatore.html?v=27" data-view="comparator">Comparatore</a>
+        <a class="nav-item" href="probabili.html?v=27" data-view="lineup">Probabili</a>
+        <a class="nav-item" href="formazione.html?v=27" data-view="formation">Formazione consigliata</a>
+        <a id="nav-admin" class="nav-item" href="admin.html?v=27" data-view="admin" hidden>Pannello Super Admin</a>
+      </nav>
+    </div>
+    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    <main class="page container">
+      <section id="view-purchases" class="view">
+        <div class="section-heading">
+          <div><h2>Acquisti</h2><p>Ogni società può completare al massimo <strong id="purchase-limit-label">5 acquisti</strong>. A <strong>5/5 completati</strong> non potrà più manifestare interessi, partecipare ad aste o acquistare altri giocatori. Le aste vinte da validare e quelle in corso in cui una società è in testa <strong>riservano un posto</strong>, ma non sono ancora acquisti completati.</p></div>
+          <div class="section-actions"><a class="btn btn-primary" href="aste.html?v=27">Vai alle Aste</a></div>
+        </div>
+        <div id="purchase-limit-banner"></div>
+
+        <article class="card purchase-counter-card" aria-labelledby="purchase-counter-title">
+          <div class="card-heading">
+            <div><h3 id="purchase-counter-title">Contatore acquisti</h3><p class="muted" id="purchase-counter-subtitle">Acquisti completati, posti riservati e posti ancora liberi.</p></div>
+            <label class="purchase-team-selector-wrap" id="purchase-team-selector-wrap" hidden>
+              <span>Società</span>
+              <select id="purchase-team-selector" aria-label="Seleziona società da visualizzare"></select>
+            </label>
+          </div>
+          <div id="purchase-counter"></div>
+          <div id="purchase-limit-admin"></div>
+        </article>
+
+        <section class="auction-section" aria-labelledby="direct-opportunities-title">
+          <div class="home-area-heading"><h3 id="direct-opportunities-title">Opportunità acquisto diretto</h3><p>Solo giocatori per cui la società selezionata è l’unica interessata. Prezzo diretto: 1 credito dopo 10 giorni.</p></div>
+          <div id="direct-opportunities" class="auction-list"></div>
+          <div id="direct-opportunities-empty" class="card empty-state" hidden><h3>Nessuna opportunità diretta</h3><p>Quando la società selezionata sarà l’unica interessata per un giocatore, l’opportunità comparirà qui con countdown e data.</p></div>
+        </section>
+
+        <section class="auction-section" aria-labelledby="reserved-purchases-title">
+          <div class="home-area-heading"><h3 id="reserved-purchases-title">In attesa / riservati</h3><p>Aste vinte da validare e aste in corso in testa: occupano un posto, ma non sono ancora acquisti completati.</p></div>
+          <div id="reserved-purchases" class="auction-list"></div>
+          <div id="reserved-purchases-empty" class="card empty-state" hidden><h3>Nessun posto riservato</h3><p>Non ci sono aste vinte da validare né aste in corso in testa per la società selezionata.</p></div>
+        </section>
+
+        <section class="auction-section" aria-labelledby="completed-purchases-title">
+          <div class="home-area-heading"><h3 id="completed-purchases-title">Acquisti completati</h3><p>Acquisti diretti validi e aste vinte validate. Crediti e rose non vengono modificati automaticamente.</p></div>
+          <div class="card purchase-filters" aria-label="Filtri acquisti completati">
+            <label><span>Società</span><select id="completed-team-filter"><option value="">Tutte le società</option></select></label>
+            <label><span>Tipo</span><select id="completed-type-filter"><option value="">Tutti i tipi</option><option value="direct">Acquisto diretto</option><option value="auction">Asta validata</option></select></label>
+          </div>
+          <div id="completed-purchases" class="auction-list"></div>
+          <div id="completed-purchases-empty" class="card empty-state" hidden><h3>Nessun acquisto completato</h3><p>Acquisti diretti e aste validate compariranno qui.</p></div>
+        </section>
+
+        <section class="auction-section" aria-labelledby="purchase-summary-title">
+          <div class="home-area-heading"><h3 id="purchase-summary-title">Riepilogo tutte le società</h3><p>Completati, riservati e posti restanti per ogni società.</p></div>
+          <div id="purchase-summary"></div>
+        </section>
+      </section>
+    </main>
+    <footer class="app-footer">
+      <img class="footer-logo" src="assets/portale-interattivo.svg?v=27" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
+      <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
+    </footer>
+  </div>
+
+  <div id="player-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-player-name">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card card">
+      <button class="modal-close" type="button" data-close-modal aria-label="Chiudi">×</button>
+      <p class="eyebrow" id="modal-player-role">—</p>
+      <h2 id="modal-player-name">—</h2>
+      <dl class="detail-list">
+        <div><dt>Squadra di provenienza</dt><dd id="modal-player-team">—</dd></div>
+        <div><dt>Quotazione</dt><dd id="modal-player-quotation">—</dd></div>
+        <div><dt>Squadre interessate</dt><dd id="modal-player-count">—</dd></div>
+      </dl>
+      <h3>Chi è interessato</h3>
+      <div id="modal-player-teams" class="chip-list"></div>
+      <button id="modal-interest-button" class="btn btn-primary btn-block" type="button">Manifesta interesse</button>
+    </div>
+  </div>
+
+  <div id="confirm-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-backdrop" data-close-confirm></div>
+    <div class="modal-card card">
+      <h2 id="confirm-title">Confermi?</h2>
+      <p id="confirm-message"></p>
+      <div class="button-row button-row-end">
+        <button id="confirm-cancel" class="btn btn-secondary" type="button">Annulla</button>
+        <button id="confirm-ok" class="btn btn-danger" type="button">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="prompt-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="prompt-title">
+    <div class="modal-backdrop" data-close-prompt></div>
+    <div class="modal-card card">
+      <h2 id="prompt-title">Rinomina squadra</h2>
+      <p id="prompt-message" class="muted"></p>
+      <form id="prompt-form">
+        <label for="prompt-input">Nuovo nome squadra</label>
+        <input id="prompt-input" type="text" required>
+        <div class="button-row button-row-end">
+          <button id="prompt-cancel" class="btn btn-secondary" type="button">Annulla</button>
+          <button class="btn btn-primary" type="submit">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="loading" class="loading" hidden aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loading-text">Caricamento…</p>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js?v=4"></script>
+  <script src="supabase.js?v=4"></script>
+  <script src="trade-model.js?v=5"></script>
+  <script src="script.js?v=27"></script>
+</body>
+</html>

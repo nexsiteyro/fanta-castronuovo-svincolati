@@ -21,16 +21,19 @@ const state = {
   playerMarketStates: [], directPurchases: [], marketAutomationAvailable: false,
   auctionsAvailable: false, selectedAuctionId: new URLSearchParams(window.location.search).get("asta"),
   auctionBusy: false, auctionServerOffsetMs: 0, auctionHeartbeatTimer: null, auctionClockTimer: null,
-  auctionScheduleSignature: "", lastAuctionPollLoad: 0
+  auctionScheduleSignature: "", lastAuctionPollLoad: 0,
+  purchaseSummary: null, purchaseLimitAvailable: false, purchaseTeamId: null,
+  completedTeamFilter: "", completedTypeFilter: "", purchaseClockTimer: null,
+  lastSlotWarnedAuctionIds: new Set()
 };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=26: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=27: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=26";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=26", ranking: "classifica.html?v=26", auctions: "aste.html?v=26", trades: "scambi.html?v=26", comparator: "comparatore.html?v=26", lineup: "probabili.html?v=26", formation: "formazione.html?v=26", admin: "admin.html?v=26" };
+const HOME_URL = "dashboard.html?v=27";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=27", ranking: "classifica.html?v=27", auctions: "aste.html?v=27", purchases: "acquisti.html?v=27", trades: "scambi.html?v=27", comparator: "comparatore.html?v=27", lineup: "probabili.html?v=27", formation: "formazione.html?v=27", admin: "admin.html?v=27" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -62,6 +65,88 @@ function purchasesAreOpen(now = new Date()) { return now >= purchasesOpenAt(); }
 function autoAuctionsEnabled() {
   return !state.market || state.market.auto_auctions_enabled !== false;
 }
+function purchaseLimit() {
+  const raw = state.market && state.market.max_purchases_per_team !== undefined
+    ? state.market.max_purchases_per_team
+    : state.purchaseSummary && state.purchaseSummary.limit;
+  const value = Number(raw === undefined || raw === null ? 5 : raw);
+  return Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 5;
+}
+function purchaseCountsFor(profileId) {
+  const limit = purchaseLimit();
+  const summaryTeam = state.purchaseSummary && Array.isArray(state.purchaseSummary.teams)
+    ? state.purchaseSummary.teams.find((row) => row.profile_id === profileId)
+    : null;
+  if (summaryTeam) {
+    const completed = Number(summaryTeam.completed || 0);
+    const reserved = Number(summaryTeam.reserved || 0);
+    return {
+      profile_id: profileId, team_name: summaryTeam.team_name || teamNameById(profileId),
+      limit, direct_completed: Number(summaryTeam.direct_completed || 0),
+      auction_completed: Number(summaryTeam.auction_completed || 0),
+      completed, pending_reserved: Number(summaryTeam.pending_reserved || 0),
+      leading_reserved: Number(summaryTeam.leading_reserved || 0), reserved,
+      occupied: Number(summaryTeam.occupied ?? (completed + reserved)),
+      remaining: Math.max(0, limit - Number(summaryTeam.occupied ?? (completed + reserved)))
+    };
+  }
+  const directCompleted = state.directPurchases.filter((row) =>
+    row.profile_id === profileId && row.status === "active").length;
+  const auctionCompleted = state.auctions.filter((row) =>
+    row.winner_profile_id === profileId && row.status === "validated" &&
+    row.outcome === "sold").length;
+  const pendingReserved = state.auctions.filter((row) =>
+    row.leader_profile_id === profileId && row.status === "awaiting_validation").length;
+  const leadingReserved = state.auctions.filter((row) =>
+    row.leader_profile_id === profileId && ["live","paused"].includes(row.status)).length;
+  const completed = directCompleted + auctionCompleted;
+  const reserved = pendingReserved + leadingReserved;
+  const occupied = completed + reserved;
+  return { profile_id: profileId, team_name: teamNameById(profileId), limit,
+    direct_completed: directCompleted, auction_completed: auctionCompleted,
+    completed, pending_reserved: pendingReserved, leading_reserved: leadingReserved,
+    reserved, occupied, remaining: Math.max(0, limit - occupied) };
+}
+function myPurchaseCounts() {
+  return state.profile ? purchaseCountsFor(state.profile.id) : purchaseCountsFor(null);
+}
+function purchaseLimitCompleted(counts) {
+  return Boolean(counts) && counts.completed >= counts.limit;
+}
+function purchaseSlotsFull(counts) {
+  return Boolean(counts) && counts.occupied >= counts.limit;
+}
+function purchaseCountsText(counts) {
+  return "Acquisti " + counts.completed + "/" + counts.limit +
+    " completati · " + counts.reserved + " riservati · " +
+    counts.remaining + (counts.remaining === 1 ? " posto libero" : " posti liberi");
+}
+function purchaseLimitBlockMessage(counts) {
+  if (purchaseLimitCompleted(counts)) {
+    return "Limite acquisti completato: " + counts.completed + "/" + counts.limit +
+      ". Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori.";
+  }
+  if (purchaseSlotsFull(counts)) {
+    return "Ultimo posto acquisti già occupato o riservato: " + counts.completed +
+      " completati + " + counts.reserved + " riservati su " + counts.limit +
+      ". Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera.";
+  }
+  return "";
+}
+function lastPurchaseSlotWarning(counts, actionText) {
+  const completesLimit = counts.completed + 1 >= counts.limit && counts.reserved === 0;
+  return {
+    title: completesLimit ? "ATTENZIONE: ultimo acquisto disponibile" :
+      "ATTENZIONE: stai occupando l’ultimo posto acquisti",
+    message: actionText + " " + (completesLimit
+      ? "Procedendo, la tua società completerà " + counts.limit + "/" + counts.limit +
+        " acquisti e non potrà più manifestare interessi, partecipare ad aste o acquistare altri giocatori. Gli interessi residui e le partecipazioni ad aste non iniziate verranno rimossi automaticamente."
+      : "Procedendo occuperai l’ultimo posto disponibile (" + counts.completed +
+        " completati + " + (counts.reserved + 1) + " riservati su " + counts.limit +
+        "). Se anche il posto riservato si completerà, arriverai a " + counts.limit + "/" +
+        counts.limit + " e non potrai più manifestare interessi, partecipare ad aste o acquistare altri giocatori.")
+  };
+}
 function playerIsAvailable(player) {
   return Boolean(player) && player.market_status !== "acquired";
 }
@@ -91,9 +176,13 @@ function directPurchaseInfo(player) {
   const openAuction = state.auctions.find((auction) =>
     auction.player_id === player.id &&
     ["scheduled","waiting","live","paused","awaiting_validation"].includes(auction.status)) || null;
+  const counts = soleProfileId ? purchaseCountsFor(soleProfileId) : null;
+  const limitBlocked = Boolean(counts && purchaseSlotsFull(counts));
   const eligible = Boolean(playerIsAvailable(player) && interests.length === 1 && mine &&
-    eligibleAt && new Date() >= eligibleAt && purchasesAreOpen() && marketOpen() && !openAuction);
-  return { interests, marketState, eligibleAt, soleProfileId, mine, openAuction, eligible };
+    eligibleAt && new Date() >= eligibleAt && purchasesAreOpen() && marketOpen() &&
+    !openAuction && !limitBlocked);
+  return { interests, marketState, eligibleAt, soleProfileId, mine, openAuction,
+    eligible, counts, limitBlocked };
 }
 function formatCountdownUntil(date) {
   if (!date) return "";
@@ -124,6 +213,14 @@ function marketStatusHtml(player, compact = false) {
       ' potrà acquistarlo a <strong>1 credito</strong> dal <strong>' + escapeHtml(when) +
       '</strong>' + (countdown ? ' (' + escapeHtml(countdown) + ')' : '') +
       '. Se arriva un secondo interesse prima dell’acquisto, si va in asta.' +
+      (info.limitBlocked
+        ? '<div class="purchase-limit-inline"><strong>' +
+          escapeHtml(info.mine ? purchaseLimitBlockMessage(info.counts) :
+            team + ' ha già occupato tutti i posti acquisti (' + info.counts.completed +
+            '/' + info.counts.limit + ' completati, ' + info.counts.reserved +
+            ' riservati): acquisto diretto bloccato finché un posto non si libera.') +
+          '</strong></div>'
+        : '') +
       (info.eligible
         ? '<div class="button-row market-status-actions"><button type="button" class="btn btn-primary" data-action="direct-purchase" data-player-id="' +
           escapeHtml(player.id) + '">Acquista ora — 1 credito</button></div>'
@@ -142,7 +239,11 @@ function marketStatusHtml(player, compact = false) {
               ? 'verrà programmata martedì o giovedì alle 21:00.'
               : 'programmazione automatica disattivata dal SUPER ADMIN.')
           : 'verrà programmata dal 01/01/2027, martedì o giovedì alle 21:00.') +
-      ' Puoi aggiungerti manifestando interesse fino all’avvio.</div>';
+      ' Puoi aggiungerti manifestando interesse fino all’avvio.' +
+      (!isSuperAdmin() && purchaseSlotsFull(myPurchaseCounts())
+        ? '<div class="purchase-limit-inline"><strong>' +
+          escapeHtml(purchaseLimitBlockMessage(myPurchaseCounts())) + '</strong></div>'
+        : '') + '</div>';
   }
   return compact ? '' : '<div class="market-status"><strong>Nessun interesse:</strong> manifesta interesse per entrare nella regola singolo interesse/asta.</div>';
 }
@@ -179,9 +280,28 @@ function friendlyError(error, fallback = "Operazione non riuscita. Riprova.") {
   return msg || fallback;
 }
 
-function confirmDialog(title, message, okLabel = "Conferma") {
+function confirmDialog(title, message, okLabel = "Conferma", options = {}) {
   return new Promise((resolve) => {
     state.confirmResolve = resolve;
+    const modal = $("#confirm-modal");
+    const card = modal ? modal.querySelector(".modal-card") : null;
+    let warning = $("#confirm-warning");
+    if (!warning && card) {
+      warning = document.createElement("div");
+      warning.id = "confirm-warning";
+      warning.className = "confirm-warning";
+      warning.setAttribute("role", "alert");
+      const messageEl = $("#confirm-message");
+      if (messageEl && messageEl.parentNode) messageEl.parentNode.insertBefore(warning, messageEl);
+    }
+    const largeWarning = Boolean(options && options.largeWarning);
+    if (card) card.classList.toggle("is-large-warning", largeWarning);
+    if (warning) {
+      warning.hidden = !largeWarning;
+      warning.textContent = largeWarning
+        ? (options.warningText || "⚠ ULTIMO POSTO ACQUISTI — LEGGI BENE PRIMA DI CONFERMARE")
+        : "";
+    }
     $("#confirm-title").textContent = title;
     $("#confirm-message").textContent = message;
     $("#confirm-ok").textContent = okLabel;
@@ -190,7 +310,14 @@ function confirmDialog(title, message, okLabel = "Conferma") {
   });
 }
 function closeConfirm(result) {
-  $("#confirm-modal").hidden = true;
+  const modal = $("#confirm-modal");
+  if (modal) {
+    modal.hidden = true;
+    const card = modal.querySelector(".modal-card");
+    if (card) card.classList.remove("is-large-warning");
+    const warning = $("#confirm-warning");
+    if (warning) { warning.hidden = true; warning.textContent = ""; }
+  }
   if (state.confirmResolve) state.confirmResolve(result);
   state.confirmResolve = null;
 }
@@ -263,6 +390,49 @@ function setSystemStatus(status) {
   state.systemStatus = status;
   renderSystemStatus();
 }
+function renderPurchaseLimitBanner() {
+  const banner = $("#purchase-limit-banner");
+  const homeCounter = $("#home-purchase-counter");
+  if (!state.profile) return;
+  const limit = purchaseLimit();
+  if (isSuperAdmin()) {
+    if (homeCounter) homeCounter.textContent =
+      "Massimo " + limit + " acquisti per società: contatore, posti riservati, opportunità dirette e risultati completati.";
+    if (banner) banner.innerHTML =
+      '<div class="purchase-limit-banner is-info"><strong>Limite acquisti: massimo ' +
+      limit + ' per società.</strong> A ' + limit + '/' + limit +
+      ' completati una società non può più manifestare interessi, partecipare ad aste o acquistare. ' +
+      '<a href="acquisti.html?v=27">Vai ad Acquisti</a></div>';
+    return;
+  }
+  const counts = myPurchaseCounts();
+  if (homeCounter) homeCounter.textContent = purchaseCountsText(counts) +
+    ". Contatore, posti riservati, opportunità dirette e risultati completati.";
+  if (!banner) return;
+  if (purchaseLimitCompleted(counts)) {
+    banner.innerHTML = '<div class="purchase-limit-banner is-blocked" role="alert">' +
+      '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
+      'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
+      'Gli interessi residui sono stati rimossi automaticamente. ' +
+      '<a href="acquisti.html?v=27">Vedi i tuoi acquisti</a></div>';
+  } else if (purchaseSlotsFull(counts)) {
+    banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
+      '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
+      '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
+      'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
+      '<a href="acquisti.html?v=27">Vedi contatore e riservati</a></div>';
+  } else if (counts.remaining === 1) {
+    banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
+      '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
+      '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
+      '<a href="acquisti.html?v=27">Vedi contatore</a></div>';
+  } else {
+    banner.innerHTML = '<div class="purchase-limit-banner is-info">' +
+      '<strong>' + escapeHtml(purchaseCountsText(counts)) + '.</strong> ' +
+      'Massimo ' + counts.limit + ' acquisti completati per società. ' +
+      '<a href="acquisti.html?v=27">Vai ad Acquisti</a></div>';
+  }
+}
 function renderHeader() {
   if (!state.profile || !$("#current-team")) return;
   $("#current-team").textContent = state.profile.team_name || state.profile.username;
@@ -289,6 +459,16 @@ function renderHeader() {
       btn.disabled = !isSuperAdmin() || state.auctionBusy;
     }
   });
+  const limitInput = $("#admin-purchase-limit");
+  if (limitInput && document.activeElement !== limitInput) {
+    limitInput.value = purchaseLimit();
+  }
+  const limitState = $("#admin-purchase-limit-state");
+  if (limitState) limitState.textContent =
+    "Limite attuale: " + purchaseLimit() + " acquisti completati per società. " +
+    "Le modifiche vengono registrate; abbassarlo rimuove interessi residui delle società già al limite.";
+  const limitLabel = $("#purchase-limit-label");
+  if (limitLabel) limitLabel.textContent = purchaseLimit() + " acquisti";
 }
 function activityText(item) {
   const details = item.details || {};
@@ -320,8 +500,8 @@ function renderDashboard() {
   $("#stat-players").textContent = availablePlayers().length;
   const marketNote = $("#stat-market-note");
   if (marketNote) marketNote.textContent = purchasesAreOpen()
-    ? "Acquisti aperti · singolo interesse dopo 10 giorni, aste mar/gio 21:00"
-    : "Interessi aperti · acquisti dal 01/01/2027";
+    ? "Acquisti aperti · massimo " + purchaseLimit() + " per società · singolo interesse dopo 10 giorni, aste mar/gio 21:00"
+    : "Interessi aperti · acquisti dal 01/01/2027 · massimo " + purchaseLimit() + " per società";
   $("#stat-my-interests").textContent = state.profile
     ? state.interests.filter((i) => i.admin_id === state.profile.id).length : 0;
   $("#stat-total-interests").textContent = state.interests.length;
@@ -361,9 +541,14 @@ function filteredPlayers() {
 }
 function interestButtonHtml(player, extraClass = "") {
   const mine = Boolean(myInterest(player.id));
-  const disabled = !marketOpen();
-  const label = mine ? "RIMUOVI INTERESSE" : "MANIFESTA INTERESSE";
-  const title = disabled ? "Mercato chiuso: interessi non modificabili" : label;
+  const counts = myPurchaseCounts();
+  const limitCompleted = !isSuperAdmin() && purchaseLimitCompleted(counts);
+  const disabled = !marketOpen() || (!mine && limitCompleted);
+  const label = mine ? "RIMUOVI INTERESSE" :
+    limitCompleted ? "LIMITE ACQUISTI " + counts.completed + "/" + counts.limit :
+    "MANIFESTA INTERESSE";
+  const title = !marketOpen() ? "Mercato chiuso: interessi non modificabili" :
+    (!mine && limitCompleted ? purchaseLimitBlockMessage(counts) : label);
   return '<button type="button" class="btn btn-primary btn-interest ' + extraClass +
     (mine ? " is-active" : "") + '" data-action="toggle-interest" data-player-id="' +
     escapeHtml(player.id) + '" ' + (disabled ? "disabled" : "") + ' title="' + escapeHtml(title) + '">' +
@@ -373,7 +558,8 @@ function renderPlayers() {
   if (!$("#players-grid")) return;
   const list = filteredPlayers();
   $("#players-count").textContent = list.length + (list.length === 1 ? " giocatore" : " giocatori") +
-    (marketOpen() ? "" : " · Mercato chiuso");
+    (marketOpen() ? "" : " · Mercato chiuso") +
+    (!isSuperAdmin() ? " · " + purchaseCountsText(myPurchaseCounts()) : "");
   $("#players-empty").hidden = list.length > 0;
   $("#players-grid").innerHTML = list.map((player) => {
     const teams = interestedTeamNames(player.id);
@@ -453,8 +639,8 @@ function renderAdmin() {
   renderActivityInto($("#admin-activity-list"), state.activity);
 }
 function renderAll() {
-  renderHeader(); renderDashboard(); renderPlayers(); renderRanking(); renderAdmin();
-  renderRosterAdmin(); renderTradeAdmin(); renderTrades(); renderComparator(); renderProbabili(); renderFormazione(); renderAuctions();
+  renderHeader(); renderPurchaseLimitBanner(); renderDashboard(); renderPlayers(); renderRanking(); renderAdmin();
+  renderRosterAdmin(); renderTradeAdmin(); renderTrades(); renderComparator(); renderProbabili(); renderFormazione(); renderAuctions(); renderPurchases();
   const pm = $("#player-modal");
   if (state.modalPlayerId && pm && !pm.hidden) fillPlayerModal(state.modalPlayerId);
 }
@@ -503,7 +689,7 @@ async function loadAll() {
     state.activity = isSuperAdmin() ? (activity.data || []) : [];
     const [rosterPlayers, teamCredits, tradeFactors, tradeAvailability, syncLog, lineupStatus,
       freeAgentStats, auctions, auctionParticipants, auctionPresence, auctionBids, auctionEvents,
-      playerMarketStates, directPurchases] = await Promise.all([
+      playerMarketStates, directPurchases, purchaseSummary] = await Promise.all([
       sb.from("roster_players").select("*").order("name", { ascending: true }),
       sb.from("team_credits").select("*"),
       sb.from("roster_player_factors").select("*"),
@@ -518,7 +704,8 @@ async function loadAll() {
       sb.from("auction_events").select("*").order("created_at", { ascending: false }).limit(500),
       sb.from("player_market_state").select("*"),
       sb.from("direct_purchases").select("*").eq("status", "active")
-        .order("purchased_at", { ascending: false })
+        .order("purchased_at", { ascending: false }),
+      sb.rpc("market_purchase_limit_summary")
     ]);
     if (loadId !== state.loadSequence) return; /* caricamento superato */
     if (tradeFactors.error || tradeAvailability.error) {
@@ -536,6 +723,8 @@ async function loadAll() {
     state.playerMarketStates = playerMarketStates.error ? [] : (playerMarketStates.data || []);
     state.directPurchases = directPurchases.error ? [] : (directPurchases.data || []);
     state.marketAutomationAvailable = !playerMarketStates.error && !directPurchases.error;
+    state.purchaseSummary = purchaseSummary.error ? null : purchaseSummary.data;
+    state.purchaseLimitAvailable = !purchaseSummary.error;
     if (rosterPlayers.error || teamCredits.error) {
       /* Tabelle rose non ancora create: il portale resta funzionante e il
          valutatore mostra lo stato vuoto. */
@@ -658,6 +847,10 @@ async function enterApp(logLogin) {
   subscribeRealtime();
   showView(PAGE);
   if (PAGE === "auctions") startAuctionLoops();
+  if (PAGE === "purchases") {
+    if (state.purchaseClockTimer) clearInterval(state.purchaseClockTimer);
+    state.purchaseClockTimer = setInterval(renderPurchases, 30000);
+  }
 }
 async function handleLogin(event) {
   event.preventDefault();
@@ -700,18 +893,26 @@ async function handleLogin(event) {
 async function handleLogout() {
   setLoading(true, "Uscita…");
   stopAuctionLoops();
+  if (state.purchaseClockTimer) clearInterval(state.purchaseClockTimer);
+  state.purchaseClockTimer = null;
   try {
     if (state.realtimeChannel) await sb.removeChannel(state.realtimeChannel);
     await sb.auth.signOut();
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=26");
+  window.location.replace("index.html?v=27");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
 async function toggleInterest(playerId, button) {
   if (!marketOpen()) { toast("Mercato chiuso: gli interessi non sono modificabili.", "error"); return; }
+  if (!myInterest(playerId) && !isSuperAdmin() &&
+      purchaseLimitCompleted(myPurchaseCounts())) {
+    toast(purchaseLimitBlockMessage(myPurchaseCounts()), "error");
+    renderAll();
+    return;
+  }
   if (state.busy) return;
   state.busy = true;
   if (button) button.disabled = true;
@@ -760,10 +961,15 @@ function fillPlayerModal(playerId) {
   if (modalMarket) modalMarket.innerHTML = marketStatusHtml(player);
   const btn = $("#modal-interest-button");
   const mine = Boolean(myInterest(player.id));
-  btn.textContent = mine ? "RIMUOVI INTERESSE" : "MANIFESTA INTERESSE";
+  const counts = myPurchaseCounts();
+  const limitCompleted = !isSuperAdmin() && purchaseLimitCompleted(counts);
+  btn.textContent = mine ? "RIMUOVI INTERESSE" :
+    limitCompleted ? "LIMITE ACQUISTI " + counts.completed + "/" + counts.limit + " COMPLETATO" :
+    "MANIFESTA INTERESSE";
   btn.classList.toggle("is-active", mine);
-  btn.disabled = !marketOpen();
-  btn.title = marketOpen() ? btn.textContent : "Mercato chiuso";
+  btn.disabled = !marketOpen() || (!mine && limitCompleted);
+  btn.title = !marketOpen() ? "Mercato chiuso" :
+    (!mine && limitCompleted ? purchaseLimitBlockMessage(counts) : btn.textContent);
 }
 function openPlayer(playerId) {
   state.modalPlayerId = playerId;
@@ -3572,6 +3778,8 @@ function auctionParticipantsHtml(auction, detailed) {
 function auctionCardHtml(auction) {
   const mine = auctionMyParticipant(auction.id);
   const canEnter = isSuperAdmin() || (mine && mine.status === 'active');
+  const counts = myPurchaseCounts();
+  const slotsFull = !isSuperAdmin() && purchaseSlotsFull(counts);
   const canJoin = !isSuperAdmin() && (!mine || mine.status === 'removed') &&
     ['scheduled','waiting'].includes(auction.status) && !auction.started_at;
   const started = ['live','paused','awaiting_validation'].includes(auction.status) || auction.started_at;
@@ -3594,12 +3802,15 @@ function auctionCardHtml(auction) {
     (auction.is_recovery ? ' · <span class="status-pill">Recupero</span>' : '') +
     (auction.scheduling_mode === 'manual' && auction.status !== 'validated' ? ' · <span class="status-pill">Manuale</span>' : '') +
     '</p>' + result + '<div class="chip-list">' + auctionParticipantsHtml(auction, false) + '</div>' +
-    (canJoin ? '<p class="form-hint">Puoi aggiungerti finché l’asta non viene avviata.</p>' : '') +
+    (canJoin && slotsFull ? '<p class="form-hint purchase-limit-inline"><strong>' +
+      escapeHtml(purchaseLimitBlockMessage(counts)) + '</strong></p>' :
+      canJoin ? '<p class="form-hint">Puoi aggiungerti finché l’asta non viene avviata.</p>' : '') +
     (!canEnter && !canJoin && started ? '<p class="form-hint"><strong>Asta iniziata: non è più possibile aggiungersi.</strong></p>' : '') +
     '</div><div class="button-row">' +
     (canJoin ? '<button class="btn btn-primary" type="button" data-auction-action="join" data-auction-id="' +
-      escapeHtml(auction.id) + '" ' + (state.auctionBusy || !marketOpen() ? 'disabled' : '') +
-      '>Manifestare interesse e partecipare</button>' : '') +
+      escapeHtml(auction.id) + '" ' + (state.auctionBusy || !marketOpen() || slotsFull ? 'disabled' : '') +
+      '>' + (slotsFull ? 'Limite acquisti: partecipazione bloccata' :
+        'Manifestare interesse e partecipare') + '</button>' : '') +
     '<button class="btn ' + (canEnter ? 'btn-primary' : 'btn-secondary') + '" type="button" ' +
     'data-auction-action="open" data-auction-id="' + escapeHtml(auction.id) + '">' +
     (canEnter ? 'Entra nella sala' : 'Vedi riepilogo') + '</button></div></article>';
@@ -3612,24 +3823,38 @@ function renderAuctionScheduleForm() {
   const openPlayerIds = new Set(state.auctions
     .filter((a) => ['scheduled','waiting','live','paused','awaiting_validation'].includes(a.status))
     .map((a) => a.player_id));
-  const eligible = rankedPlayers().filter((r) => r.count >= 2 && !openPlayerIds.has(r.player.id));
-  const signature = eligible.map((r) => r.player.id + ':' + r.count).join('|');
+  const eligible = rankedPlayers()
+    .map((r) => {
+      const eligibleTeams = interestsForPlayer(r.player.id)
+        .map((interest) => profileById(interest.admin_id))
+        .filter((profile) => profile && profile.active && profile.role === 'admin' &&
+          !purchaseSlotsFull(purchaseCountsFor(profile.id)));
+      return { ...r, eligibleTeams,
+        eligibleTeamNames: eligibleTeams.map((profile) => profile.team_name)
+          .sort((a, b) => a.localeCompare(b, 'it')) };
+    })
+    .filter((r) => r.count >= 2 && r.eligibleTeams.length >= 2 &&
+      !openPlayerIds.has(r.player.id));
+  const signature = eligible.map((r) => r.player.id + ':' + r.count + ':' +
+    r.eligibleTeams.length).join('|');
   const select = $('#auction-player-select');
   if (signature !== state.auctionScheduleSignature) {
     const previous = select.value;
     select.innerHTML = eligible.length
       ? eligible.map((r) => '<option value="' + escapeHtml(r.player.id) + '">' +
           escapeHtml(r.player.name) + ' (' + escapeHtml(r.player.role) + ', ' +
-          escapeHtml(r.player.team) + ') · ' + r.count + ' interessi</option>').join('')
-      : '<option value="">Nessun giocatore con almeno due interessi</option>';
+          escapeHtml(r.player.team) + ') · ' + r.count + ' interessi · ' +
+          r.eligibleTeams.length + ' con posto libero</option>').join('')
+      : '<option value="">Nessun giocatore con almeno due società con posto acquisti libero</option>';
     if (eligible.some((r) => r.player.id === previous)) select.value = previous;
     state.auctionScheduleSignature = signature;
   }
   const chosen = eligible.find((r) => r.player.id === select.value);
   $('#auction-participants-preview').textContent = chosen
-    ? 'Partecipanti iniziali: ' + chosen.teams.join(', ') +
-      '. Altre società potranno aggiungersi manifestando interesse fino all’avvio; dopo l’avvio l’elenco sarà bloccato.'
-    : 'Con un solo interesse non si fa l’asta: vale l’acquisto diretto a 1 credito dopo 10 giorni. Con zero interessi il giocatore resta disponibile.';
+    ? 'Partecipanti iniziali con posto acquisti libero: ' +
+      chosen.eligibleTeamNames.join(', ') +
+      '. Le società senza posti liberi non vengono aggiunte. Altre società potranno aggiungersi manifestando interesse fino all’avvio; dopo l’avvio l’elenco sarà bloccato.'
+    : 'Servono almeno due società interessate con un posto acquisti libero. Con un solo interesse vale l’acquisto diretto a 1 credito dopo 10 giorni.';
   const submit = $('#auction-schedule-form button[type="submit"]');
   if (submit) submit.disabled = !chosen || state.auctionBusy;
 }
@@ -3677,16 +3902,20 @@ function auctionRoomHtml(auction) {
         ? escapeHtml(auction.leader_team_name) + ' · ' + escapeHtml(auction.current_bid) + ' crediti.'
         : 'Nessuna offerta: invenduta.') + '</div>';
   }
+  const counts = myPurchaseCounts();
+  const slotsFull = !isSuperAdmin() && purchaseSlotsFull(counts);
   const canJoin = !isSuperAdmin() && (!mine || mine.status === 'removed') &&
     ['scheduled','waiting'].includes(auction.status) && !auction.started_at;
   const started = ['live','paused','awaiting_validation'].includes(auction.status) || auction.started_at;
   let controls = '';
   if (canJoin) {
     controls = '<div class="alert"><strong>Non sei ancora tra le società partecipanti.</strong> ' +
-      'Puoi aggiungerti manifestando interesse finché l’asta non viene avviata.</div>' +
+      (slotsFull ? escapeHtml(purchaseLimitBlockMessage(counts)) :
+        'Puoi aggiungerti manifestando interesse finché l’asta non viene avviata.') + '</div>' +
       '<div class="button-row"><button class="btn btn-primary" type="button" data-auction-action="join" data-auction-id="' +
-      auction.id + '" ' + (state.auctionBusy || !marketOpen() ? 'disabled' : '') +
-      '>Manifestare interesse e partecipare</button></div>' +
+      auction.id + '" ' + (state.auctionBusy || !marketOpen() || slotsFull ? 'disabled' : '') +
+      '>' + (slotsFull ? 'Limite acquisti: partecipazione bloccata' :
+        'Manifestare interesse e partecipare') + '</button></div>' +
       (!marketOpen() ? '<p class="form-hint">Mercato chiuso: non è possibile manifestare un nuovo interesse.</p>' : '');
   } else if (!canAct) {
     controls = '<div class="alert">' + (started
@@ -3707,7 +3936,7 @@ function auctionRoomHtml(auction) {
       (!isSuperAdmin() && due && !allPresent ? '<p class="form-hint">Mancano ancora società coinvolte.</p>' : '');
   } else if (['live','paused'].includes(auction.status)) {
     if (mine && mine.status === 'active') {
-      const bidDisabled = auction.status !== 'live' || isLeader || state.auctionBusy;
+      const bidDisabled = auction.status !== 'live' || isLeader || state.auctionBusy || slotsFull;
       controls = '<div class="auction-bid-controls">' +
         (auction.current_bid
           ? '<button class="btn btn-primary" type="button" data-auction-action="bid-plus" data-amount="' + (auction.current_bid + 1) + '" data-auction-id="' + auction.id + '" ' + (bidDisabled ? 'disabled' : '') + '>Rilancia +1 (' + (auction.current_bid + 1) + ')</button>' +
@@ -3719,7 +3948,13 @@ function auctionRoomHtml(auction) {
         '<p class="form-hint">Inserisci l’importo totale, non il solo aumento.</p></div>' +
         '<button class="btn btn-danger" type="button" data-auction-action="leave" data-auction-id="' + auction.id + '" ' +
         (isLeader || state.auctionBusy ? 'disabled' : '') + '>Lascia giocatore</button>' +
-        (isLeader ? '<p class="form-hint">Sei in testa: non puoi rilanciare contro te stesso né lasciare il giocatore.</p>' : '') +
+        (isLeader ? '<p class="form-hint">Sei in testa: questo posto è riservato (' +
+          escapeHtml(purchaseCountsText(counts)) + '). Non puoi rilanciare contro te stesso né lasciare il giocatore.</p>' : '') +
+        (!isLeader && slotsFull ? '<p class="form-hint purchase-limit-inline"><strong>' +
+          escapeHtml(purchaseLimitBlockMessage(counts)) + '</strong></p>' : '') +
+        (!isLeader && !slotsFull && counts.remaining === 1
+          ? '<p class="form-hint"><strong>Ultimo posto disponibile:</strong> se fai un’offerta e vai in testa, prima dovrai confermare un avviso grande sul limite ' +
+            counts.limit + '/' + counts.limit + '.</p>' : '') +
         '</div>';
     } else if (isSuperAdmin()) {
       controls = '<p class="muted">Controlli SUPER ADMIN qui sotto.</p>';
@@ -3814,13 +4049,21 @@ function directWaitingCardHtml(player) {
     ' · ' + escapeHtml(player.team) + ' · Quotazione ' +
     escapeHtml(formatQuotation(player.quotation)) + '</span></h3>' +
     '<p>Società interessata: <strong>' + escapeHtml(team) + (info.mine ? ' (tu)' : '') + '</strong></p>' +
-    marketStatusHtml(player) + '</div></article>';
+    marketStatusHtml(player) +
+    (isSuperAdmin() && !info.mine
+      ? '<p class="form-hint">Vista SUPER ADMIN: l’acquisto diretto può essere confermato solo dalla società interessata.</p>'
+      : '') + '</div></article>';
 }
-function renderDirectPurchases() {
-  const list = $('#direct-purchase-list');
+function renderDirectPurchases(selectedProfile) {
+  const list = $('#direct-opportunities');
   if (!list) return;
+  const selected = selectedProfile || selectedPurchaseProfile();
   const waiting = availablePlayers()
-    .filter((player) => interestsForPlayer(player.id).length === 1)
+    .filter((player) => {
+      const interests = interestsForPlayer(player.id);
+      return interests.length === 1 && selected &&
+        interests[0].admin_id === selected.id;
+    })
     .sort((a, b) => {
       const aDate = directEligibleAt(a.id);
       const bDate = directEligibleAt(b.id);
@@ -3828,14 +4071,245 @@ function renderDirectPurchases() {
         a.name.localeCompare(b.name, 'it');
     });
   list.innerHTML = waiting.map(directWaitingCardHtml).join('');
-  const empty = $('#direct-purchase-empty');
+  const empty = $('#direct-opportunities-empty');
   if (empty) empty.hidden = waiting.length > 0;
+}
+function purchaseSlotIndicatorsHtml(counts) {
+  const limit = Math.max(0, counts.limit);
+  const completed = Math.min(limit, counts.completed);
+  const reserved = Math.min(Math.max(0, limit - completed), counts.reserved);
+  const remaining = Math.max(0, limit - completed - reserved);
+  const slots = [];
+  for (let i = 0; i < completed; i++) {
+    slots.push('<span class="purchase-slot is-completed" title="Acquisto completato">✓</span>');
+  }
+  for (let i = 0; i < reserved; i++) {
+    slots.push('<span class="purchase-slot is-reserved" title="Posto riservato">◐</span>');
+  }
+  for (let i = 0; i < remaining; i++) {
+    slots.push('<span class="purchase-slot is-free" title="Posto libero"></span>');
+  }
+  if (counts.occupied > limit) {
+    slots.push('<span class="purchase-slot is-over" title="Oltre il limite">!</span>');
+  }
+  return '<div class="purchase-slots" aria-label="' +
+    escapeHtml(purchaseCountsText(counts)) + '">' + slots.join('') + '</div>';
+}
+function selectedPurchaseProfile() {
+  const teams = state.profiles.filter((profile) => profile.role === 'admin')
+    .sort((a, b) => String(a.team_name).localeCompare(String(b.team_name), 'it'));
+  if (!isSuperAdmin()) return state.profile;
+  if (!state.purchaseTeamId || !teams.some((team) => team.id === state.purchaseTeamId)) {
+    state.purchaseTeamId = teams.length ? teams[0].id : null;
+  }
+  return teams.find((team) => team.id === state.purchaseTeamId) || null;
+}
+function completedPurchaseItems() {
+  const direct = state.directPurchases
+    .filter((purchase) => purchase.status === 'active')
+    .map((purchase) => ({ kind: 'direct', date: purchase.purchased_at,
+      profileId: purchase.profile_id, teamName: purchase.team_name, purchase }));
+  const auctions = state.auctions
+    .filter((auction) => auction.status === 'validated' && auction.outcome === 'sold')
+    .map((auction) => ({ kind: 'auction',
+      date: auction.validated_at || auction.finished_at,
+      profileId: auction.winner_profile_id, teamName: auction.winner_team_name,
+      auction }));
+  return direct.concat(auctions)
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+function completedAuctionCardHtml(auction) {
+  return '<article class="card auction-card purchase-completed-card">' +
+    '<div class="auction-card-main"><p class="eyebrow">Asta validata</p>' +
+    '<h3>' + auctionPlayerHtml(auction) + '</h3>' +
+    '<p>Validata il <strong>' + escapeHtml(formatDate(auction.validated_at || auction.finished_at)) +
+    '</strong></p><p class="auction-result">Acquisto tramite asta · ' +
+    escapeHtml(auction.winner_team_name || '—') + ' · ' +
+    escapeHtml(auction.final_price) + ' crediti</p></div></article>';
+}
+function reservedPurchaseCardHtml(auction) {
+  const pending = auction.status === 'awaiting_validation';
+  return '<article class="card auction-card purchase-reserved-card">' +
+    '<div class="auction-card-main"><p class="eyebrow">' +
+    (pending ? 'Asta vinta in attesa di validazione' : 'Asta in corso: società in testa') +
+    '</p><h3>' + auctionPlayerHtml(auction) + '</h3>' +
+    '<p><strong>Posto riservato, acquisto non ancora completato.</strong> ' +
+    escapeHtml(auction.leader_team_name || '—') + ' · ' +
+    escapeHtml(auction.current_bid || 0) + ' crediti' +
+    (pending ? ' · in attesa del SUPER ADMIN.' :
+      ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=27&asta=' +
+    escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
+}
+function renderPurchases() {
+  if (PAGE !== 'purchases' || !$('#purchase-counter')) return;
+  const teams = state.profiles.filter((profile) => profile.role === 'admin')
+    .sort((a, b) => String(a.team_name).localeCompare(String(b.team_name), 'it'));
+  const selected = selectedPurchaseProfile();
+  const selectorWrap = $('#purchase-team-selector-wrap');
+  const selector = $('#purchase-team-selector');
+  if (selectorWrap) selectorWrap.hidden = !isSuperAdmin();
+  if (selector && isSuperAdmin()) {
+    const signature = teams.map((team) => team.id).join('|');
+    if (selector.dataset.signature !== signature) {
+      selector.innerHTML = teams.map((team) =>
+        '<option value="' + escapeHtml(team.id) + '">' +
+        escapeHtml(team.team_name) + '</option>').join('');
+      selector.dataset.signature = signature;
+    }
+    if (selected) selector.value = selected.id;
+  }
+  const counts = selected ? purchaseCountsFor(selected.id) : myPurchaseCounts();
+  const subtitle = $('#purchase-counter-subtitle');
+  if (subtitle) subtitle.textContent = selected
+    ? (isSuperAdmin() ? 'Società selezionata: ' + selected.team_name + '. ' : '') +
+      'Acquisti completati, posti riservati e posti ancora liberi.'
+    : 'Acquisti completati, posti riservati e posti ancora liberi.';
+  $('#purchase-counter').innerHTML =
+    '<div class="purchase-counter-main' +
+    (purchaseLimitCompleted(counts) ? ' is-blocked' :
+      purchaseSlotsFull(counts) ? ' is-full' : '') + '">' +
+    '<div><span class="purchase-counter-label">Acquisti completati</span>' +
+    '<strong class="purchase-counter-value">' + counts.completed + '/' + counts.limit +
+    '</strong><span class="purchase-counter-team">' +
+    escapeHtml(selected ? selected.team_name : 'Società') + '</span></div>' +
+    purchaseSlotIndicatorsHtml(counts) +
+    '<div class="purchase-counter-stats">' +
+    '<span><strong>' + counts.completed + '</strong> completati</span>' +
+    '<span><strong>' + counts.reserved + '</strong> riservati</span>' +
+    '<span><strong>' + counts.remaining + '</strong> restanti</span></div></div>' +
+    (purchaseLimitCompleted(counts)
+      ? '<div class="purchase-limit-inline is-blocked"><strong>Limite completato ' +
+        counts.completed + '/' + counts.limit + ':</strong> niente nuovi interessi, ' +
+        'partecipazioni ad aste o acquisti.</div>'
+      : purchaseSlotsFull(counts)
+        ? '<div class="purchase-limit-inline"><strong>Ultimo posto riservato:</strong> ' +
+          'niente acquisto diretto, nuove partecipazioni o offerte finché un posto non si libera.</div>'
+        : counts.remaining === 1
+          ? '<div class="purchase-limit-inline"><strong>Resta un solo posto:</strong> ' +
+            'prima di occuparlo verrà mostrato un avviso grande e chiaro.</div>'
+          : '');
+  const adminBox = $('#purchase-limit-admin');
+  if (adminBox) {
+    adminBox.innerHTML = isSuperAdmin()
+      ? '<form id="purchase-page-limit-form" class="purchase-limit-form">' +
+        '<label for="purchase-page-limit">Limite massimo acquisti per società (SUPER ADMIN)</label>' +
+        '<div class="auction-custom-row"><input id="purchase-page-limit" type="number" ' +
+        'min="0" max="25" step="1" value="' + purchaseLimit() + '" required>' +
+        '<button class="btn btn-primary" type="submit">Salva limite</button></div>' +
+        '<p class="form-hint">Default 5. La modifica viene registrata; abbassare il limite ' +
+        'rimuove interessi residui delle società già al limite.</p></form>'
+      : '';
+    const form = $('#purchase-page-limit-form');
+    if (form) form.addEventListener('submit', handlePurchaseLimitSave);
+  }
+
+  renderDirectPurchases(selected);
+  const reserved = selected ? state.auctions.filter((auction) =>
+    auction.leader_profile_id === selected.id &&
+    ['awaiting_validation','live','paused'].includes(auction.status))
+    .sort((a, b) => {
+      const order = { awaiting_validation: 0, live: 1, paused: 2 };
+      return order[a.status] - order[b.status] ||
+        new Date(a.scheduled_at) - new Date(b.scheduled_at);
+    }) : [];
+  $('#reserved-purchases').innerHTML = reserved.map(reservedPurchaseCardHtml).join('');
+  $('#reserved-purchases-empty').hidden = reserved.length > 0;
+
+  const teamFilter = $('#completed-team-filter');
+  if (teamFilter) {
+    const signature = teams.map((team) => team.id).join('|');
+    if (teamFilter.dataset.signature !== signature) {
+      teamFilter.innerHTML = '<option value="">Tutte le società</option>' +
+        teams.map((team) => '<option value="' + escapeHtml(team.id) + '">' +
+          escapeHtml(team.team_name) + '</option>').join('');
+      teamFilter.dataset.signature = signature;
+    }
+    teamFilter.value = state.completedTeamFilter || '';
+  }
+  const typeFilter = $('#completed-type-filter');
+  if (typeFilter) typeFilter.value = state.completedTypeFilter || '';
+  const completed = completedPurchaseItems().filter((item) =>
+    (!state.completedTeamFilter || item.profileId === state.completedTeamFilter) &&
+    (!state.completedTypeFilter || item.kind === state.completedTypeFilter));
+  $('#completed-purchases').innerHTML = completed.map((item) =>
+    item.kind === 'direct' ? directPurchaseCardHtml(item.purchase) :
+      completedAuctionCardHtml(item.auction)).join('');
+  $('#completed-purchases-empty').hidden = completed.length > 0;
+
+  $('#purchase-summary').innerHTML =
+    '<div class="card purchase-summary-card"><div class="table-wrap">' +
+    '<table class="data-table purchase-summary-table"><thead><tr>' +
+    '<th>Società</th><th>Completati</th><th>Riservati</th><th>Restanti</th><th>Posti</th>' +
+    '</tr></thead><tbody>' +
+    teams.map((team) => {
+      const teamCounts = purchaseCountsFor(team.id);
+      return '<tr' + (selected && team.id === selected.id ? ' class="is-selected"' : '') +
+        '><td><strong>' + escapeHtml(team.team_name) + '</strong>' +
+        (purchaseLimitCompleted(teamCounts)
+          ? '<br><span class="status-pill is-inactive">Limite completato</span>' : '') +
+        '</td><td><strong>' + teamCounts.completed + '/' + teamCounts.limit +
+        '</strong></td><td>' + teamCounts.reserved + '</td><td>' +
+        teamCounts.remaining + '</td><td>' + purchaseSlotIndicatorsHtml(teamCounts) +
+        '</td></tr>';
+    }).join('') +
+    '</tbody></table></div></div>';
+}
+async function handlePurchaseLimitSave(event) {
+  if (event) event.preventDefault();
+  if (!isSuperAdmin() || state.auctionBusy) return;
+  const input = event && event.target
+    ? event.target.querySelector('input[type="number"]')
+    : $('#admin-purchase-limit');
+  const limit = Number(input && input.value);
+  if (!Number.isInteger(limit) || limit < 0 || limit > 25) {
+    toast('Il limite acquisti deve essere un numero intero tra 0 e 25.', 'error');
+    return;
+  }
+  if (limit === purchaseLimit()) {
+    toast('Il limite acquisti è già ' + limit + ' per società.', 'info');
+    return;
+  }
+  const warning = limit < purchaseLimit()
+    ? 'Abbassando il limite, le società già al nuovo limite perderanno interessi residui e partecipazioni ad aste non iniziate. '
+    : 'Alzando il limite, gli interessi rimossi in precedenza non verranno ripristinati automaticamente. ';
+  if (!await confirmDialog('Modificare il limite acquisti?',
+    warning + 'Nuovo limite: ' + limit + ' acquisti completati per società. La modifica verrà registrata.',
+    'Salva limite', { largeWarning: true,
+      warningText: '⚠ MODIFICA LIMITE ACQUISTI — CONTROLLA BENE' })) return;
+  state.auctionBusy = true;
+  renderAll();
+  try {
+    const { error } = await sb.rpc('market_set_purchase_limit', { p_limit: limit });
+    if (error) throw error;
+    await loadAll();
+    toast('Limite acquisti impostato a ' + limit + ' per società.', 'success');
+  } catch (error) {
+    toast(friendlyError(error, 'Limite acquisti non salvato.'), 'error');
+    try { await loadAll(); } catch (_) {}
+  } finally {
+    state.auctionBusy = false;
+    renderAll();
+  }
 }
 async function handleDirectPurchase(playerId, button) {
   const player = state.players.find((row) => row.id === playerId);
   if (!player || state.busy || state.auctionBusy) return;
-  if (!await confirmDialog('Acquistare ora a 1 credito?',
-    'Confermi l’acquisto diretto di ' + player.name + ' per 1 credito? Il giocatore uscirà dagli svincolati disponibili e l’interesse verrà chiuso. Crediti e rosa non verranno modificati automaticamente; il SUPER ADMIN potrà revocare l’acquisto.',
+  const counts = myPurchaseCounts();
+  if (purchaseSlotsFull(counts)) {
+    toast(purchaseLimitBlockMessage(counts), 'error');
+    renderAll();
+    return;
+  }
+  if (counts.remaining === 1) {
+    const warning = lastPurchaseSlotWarning(counts,
+      'Stai per acquistare direttamente ' + player.name + ' a 1 credito.');
+    if (!await confirmDialog(warning.title,
+      warning.message + ' Il giocatore uscirà dagli svincolati disponibili. Crediti e rosa non verranno modificati automaticamente; il SUPER ADMIN potrà revocare l’acquisto.',
+      'Confermo: acquista ultimo posto', { largeWarning: true })) return;
+  } else if (!await confirmDialog('Acquistare ora a 1 credito?',
+    'Confermi l’acquisto diretto di ' + player.name + ' per 1 credito? ' +
+    purchaseCountsText(counts) + '. Il giocatore uscirà dagli svincolati disponibili e l’interesse verrà chiuso. Crediti e rosa non verranno modificati automaticamente; il SUPER ADMIN potrà revocare l’acquisto.',
     'Acquista ora')) return;
   state.busy = true; state.auctionBusy = true;
   if (button) button.disabled = true;
@@ -3854,7 +4328,8 @@ async function handleDirectPurchase(playerId, button) {
     const modal = $('#player-modal'); if (modal) modal.hidden = true;
     state.modalPlayerId = null;
     await loadAll();
-    toast('Acquisto diretto registrato: ' + player.name + ' a 1 credito.', 'success');
+    toast('Acquisto diretto registrato: ' + player.name + ' a 1 credito. ' +
+      purchaseCountsText(myPurchaseCounts()) + '.', 'success');
   } catch (error) {
     toast(friendlyError(error, 'Acquisto diretto non riuscito.'), 'error');
     try { await loadAll(); } catch (_) {}
@@ -3868,7 +4343,7 @@ async function handleDirectPurchaseRevoke(purchaseId) {
   if (!purchase || !isSuperAdmin() || state.auctionBusy) return;
   if (!await confirmDialog('Revocare l’acquisto diretto?',
     'L’acquisto di ' + purchase.player_name + ' da parte di ' + purchase.team_name +
-    ' sparirà dai risultati validi, il giocatore tornerà svincolato, l’interesse originario verrà ripristinato e il countdown di 10 giorni ripartirà dalla revoca.',
+    ' sparirà dai risultati validi, il giocatore tornerà svincolato, l’interesse originario verrà ripristinato, il countdown di 10 giorni ripartirà dalla revoca e si libererà un posto acquisti. Gli altri interessi rimossi al raggiungimento del limite non verranno ripristinati automaticamente.',
     'Revoca acquisto')) return;
   state.auctionBusy = true;
   renderAll();
@@ -3878,7 +4353,7 @@ async function handleDirectPurchaseRevoke(purchaseId) {
     });
     if (error) throw error;
     await loadAll();
-    toast('Acquisto diretto revocato: countdown di 10 giorni ripartito.', 'success');
+    toast('Acquisto diretto revocato: posto liberato e countdown di 10 giorni ripartito.', 'success');
   } catch (error) {
     toast(friendlyError(error, 'Revoca non riuscita.'), 'error');
     try { await loadAll(); } catch (_) {}
@@ -3919,21 +4394,12 @@ function renderAuctions() {
     if (el && el.value) preserved[id] = el.value;
   });
   renderAuctionScheduleForm();
-  renderDirectPurchases();
   const openStatuses = ['live','paused','waiting','awaiting_validation','scheduled'];
   const open = state.auctions.filter((a) => openStatuses.includes(a.status))
     .sort((a, b) => openStatuses.indexOf(a.status) - openStatuses.indexOf(b.status) ||
       new Date(a.scheduled_at) - new Date(b.scheduled_at));
-  const finished = state.auctions.filter((a) => a.status === 'validated')
-    .map((auction) => ({ kind: 'auction', date: auction.validated_at || auction.finished_at, auction }))
-    .concat(state.directPurchases.filter((purchase) => purchase.status === 'active')
-      .map((purchase) => ({ kind: 'direct', date: purchase.purchased_at, purchase })))
-    .sort((a, b) => new Date(b.date) - new Date(a.date));
   $('#auction-open-list').innerHTML = open.map(auctionCardHtml).join('');
   $('#auction-open-empty').hidden = open.length > 0;
-  $('#auction-finished-list').innerHTML = finished.map((item) =>
-    item.kind === 'direct' ? directPurchaseCardHtml(item.purchase) : auctionCardHtml(item.auction)).join('');
-  $('#auction-finished-empty').hidden = finished.length > 0;
   const selected = state.auctions.find((a) => a.id === state.selectedAuctionId && a.status !== 'cancelled');
   $('#auction-room').innerHTML = selected ? auctionRoomHtml(selected) : '';
   Object.entries(preserved).forEach(([id, value]) => {
@@ -3986,7 +4452,7 @@ async function auctionRpc(name, args, successMessage) {
     return null;
   } finally {
     state.auctionBusy = false;
-    renderAuctions();
+    renderAll();
   }
 }
 async function auctionHeartbeat() {
@@ -4056,8 +4522,15 @@ async function handleAuctionAction(actionEl) {
   }
   if (!auction) return;
   if (action === 'join') {
+    const counts = myPurchaseCounts();
+    if (purchaseSlotsFull(counts)) {
+      toast(purchaseLimitBlockMessage(counts), 'error');
+      renderAll();
+      return;
+    }
     if (!await confirmDialog('Manifestare interesse e partecipare?',
-      'Verrà registrato il tuo interesse per questo giocatore e sarai aggiunta alle società partecipanti finché l’asta non viene avviata.',
+      'Verrà registrato il tuo interesse per questo giocatore e sarai aggiunta alle società partecipanti finché l’asta non viene avviata. ' +
+      purchaseCountsText(counts) + '.',
       'Partecipa')) return;
     state.selectedAuctionId = auctionId;
     await auctionRpc('auction_join', { p_auction_id: auctionId },
@@ -4083,6 +4556,21 @@ async function handleAuctionAction(actionEl) {
     if (!Number.isInteger(amount) || amount < 1) {
       toast('Inserisci un importo totale valido in crediti.', 'error');
       return;
+    }
+    const counts = myPurchaseCounts();
+    if (purchaseSlotsFull(counts)) {
+      toast(purchaseLimitBlockMessage(counts), 'error');
+      renderAll();
+      return;
+    }
+    if (counts.remaining === 1 && !state.lastSlotWarnedAuctionIds.has(auctionId)) {
+      const warning = lastPurchaseSlotWarning(counts,
+        'Stai per offrire ' + amount + ' crediti per ' + auction.player_name +
+        ': se vai in testa, questa asta riserverà l’ultimo posto disponibile.');
+      if (!await confirmDialog(warning.title,
+        warning.message + ' Se un’altra società ti supera, il posto riservato si libererà.',
+        'Confermo offerta ultimo posto', { largeWarning: true })) return;
+      state.lastSlotWarnedAuctionIds.add(auctionId);
     }
     const key = window.crypto && crypto.randomUUID
       ? crypto.randomUUID()
@@ -4111,16 +4599,29 @@ async function handleAuctionAction(actionEl) {
     }, 'Società esclusa dall’asta.');
   } else if (action === 'admin-cancel') {
     if (!await confirmDialog('Annullare l’asta?',
-      'L’asta verrà chiusa senza risultato validato e sparirà subito dalla sezione Aste.', 'Annulla asta')) return;
+      'L’asta verrà chiusa senza risultato validato, sparirà subito dalla sezione Aste e libererà l’eventuale posto riservato dalla società in testa.', 'Annulla asta')) return;
     await auctionRpc('auction_admin_cancel', { p_auction_id: auctionId, p_note: null }, 'Asta annullata.');
   } else if (action === 'admin-validate') {
-    if (!await confirmDialog('Validare il risultato?',
-      'Comparirà in Aste finite. Non verranno modificati crediti, rose, scambi o formazioni.', 'Valida')) return;
-    await auctionRpc('auction_admin_validate', { p_auction_id: auctionId }, 'Risultato validato.');
+    const winnerCounts = auction.leader_profile_id
+      ? purchaseCountsFor(auction.leader_profile_id) : null;
+    const completesLimit = Boolean(winnerCounts &&
+      winnerCounts.completed + 1 >= winnerCounts.limit);
+    const message = completesLimit
+      ? 'Validando, ' + auction.leader_team_name + ' completerà ' +
+        winnerCounts.limit + '/' + winnerCounts.limit +
+        ' acquisti e non potrà più manifestare interessi, partecipare ad aste o acquistare altri giocatori. Gli interessi residui e le partecipazioni ad aste non iniziate verranno rimossi. Il risultato comparirà in Acquisti completati. Non verranno modificati crediti, rose, scambi o formazioni.'
+      : 'Il risultato comparirà in Acquisti completati. Non verranno modificati crediti, rose, scambi o formazioni.';
+    if (!await confirmDialog(completesLimit ? 'ATTENZIONE: ultimo acquisto della società' :
+      'Validare il risultato?', message, 'Valida',
+      completesLimit ? { largeWarning: true,
+        warningText: '⚠ VALIDAZIONE ULTIMO ACQUISTO — ' + auction.leader_team_name } : {})) return;
+    await auctionRpc('auction_admin_validate', { p_auction_id: auctionId },
+      'Risultato validato: acquisto completato in sezione Acquisti.');
   } else if (action === 'admin-reject') {
     if (!await confirmDialog('Non validare il risultato?',
-      'L’asta sparirà subito dalla sezione Aste; potrai programmarne una nuova dal modulo.', 'Non validare')) return;
-    await auctionRpc('auction_admin_reject', { p_auction_id: auctionId, p_note: null }, 'Risultato non validato.');
+      'L’asta sparirà subito dalla sezione Aste, il posto riservato dalla società vincente si libererà e potrai programmarne una nuova dal modulo.', 'Non validare')) return;
+    await auctionRpc('auction_admin_reject', { p_auction_id: auctionId, p_note: null },
+      'Risultato non validato: posto riservato liberato.');
   } else if (action === 'admin-reschedule' || action === 'admin-repeat') {
     const input = $('#auction-admin-datetime');
     if (!input || !input.value) { toast('Scegli data e ora.', 'error'); return; }
@@ -4281,6 +4782,19 @@ function bindEvents() {
       if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });
+  on("#purchase-team-selector", "change", (e) => {
+    state.purchaseTeamId = e.target.value;
+    renderPurchases();
+  });
+  on("#completed-team-filter", "change", (e) => {
+    state.completedTeamFilter = e.target.value;
+    renderPurchases();
+  });
+  on("#completed-type-filter", "change", (e) => {
+    state.completedTypeFilter = e.target.value;
+    renderPurchases();
+  });
+  on("#purchase-limit-form", "submit", handlePurchaseLimitSave);
   on("#auction-auto-toggle", "click", handleAutoAuctionsToggle);
   on("#admin-auto-auctions-toggle", "click", handleAutoAuctionsToggle);
   on("#auction-refresh-button", "click", async () => {
@@ -4327,7 +4841,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=26");
+      window.location.replace("index.html?v=27");
     }
   } catch (error) {
     console.warn(error);
@@ -4337,7 +4851,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=26"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=27"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");

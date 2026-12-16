@@ -10,27 +10,27 @@ function check(label, condition) {
   console.log("ok - " + label);
 }
 const pages = ["index.html", "dashboard.html", "svincolati.html", "classifica.html",
-  "aste.html", "scambi.html", "comparatore.html", "probabili.html", "formazione.html", "admin.html"];
+  "aste.html", "acquisti.html", "scambi.html", "comparatore.html", "probabili.html", "formazione.html", "admin.html"];
 for (const page of pages) {
   const html = read(page);
   check(page + " title portal name", html.includes("<title>PORTALE INTERATTIVO FANTA CASTRONUOVO |"));
-  check(page + " cache busting", html.includes("style.css?v=26") && html.includes("script.js?v=26"));
-  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=26"'));
+  check(page + " cache busting", html.includes("style.css?v=27") && html.includes("script.js?v=27"));
+  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=27"'));
   check(page + " no official-site image", !html.includes("raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO"));
   if (page === "index.html") {
-    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=26"'));
+    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=27"'));
   } else {
-    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=26"'));
-    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=26"'));
+    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=27"'));
+    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=27"'));
   }
   if (page !== "index.html") {
     check(page + " header portal name", html.includes("PORTALE INTERATTIVO") && html.includes("FANTA CASTRONUOVO"));
     check(page + " system badge", html.includes('id="system-status-badge"') && html.includes("Verifica sistema"));
     check(page + " no prominent market badge", !html.includes('id="market-badge"') && !html.includes("Mercato: APERTO"));
-    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=26"') &&
+    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=27"') &&
       !html.includes('href="dashboard.html"'));
     for (const label of ["Home", "Svincolati", "Classifica interessi", "Aste", "Valutatore scambi",
-      "Comparatore", "Probabili", "Formazione consigliata", "Pannello Super Admin"]) {
+      "Acquisti", "Comparatore", "Probabili", "Formazione consigliata", "Pannello Super Admin"]) {
       check(page + " nav " + label, html.includes(">" + label + "</a>"));
     }
   }
@@ -42,7 +42,7 @@ for (const asset of ["assets/portale-interattivo.svg", "assets/portale-interatti
 }
 const home = read("dashboard.html");
 for (const text of ["<h2>Home</h2>", "Mercato", "Strumenti squadra", "Svincolati",
-  "Classifica interessi", "Aste", "Scarica immagine interessi", "Valutatore scambi",
+  "Classifica interessi", "Aste", "Acquisti", "Scarica immagine interessi", "Valutatore scambi",
   "Probabili", "Formazione consigliata", 'id="home-admin-section"',
   'id="home-activity-list"', 'id="stat-market-state"', 'id="home-data-updated"']) {
   check("home contains " + text, home.includes(text));
@@ -51,7 +51,7 @@ check("home admin section hidden by default", /id="home-admin-section"[^>]*hidde
 const probabili = read("probabili.html");
 check("probabili has no best XI section", !probabili.includes('id="lineup-best"') &&
   !probabili.includes("<h3>Miglior undici consigliato</h3>"));
-check("probabili links formazione", probabili.includes('href="formazione.html?v=26"'));
+check("probabili links formazione", probabili.includes('href="formazione.html?v=27"'));
 const comparatore = read("comparatore.html");
 for (const text of ["<h2>Comparatore</h2>", 'id="comparator-player-a"', 'id="comparator-player-b"',
   'data-comparator-status="roster"', 'data-comparator-status="free"', 'data-comparator-role="P"',
@@ -63,7 +63,7 @@ check("comparatore no iframe", !/<iframe/i.test(comparatore));
 check("comparator nav after trades", home.indexOf(">Valutatore scambi</a>") <
   home.indexOf(">Comparatore</a>") && home.indexOf(">Comparatore</a>") <
   home.indexOf(">Probabili</a>"));
-check("home comparator card", home.includes('href="comparatore.html?v=26"><strong>Comparatore</strong>'));
+check("home comparator card", home.includes('href="comparatore.html?v=27"><strong>Comparatore</strong>'));
 const formazione = read("formazione.html");
 for (const text of ["Formazione consigliata", "Miglior undici consigliato",
   'id="formation-best"', 'id="formation-alternatives"', 'id="formation-copy-button"',
@@ -71,7 +71,7 @@ for (const text of ["Formazione consigliata", "Miglior undici consigliato",
   check("formazione contains " + text, formazione.includes(text));
 }
 const script = read("script.js");
-check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=26"') &&
+check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=27"') &&
   script.includes("dashboard: HOME_URL"));
 check("login/admin redirects cache-busted",
   (script.match(/window\.location\.replace\(HOME_URL\)/g) || []).length === 2 &&
@@ -107,17 +107,76 @@ check("admin teams generates numeric password", adminTeams.includes("function ge
 check("rename preserves password", !adminTeams.includes("password: newName"));
 
 const aste = read("aste.html");
-for (const text of ["<h2>Aste e acquisti</h2>", "Aste finite e acquisti",
+for (const text of ["<h2>Aste</h2>", "Vai ad Acquisti",
   "Programmazione aste", 'id="auction-room"', 'id="auction-open-list"',
-  'id="auction-finished-list"', 'id="direct-purchase-list"',
-  'id="auction-auto-toggle"', "01/01/2027", "1 credito dopo 10 giorni",
+  'id="auction-auto-toggle"', 'id="purchase-limit-banner"', "01/01/2027",
+  "massimo <strong>5 acquisti</strong>", "a 5/5 non potrà più manifestare interessi",
   "martedì o giovedì alle 21:00", "Recupero", "23:59"]) {
   check("aste contains " + text, aste.includes(text));
 }
+check("aste has no finished/direct catalog", !aste.includes("Aste finite e acquisti") &&
+  !aste.includes('id="auction-finished-list"') &&
+  !aste.includes('id="direct-purchase-list"') &&
+  !aste.includes("Acquisti diretti in attesa"));
+const acquisti = read("acquisti.html");
+for (const text of ["<h2>Acquisti</h2>", 'data-page="purchases"',
+  'id="purchase-counter"', 'id="purchase-team-selector"',
+  'id="direct-opportunities"', 'id="reserved-purchases"',
+  'id="completed-purchases"', 'id="purchase-summary"',
+  'id="completed-team-filter"', 'id="completed-type-filter"',
+  "Opportunità acquisto diretto", "In attesa / riservati",
+  "Acquisti completati", "Riepilogo tutte le società",
+  "massimo <strong id=\"purchase-limit-label\">5 acquisti</strong>",
+  "non potrà più manifestare interessi, partecipare ad aste o acquistare"]) {
+  check("acquisti contains " + text, acquisti.includes(text));
+}
+check("acquisti nav after aste before trades", home.indexOf(">Aste</a>") <
+  home.indexOf(">Acquisti</a>") && home.indexOf(">Acquisti</a>") <
+  home.indexOf(">Valutatore scambi</a>"));
+check("home purchases card next to auctions", home.includes('href="acquisti.html?v=27"><strong>Acquisti</strong>') &&
+  home.indexOf('href="aste.html?v=27"><strong>Aste</strong>') <
+  home.indexOf('href="acquisti.html?v=27"><strong>Acquisti</strong>') &&
+  home.indexOf('href="acquisti.html?v=27"><strong>Acquisti</strong>') <
+  home.indexOf("Scarica immagine interessi"));
+for (const text of ["function purchaseCountsFor", "function renderPurchases()",
+  "function renderPurchaseLimitBanner()", "market_purchase_limit_summary",
+  "market_set_purchase_limit", "ATTENZIONE: ultimo acquisto disponibile",
+  "ATTENZIONE: stai occupando l’ultimo posto acquisti",
+  "lastSlotWarnedAuctionIds", "largeWarning: true",
+  "Limite acquisti completato", "Non puoi più manifestare interessi",
+  "partecipare ad aste o acquistare", "purchase-slot is-reserved",
+  "Revoca acquisto diretto"]) {
+  check("script purchases " + text, script.includes(text));
+}
+check("direct revoke only rendered in purchases flow",
+  script.includes("function directPurchaseCardHtml") &&
+  script.includes("completedPurchaseItems()") &&
+  !aste.includes("revoke-direct-purchase"));
+const purchaseSql = read("supabase/acquisti-limite-5.sql");
+for (const text of ["max_purchases_per_team integer not null default 5",
+  "market_purchase_counts", "market_purchase_limit_summary",
+  "market_set_purchase_limit", "market_purchase_limit_cleanup",
+  "market_assert_purchase_slot_available",
+  "market_can_manifest_interest", "interests_insert_own_open",
+  "Non puoi più manifestare interessi, partecipare ad aste o acquistare",
+  "auction_admin_validate", "auction_admin_reject", "auction_admin_cancel",
+  "direct_purchase_internal", "auction_join", "auction_bid",
+  "purchase_limit_changed", "revoke all on function public.market_purchase_limit_summary() from public, anon"]) {
+  check("purchase sql " + text, purchaseSql.includes(text));
+}
+check("purchase sql does not update credits or rosters",
+  !/update public\.(team_credits|roster_players)/i.test(purchaseSql));
+check("admin purchase limit control", admin.includes('id="purchase-limit-form"') &&
+  admin.includes('id="admin-purchase-limit"') &&
+  admin.includes('href="acquisti.html?v=27"'));
+check("readme purchase limit rules", readme.includes("acquisti-limite-5.sql") &&
+  readme.includes("massimo **5 acquisti**") &&
+  readme.includes("avviso grande e chiaro") &&
+  readme.includes("Acquisti completati"));
 check("auction nav after ranking", home.indexOf(">Classifica interessi</a>") <
   home.indexOf(">Aste</a>") && home.indexOf(">Aste</a>") <
   home.indexOf(">Valutatore scambi</a>"));
-check("home auction card", home.includes('href="aste.html?v=26"><strong>Aste</strong>'));
+check("home auction card", home.includes('href="aste.html?v=27"><strong>Aste</strong>'));
 for (const text of ["function renderAuctions()", "auction_schedule", "auction_join", "auction_heartbeat",
   "auction_bid", "auction_leave", "auction_admin_validate", "Lascia giocatore",
   "Offerta personalizzata (totale)", "Rimandata / in attesa",
@@ -165,14 +224,14 @@ check("readme january market rules", readme.includes("11/01/2027") &&
   readme.includes("mercato-aste-2027.sql"));
 for (const page of pages) {
   const html = read(page);
-  check(page + " no stale cache version", !html.includes("?v=" + "25"));
-  check(page + " internal links v26",
-    !/href="(?:index|dashboard|svincolati|classifica|aste|scambi|comparatore|probabili|formazione|admin)\.html(?:#|")/.test(html));
+  check(page + " no stale cache version", !html.includes("?v=" + "25") && !html.includes("?v=" + "26"));
+  check(page + " internal links v27",
+    !/href="(?:index|dashboard|svincolati|classifica|aste|acquisti|scambi|comparatore|probabili|formazione|admin)\.html(?:#|")/.test(html));
 }
-check("script/readme no stale cache version", !script.includes("?v=" + "25") && !readme.includes("?v=" + "25"));
-check("all page redirects v26", ["svincolati.html?v=26", "classifica.html?v=26", "aste.html?v=26",
-  "scambi.html?v=26", "probabili.html?v=26", "formazione.html?v=26", "admin.html?v=26",
-  "index.html?v=26"].every((url) => script.includes(url)));
+check("script/readme no stale cache version", !script.includes("?v=" + "25") && !script.includes("?v=" + "26") && !readme.includes("?v=" + "25") && !readme.includes("?v=" + "26"));
+check("all page redirects v27", ["svincolati.html?v=27", "classifica.html?v=27", "aste.html?v=27",
+  "acquisti.html?v=27", "scambi.html?v=27", "comparatore.html?v=27", "probabili.html?v=27", "formazione.html?v=27", "admin.html?v=27",
+  "index.html?v=27"].every((url) => script.includes(url)));
 for (const text of ["Altre società possono aggiungersi fino all’avvio effettivo",
   "poi l’elenco si blocca",
   "altre società interessate potranno aggiungersi fino all’avvio effettivo",
@@ -198,7 +257,7 @@ check("cancelled auctions hidden by RLS with children",
   auctionSql.includes("using (public.is_active_user() and status <> 'cancelled')") &&
   (auctionSql.match(/public\.auction_is_visible\(auction_id\)/g) || []).length >= 4);
 check("readme cancelled auctions invisible", readme.includes("sparisce subito dalla sezione") &&
-  readme.includes("non esiste uno storico visibile delle annullate"));
+  readme.includes("storico visibile delle annullate"));
 check("login profile maybeSingle", script.includes('.eq("id", state.user.id).maybeSingle()'));
 check("login clear Italian error", script.includes("Nome società o password non corretti") &&
   script.includes("cannot coerce the result to a single json object"));

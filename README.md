@@ -1,7 +1,7 @@
 # PORTALE INTERATTIVO FANTA CASTRONUOVO
 
 Portale privato delle squadre FANTA CASTRONUOVO: Home organizzata per aree,
-mercato svincolati, aste indipendenti, valutatore scambi, Comparatore rosa/svincolati, Probabili per singolo giocatore e
+mercato svincolati, aste indipendenti, sezione Acquisti con limite massimo per società, valutatore scambi, Comparatore rosa/svincolati, Probabili per singolo giocatore e
 Formazione consigliata privata. URL e repository restano invariati.
 Manifestare interesse **non** significa acquistare o assegnarsi un giocatore.
 Gli interessi possono essere espressi prima dell’apertura acquisti; acquisti
@@ -9,7 +9,8 @@ diretti e aste partono dal **01/01/2027**. Con un solo interesse la società
 interessata può acquistare direttamente a **1 credito dopo 10 giorni** dal
 01/01/2027 o da quando l’interesse è diventato unico. Con almeno due
 interessi il sistema programma automaticamente l’asta martedì/giovedì alle
-21:00 Europe/Rome.
+21:00 Europe/Rome. Ogni società può completare al massimo **5 acquisti**:
+a 5/5 non può più manifestare interessi, partecipare ad aste o acquistare.
 
 Stack: HTML5, CSS3, JavaScript Vanilla ES6+, Supabase Auth, PostgreSQL,
 Realtime, Row Level Security ed Edge Functions. Nessun framework pesante.
@@ -19,11 +20,12 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=26 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=27 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
-├── aste.html             (acquisti diretti e aste automatiche/manuali)
+├── aste.html             (aste automatiche/manuali programmate e in corso)
+├── acquisti.html         (contatore max 5, riservati, diretti e completati)
 ├── scambi.html           (valutatore scambi tra rose)
 ├── comparatore.html      (confronto testa a testa rosa/svincolati)
 ├── probabili.html        (indice privato per giocatore)
@@ -49,6 +51,7 @@ fanta-castronuovo-svincolati/
     ├── registro-solo-super-admin.sql
     ├── aste.sql
     ├── mercato-aste-2027.sql
+    ├── acquisti-limite-5.sql
     ├── comparatore.sql
     └── functions/
         └── admin-teams/
@@ -115,7 +118,7 @@ Per self-hostare i font in futuro (opzionale):
    }
    ```
 
-## Mercato, acquisti diretti e Sezione Aste
+## Mercato, Sezione Aste e Sezione Acquisti (massimo 5)
 
 Gli interessi possono essere manifestati o ritirati prima del 01/01/2027,
 ma nessun acquisto diretto e nessuna asta automatica parte prima delle
@@ -123,7 +126,7 @@ ma nessun acquisto diretto e nessuna asta automatica parte prima delle
 chiusi in attesa dell’apertura acquisti.
 
 Con **esattamente un interesse**, la sola società interessata vede data/ora
-di disponibilità e countdown in Svincolati, Classifica interessi e Aste.
+di disponibilità e countdown in Svincolati, Classifica interessi e Acquisti.
 Può acquistare direttamente a **1 credito dopo 10 giorni** dal più recente
 tra 01/01/2027 e il momento in cui il giocatore è diventato a interesse
 singolo: gli interessi già presenti a dicembre sono quindi acquistabili
@@ -131,14 +134,50 @@ dall’11/01/2027. Se arriva un secondo interesse prima dell’acquisto, il
 pulsante si blocca e il giocatore passa alla regola asta; se poi torna a un
 solo interesse, i 10 giorni ripartono da quel momento. L’acquisto richiede
 conferma ed è atomico/idempotente lato server. Il risultato compare in
-“Aste finite e acquisti” come **Acquisto diretto**, il giocatore esce dagli
+**Acquisti completati** come **Acquisto diretto**, il giocatore esce dagli
 svincolati disponibili/Classifica/Comparatore/immagine interessi e gli
 interessi vengono chiusi. Non vengono scalati crediti né modificate le rose.
 
-Il **SUPER ADMIN può revocare** un acquisto diretto dalla sezione Aste: il
+Il **SUPER ADMIN può revocare** un acquisto diretto dalla sezione Acquisti: il
 risultato revocato sparisce dai risultati validi (resta solo audit interno),
-il giocatore torna disponibile, l’interesse originario viene ripristinato e
-il countdown riparte per 10 giorni dalla revoca.
+il giocatore torna disponibile, l’interesse originario viene ripristinato,
+il countdown riparte per 10 giorni dalla revoca e si libera un posto acquisti.
+Gli altri interessi rimossi al raggiungimento del limite non vengono
+ripristinati automaticamente.
+
+### Limite massimo: 5 acquisti per società
+
+La sezione separata **Acquisti** (`acquisti.html?v=27`, menu subito dopo
+Aste e card Home nell’area Mercato) mostra contatore della società loggata
+(es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
+visuali, opportunità di acquisto diretto della propria società, posti in
+attesa/riservati, acquisti completati con filtri semplici per società/tipo e
+riepilogo di tutte le società. Il SUPER ADMIN può selezionare la società e
+modificare il limite globale (default **5**) da Acquisti o dal Pannello Super
+Admin; ogni modifica viene registrata.
+
+Contano come completati gli acquisti diretti validi e le aste vinte validate.
+Un’asta vinta in attesa di validazione e un’asta in corso in cui la società è
+in testa **riservano un posto**. Con completati+riservati uguali al limite non
+sono possibili acquisto diretto, aggiunta a nuove aste/programmate non iniziate
+né offerte. A **5/5 completati** sono bloccati anche i nuovi interessi e le
+partecipazioni ad aste, lato UI e server-side. Dopo il quinto acquisto
+completato gli interessi residui vengono rimossi, le partecipazioni ad aste non
+iniziate vengono chiuse e i giocatori coinvolti vengono ricalcolati: se tornano
+a un solo interesse riparte il countdown diretto di 10 giorni; se restano almeno
+due interessi l’asta resta/riprogramma coerentemente. Se un posto si libera per
+revoca, non validazione, annullamento o perdita della leadership, gli interessi
+rimossi non vengono ripristinati automaticamente.
+
+Prima di occupare l’ultimo posto disponibile — acquisto diretto oppure offerta
+che renderebbe la società leader — compare un **avviso grande e chiaro**:
+procedendo la società completerà 5/5 acquisti, oppure occuperà l’ultimo posto
+riservato, e a limite completato non potrà più manifestare interessi,
+partecipare ad aste o acquistare altri giocatori. Nella stessa asta l’avviso
+non viene ripetuto inutilmente dopo la prima conferma. I controlli sono atomici
+lato server in acquisto diretto, join, offerta, validazione e cambio limite;
+il SUPER ADMIN non può validare un sesto acquisto salvo modifica del limite.
+Crediti e rose non vengono modificati automaticamente.
 
 Con **almeno due interessi**, dal 01/01/2027 il sistema programma
 automaticamente le aste **martedì e giovedì alle 21:00 Europe/Rome**, una
@@ -182,10 +221,10 @@ fermo finché rientra oppure interviene il SUPER ADMIN.
 
 Se il SUPER ADMIN annulla un’asta, oppure non ne valida il risultato, l’asta
 sparisce subito dalla sezione per squadre e SUPER ADMIN: non resta in
-calendario, sala, risultati da validare, “Aste finite e acquisti”, card o
-conteggi e non esiste uno storico visibile delle annullate. A conclusione il
-risultato resta in attesa di validazione; solo dopo la validazione compare
-tra i risultati finiti. Se l’asta validata è venduta, il giocatore risulta
+calendario, sala, risultati da validare, Acquisti, card o conteggi e non
+esiste uno storico visibile delle annullate. A conclusione il risultato resta
+in attesa di validazione e riserva un posto; solo dopo la validazione compare
+tra gli **Acquisti completati**. Se l’asta validata è venduta, il giocatore risulta
 acquistato e gli interessi vengono chiusi; se è invenduta resta disponibile.
 Non viene controllato il saldo crediti e la validazione non modifica crediti,
 rose, scambi o formazioni.
@@ -274,7 +313,12 @@ In Supabase → SQL Editor:
    Realtime, acquisto diretto a 1 credito dopo 10 giorni, revoca SUPER
    ADMIN, aste automatiche martedì/giovedì 21:00 con massimo 12 per sera,
    recuperi, toggle automazione e cron Supabase ogni 5 minuti).
-9. Esegui tutto `supabase/comparatore.sql` (tabella leggera
+9. Esegui tutto `supabase/acquisti-limite-5.sql` (limite massimo default 5
+   acquisti completati per società, posti riservati da aste in testa/in attesa
+   validazione, blocco interessi/partecipazioni a 5/5, cleanup interessi
+   residui, controlli atomici in diretto/join/offerta/validazione, cambio
+   limite SUPER ADMIN con audit e riepilogo pubblico alle società autenticate).
+10. Esegui tutto `supabase/comparatore.sql` (tabella leggera
    `free_agent_stats`, ultimo stato per svincolato, RLS lettura account
    attivi/scrittura solo Super Admin, Realtime e RPC atomica
    `import_assisted_stats` per aggiornare insieme rose e svincolati).
@@ -392,8 +436,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=26`
-  (coerente con `script.js?v=26`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=27`
+  (coerente con `script.js?v=27`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
