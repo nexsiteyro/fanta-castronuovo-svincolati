@@ -174,6 +174,70 @@ ok(Object.values(best.alternatives).flat().length > 0 &&
 ok(best.risks.every((x) => x.categoryLabel && x.reason),
   "rischi formazione spiegati a parole");
 
+
+// v30 recency/gerarchia: Corvi non deve restare Titolare probabile.
+const corvi = model.lineupAssessment({ name: "Corvi", role: "P", playedRounds: 15,
+  factor: { mp: 8, starts: 8, minutes: 720, stats_present: true,
+    last_appearance_at: "2026-10-24", last_start_at: "2026-10-24",
+    recent_matches: 5, recent_appearances: 0, recent_starts: 0,
+    recent_bench: 5, recent_minutes: 0, hierarchy_rank: 2,
+    hierarchy_note: "Secondo portiere: Daffara titolare nelle ultime partite",
+    recent_updated_at: "2026-12-16T17:45:00Z", updated_at: "2026-12-15T18:04:42Z" },
+  availability: { status: "ok", risk_level: "dati_insufficienti" },
+  now: "2026-12-16T18:00:00Z" });
+ok(corvi.category === "panchina" && /Daffara/.test(corvi.reason) && /24 ottobre/.test(corvi.reason),
+  "Corvi secondo portiere: Panchina con motivo Daffara/ultima presenza");
+const corviStaleOnly = model.lineupAssessment({ name: "ExTitolare", role: "D", playedRounds: 15,
+  factor: { mp: 8, starts: 8, minutes: 720, stats_present: true,
+    last_appearance_at: "2026-10-24", last_start_at: "2026-10-24" },
+  availability: { status: "ok", risk_level: "basso" }, now: "2026-12-16T18:00:00Z" });
+ok(corviStaleOnly.category === "panchina",
+  "molte titolarità stagionali ma ultima presenza vecchia: mai Titolare probabile");
+const recentStarter = model.lineupAssessment({ name: "Recente", role: "C", playedRounds: 15,
+  factor: { mp: 8, starts: 7, minutes: 600, stats_present: true,
+    recent_matches: 5, recent_appearances: 5, recent_starts: 4,
+    recent_bench: 1, recent_minutes: 340, recent_updated_at: "2026-12-16T17:45:00Z" },
+  availability: { status: "ok", risk_level: "basso" }, now: "2026-12-16T18:00:00Z" });
+ok(recentStarter.category === "titolare", "titolare recente protetto dalla recency");
+const recentBallot = model.lineupAssessment({ name: "BallottaggioRecente", role: "D", playedRounds: 15,
+  factor: { mp: 12, starts: 10, minutes: 850, stats_present: true,
+    recent_matches: 5, recent_appearances: 3, recent_starts: 1,
+    recent_bench: 3, recent_minutes: 95, recent_updated_at: "2026-12-16T17:45:00Z" },
+  availability: { status: "ok", risk_level: "basso" }, now: "2026-12-16T18:00:00Z" });
+ok(recentBallot.category === "ballottaggio",
+  "una titolarità recente e panchine: Ballottaggio, non Titolare");
+const automaticSource = model.lineupAssessment({ name: "Fonte", role: "P", playedRounds: 15,
+  factor: { mp: 11, starts: 11, minutes: 990, stats_present: true },
+  availability: { status: "ok", risk_level: "basso" },
+  override: { status: "ballottaggio", reason: "Ballottaggio in porta",
+    source_kind: "automatic", source_name: "Sky Sport probabili",
+    source_checked_at: "2026-12-18T10:00:00Z",
+    expires_at: "2026-12-21T00:00:00Z" }, now: "2026-12-18T12:00:00Z" });
+ok(automaticSource.category === "ballottaggio" && automaticSource.automaticSource &&
+  !automaticSource.manual && automaticSource.sourceName.includes("Sky Sport"),
+  "fonte automatica Sky-first distinta da correzione manuale");
+const onlyBenchGoalkeeperSquad = [
+  { name: "Corvi", role: "P", factor: { mp: 8, starts: 8, minutes: 720,
+      stats_present: true, recent_matches: 5, recent_appearances: 0,
+      recent_starts: 0, recent_bench: 5, recent_minutes: 0,
+      hierarchy_rank: 2, hierarchy_note: "Secondo portiere: Daffara titolare",
+      last_appearance_at: "2026-10-24", recent_updated_at: "2026-12-16T17:45:00Z" },
+    availability: { status: "ok", risk_level: "basso" }, now: "2026-12-16T18:00:00Z" },
+  ...[1,2,3,4,5,6,7,8].map((i) => mkPlayer("D"+i,"D",12)),
+  ...[1,2,3,4,5,6,7,8].map((i) => mkPlayer("C"+i,"C",12)),
+  ...[1,2,3,4,5,6].map((i) => mkPlayer("A"+i,"A",12))
+];
+const onlyBenchGoalkeeper = model.bestLineup(onlyBenchGoalkeeperSquad);
+ok(onlyBenchGoalkeeper.xi.some((x) => x.player.name === "Corvi" && x.category === "panchina") &&
+  onlyBenchGoalkeeper.risks.some((x) => x.player.name === "Corvi"),
+  "unico portiere Panchina: XI solo con rischio esplicito");
+const betterGoalkeeperSquad = onlyBenchGoalkeeperSquad.concat([
+  mkPlayer("Okoye","P",15), mkPlayer("Perri","P",13)
+]);
+ok(model.bestLineup(betterGoalkeeperSquad).xi.some((x) => x.player.name === "Okoye") &&
+  !model.bestLineup(betterGoalkeeperSquad).xi.some((x) => x.player.name === "Corvi"),
+  "Corvi non consigliato se esiste alternativa migliore");
+
 // Conguaglio cappato ai crediti disponibili (attuali + 100 gennaio)
 const capped = model.creditAdjustment({ theoretical: 38, available: 120, alreadyGives: 0, alreadyReceives: 0 });
 ok(capped.feasible && capped.payable === 38 && capped.residualAfter === 82, "conguaglio pagabile entro disponibilita'");

@@ -10,7 +10,10 @@ interessata può acquistare direttamente a **1 credito dopo 10 giorni** dal
 01/01/2027 o da quando l’interesse è diventato unico. Con almeno due
 interessi il sistema programma automaticamente l’asta martedì/giovedì alle
 21:00 Europe/Rome e il portale mostra già giorno, data e ora previsti
-(es. martedì 5 gennaio 2027 alle 21:00), aggiornati in base agli interessi. Ogni società può completare al massimo **5 acquisti**:
+(es. martedì 5 gennaio 2027 alle 21:00), aggiornati in base agli interessi.
+Una società interessata/partecipante può proporre un’altra data: lo
+spostamento è immediato, solo martedì/mercoledì/giovedì 21:00–22:50, e
+tutti vedono chi l’ha proposto. Ogni società può completare al massimo **5 acquisti**:
 a 5/5 non può più manifestare interessi, partecipare ad aste o acquistare.
 
 Stack: HTML5, CSS3, JavaScript Vanilla ES6+, Supabase Auth, PostgreSQL,
@@ -21,7 +24,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=29 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=30 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -55,6 +58,7 @@ fanta-castronuovo-svincolati/
     ├── acquisti-limite-5.sql
     ├── aste-automatiche-previsioni.sql
     ├── probabili-categorie.sql
+    ├── v30-probabili-recency-proposta-data-aste.sql
     ├── comparatore.sql
     └── functions/
         └── admin-teams/
@@ -150,7 +154,7 @@ ripristinati automaticamente.
 
 ### Limite massimo: 5 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=29`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=30`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
 (es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
@@ -201,9 +205,32 @@ asta, nella card Aste della Home. È una simulazione in sola lettura
 massimo 12 per sera, due ore di preavviso, conflitti con aste
 programmate/manuali e recuperi dovuti, senza creare aste prima
 dell’apertura. La data è etichettata come prevista e può cambiare se cambiano
-gli interessi o se il SUPER ADMIN sposta/annulla; con automazione disattivata,
+gli interessi, se una società interessata propone un’altra data
+martedì/mercoledì/giovedì o se il SUPER ADMIN sposta/annulla; con automazione disattivata,
 programmazione soppressa o meno di due società con posto libero non viene
 mostrata una data fuorviante.
+### Proposta data asta da società interessata
+
+Da Aste (previste, programmate e sala), Svincolati/dettaglio e viste che
+mostrano la data, una società con interesse/partecipazione attiva — o il
+SUPER ADMIN — può scegliere una data e, facoltativamente, uno slot
+21:00–22:50 ogni 10 minuti. Se l’ora è omessa viene assegnato il primo
+slot libero dalle 21:00. La RPC atomica `auction_propose_date` crea subito
+l’asta se era solo prevista oppure sposta quella esistente, senza
+approvazione. Sono ammessi solo martedì, mercoledì e giovedì Europe/Rome
+dal 01/01/2027, con preavviso minimo di 2 ore, massimo 12 aste per sera e
+nessun conflitto entro 10 minuti; venerdì-lunedì, date passate, aste già
+iniziate/concluse, giocatori acquistati e società non interessate vengono
+rifiutati server-side. Nuova data precisa, società proponente e data della
+proposta sono visibili in tempo reale in Aste, Home, Svincolati, Classifica
+interessi, Comparatore e Acquisti dove pertinente; evento e attività sono
+registrati. La previsione automatica tratta l’asta proposta come slot
+occupato e non la duplica. Se non viene avviata entro le 23:59 del giorno
+scelto, vale il recupero automatico esistente nella prima sessione utile
+(martedì→mercoledì, mercoledì→giovedì, giovedì→martedì successivo). Anche
+programmazione, spostamento e ripetizione SUPER ADMIN rispettano gli
+stessi giorni/fascia/slot. Limite 5 e acquisto diretto non cambiano.
+
 Il SUPER ADMIN può disattivare/riattivare la programmazione automatica da
 Aste o dal Pannello Super Admin senza annullare aste già programmate/manuali,
 e può sempre programmare, spostare, annullare, avviare, sospendere,
@@ -339,7 +366,10 @@ In Supabase → SQL Editor:
    lettura `market_auto_auction_preview`: date previste precise delle aste
    automatiche prima ancora che vengano create, con stessa priorità/slot/
    conflitti dell’automazione; anonimo bloccato).
-11. Esegui tutto `supabase/comparatore.sql` (tabella leggera
+11. Esegui tutto `supabase/v30-probabili-recency-proposta-data-aste.sql`
+   (recency/gerarchie Probabili, fonte automatica Sky-first dichiarata,
+   proposta data asta mar/mer/gio e seed verificato Corvi Panchina).
+12. Esegui tutto `supabase/comparatore.sql` (tabella leggera
    `free_agent_stats`, ultimo stato per svincolato, RLS lettura account
    attivi/scrittura solo Super Admin, Realtime e RPC atomica
    `import_assisted_stats` per aggiornare insieme rose e svincolati).
@@ -457,8 +487,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=29`
-  (coerente con `script.js?v=29`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=30`
+  (coerente con `script.js?v=30`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -529,11 +559,14 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   Kaggle; calendario openfootball CC0; disponibilità/rischio da
   snapshot fattuali SoccerNews/TuttoFantacalcio + editor Super Admin.
   Minuti attesi, titolarità futura, rendimento, valore e categorie
-  Probabili sono stime derivate nel portale ed etichettate
-  come stimate nei dettagli. Nessun dato Fantacalcio.it viene
-  importato automaticamente: la pagina richiesta
-  https://www.fantacalcio.it/statistiche-serie-a è linkata, ma i
-  termini vietano scraping/copia/archiviazione automatica. Per
+  Probabili sono categorie derivate nel portale e da fonte automatica
+  dichiarata. Sky Sport è la fonte primaria quando pubblica le probabili;
+  il job programmato Muse le legge rispettando termini/robots/copyright,
+  senza scraping nel portale e senza copia integrale di testi, salvando
+  solo categoria, motivo breve, fonte/data e recency minima. Se Sky non ha
+  ancora pubblicato o non è utilizzabile direttamente, viene usato un
+  fallback pubblico affidabile e la fonte reale viene mostrata. Nessun
+  dato Fantacalcio.it viene importato automaticamente. Per
   fantamedia/media voto/partite a voto/quotazione attuale/FVM è
   disponibile solo import Excel/CSV assistito Super Admin
   (`supabase/statistiche-assistite.sql`, colonne nullable ultimo stato
@@ -568,13 +601,20 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   propria rosa, senza indici numerici 0–100, percentuali o semafori.
   Ogni giocatore ha una categoria semplice — **Titolare probabile**,
   **Ballottaggio**, **Panchina**, **Indisponibile** o **Dati
-  insufficienti** — con motivo, fattori (presenze/titolarità/minuti
-  stagionali, disponibilità/infortunio/squalifica, difficoltà partita
-  facile/fattibile/ostica e prossima avversaria), data aggiornamento e
-  affidabilità/freschezza dati. La categoria deriva automaticamente dai
-  dati già sincronizzati martedì/venerdì, senza richiedere un file
-  settimanale a ste e senza scraping Fantacalcio.it. Un titolare stabile
-  e disponibile non viene declassato per artefatti; indisponibili e
+  insufficienti** — con motivo, fattori (ultime partite, panchine recenti,
+  ultima presenza/titolarità, gerarchia di ruolo/club,
+  presenze/titolarità/minuti stagionali, disponibilità/infortunio/
+  squalifica, difficoltà partita facile/fattibile/ostica e prossima
+  avversaria), fonte/data e affidabilità/freschezza. Recency e gerarchia
+  recente prevalgono sui totali stagionali: Corvi, secondo portiere dietro
+  Daffara con ultima presenza 24 ottobre, è Panchina e non viene consigliato
+  se esiste un’alternativa migliore; se fosse l’unico portiere disponibile,
+  la formazione lo mostrerebbe solo con rischio esplicito. Aggiornamento
+  automatico martedì/venerdì mattina più controllo leggero giovedì sera:
+  Sky Sport primario quando pubblicato, fallback affidabile dichiarato se
+  non ancora pubblicato/non utilizzabile direttamente, nessuno scraping nel
+  portale, nessuna copia integrale, nessuna percentuale e nessun file
+  richiesto a ste. Indisponibili e
   squalificati sono sempre Indisponibile; pochi dati producono Dati
   insufficienti. Correzioni manuali SUPER ADMIN con motivo e scadenza
   (default 7 giorni) hanno precedenza fino a scadenza, salvo

@@ -148,11 +148,12 @@
   }
 
   /* Probabili privati: categorie testuali, nessun indice numerico
-     esposto. La categoria deriva da disponibilita', titolarita' e minuti
-     stagionali osservati; calendario e fantamedia sono fattori di contesto
-     e ordinamento della formazione, non certezze. Le correzioni manuali
-     SUPER ADMIN hanno precedenza fino a scadenza, salvo indisponibilita'
-     fattuale (infortunio/squalifica), che resta sempre Indisponibile. */
+     esposto. Recency, panchine recenti e gerarchia di ruolo/club
+     prevalgono sui totali stagionali: un ex titolare diventato seconda
+     scelta (caso Corvi/Daffara) non deve restare Titolare probabile.
+     La fonte automatica Sky Sport-first salva solo categoria/motivo/
+     fonte/data; le correzioni manuali SUPER ADMIN hanno precedenza fino
+     a scadenza, salvo indisponibilita' fattuale. */
   var LINEUP_LABELS = {
     titolare: "Titolare probabile",
     ballottaggio: "Ballottaggio",
@@ -173,6 +174,19 @@
     var t = new Date(value).getTime();
     return Number.isFinite(t) ? Math.max(0, (now.getTime() - t) / 86400000) : null;
   }
+  function numberOrNull(value) {
+    if (value === null || value === undefined || value === "") return null;
+    var n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+  function italianDate(value) {
+    if (!value) return "";
+    var d = new Date(value);
+    if (!Number.isFinite(d.getTime())) return "";
+    var months = ["gennaio","febbraio","marzo","aprile","maggio","giugno",
+      "luglio","agosto","settembre","ottobre","novembre","dicembre"];
+    return d.getUTCDate() + " " + months[d.getUTCMonth()];
+  }
   function lineupAssessment(input) {
     input = input || {};
     var now = input.now ? new Date(input.now) : new Date();
@@ -190,12 +204,35 @@
     var fantamedia = f && f.fantamedia !== null && f.fantamedia !== undefined &&
       Number.isFinite(Number(f.fantamedia)) ? Number(f.fantamedia) : null;
     var fantamediaAge = f ? ageDays(f.fantamedia_updated_at, now) : null;
+    var recentMatches = f ? numberOrNull(f.recent_matches) : null;
+    var recentAppearances = f ? numberOrNull(f.recent_appearances) : null;
+    var recentStarts = f ? numberOrNull(f.recent_starts) : null;
+    var recentBench = f ? numberOrNull(f.recent_bench) : null;
+    var recentMinutes = f ? numberOrNull(f.recent_minutes) : null;
+    var hierarchyRank = f ? numberOrNull(f.hierarchy_rank) : null;
+    var recentAge = f ? ageDays(f.recent_updated_at, now) : null;
+    var recentFresh = recentAge === null || recentAge <= 14;
+    var hasRecent = Boolean(f && recentFresh && recentMatches !== null &&
+      recentMatches >= 3 && recentStarts !== null);
+    var lastAppearanceAge = f ? ageDays(f.last_appearance_at, now) : null;
+    var lastStartAge = f ? ageDays(f.last_start_at, now) : null;
     var factors = [];
     if (f && mp > 0) {
       factors.push(starts + " titolarità su " + mp + " presenze, " +
         Math.round(minutes) + " minuti stagionali (" +
         Math.round(minutesPerMatch) + " a presenza)");
     }
+    if (hasRecent) {
+      factors.push("ultime " + recentMatches + " partite di club: " +
+        recentStarts + " titolarità" +
+        (recentAppearances !== null ? ", " + recentAppearances + " presenze" : "") +
+        (recentBench !== null ? ", " + recentBench + " panchine" : "") +
+        (recentMinutes !== null ? ", " + Math.round(recentMinutes) + " minuti" : ""));
+    }
+    if (f && f.last_appearance_at) {
+      factors.push("ultima presenza " + italianDate(f.last_appearance_at));
+    }
+    if (f && f.hierarchy_note) factors.push(String(f.hierarchy_note));
     if (av && av.status === "out") {
       factors.push("indisponibile" + (av.return_label ? ", rientro stimato: " + av.return_label : ""));
     } else if (av && av.status === "squalificato") {
@@ -222,6 +259,16 @@
     var category;
     var reason;
     var manual = false;
+    var automaticSource = false;
+    var sourceKind = override && override.source_kind ? override.source_kind : null;
+    var recentSolid = hasRecent && (recentStarts >= 3 ||
+      (recentStarts >= 2 && (recentMinutes === null || recentMinutes >= 150)));
+    var recentBenchRole = hasRecent && recentStarts === 0 &&
+      (recentAppearances === null || recentAppearances <= 1) &&
+      (recentBench === null || recentBench >= 2);
+    var staleAppearance = lastAppearanceAge !== null && lastAppearanceAge > 35;
+    var veryStaleAppearance = lastAppearanceAge !== null && lastAppearanceAge > 50;
+    var staleStart = lastStartAge !== null && lastStartAge > 28;
     if (av && (av.status === "out" || av.status === "squalificato")) {
       category = "indisponibile";
       reason = av.status === "squalificato"
@@ -230,16 +277,54 @@
           (av.return_label ? " (rientro stimato: " + av.return_label + ")." : ".");
     } else if (override && LINEUP_LABELS[override.status]) {
       category = override.status;
-      manual = true;
+      automaticSource = sourceKind === "automatic";
+      manual = !automaticSource;
       reason = override.reason
         ? String(override.reason)
-        : "Categoria corretta manualmente dal SUPER ADMIN.";
-    } else if (!f || f.stats_present === false || mp === 0 || minutes === 0) {
+        : automaticSource
+          ? "Categoria aggiornata automaticamente dalla fonte Probabili."
+          : "Categoria corretta manualmente dal SUPER ADMIN.";
+    } else if (!f || (f.stats_present === false && !hasRecent) ||
+               (mp === 0 && !hasRecent) || (minutes === 0 && !hasRecent)) {
       category = "dati_insufficienti";
       reason = "Dati insufficienti: presenze/minuti stagionali non bastano per una categoria prudente.";
+    } else if (input.role === "P" && hierarchyRank !== null && hierarchyRank >= 2) {
+      category = "panchina";
+      reason = (f.hierarchy_note ? String(f.hierarchy_note) + "; " : "Secondo portiere; ") +
+        "ultima presenza " + (italianDate(f.last_appearance_at) || "non recente") + ".";
+    } else if (recentBenchRole || (hasRecent && recentStarts === 0 &&
+               recentBench !== null && recentBench >= 3)) {
+      category = "panchina";
+      reason = "Nessuna titolarità recente e panchine nelle ultime partite: seconda scelta attuale" +
+        (f.last_appearance_at ? "; ultima presenza " + italianDate(f.last_appearance_at) : "") + ".";
+    } else if (veryStaleAppearance && mp >= 5) {
+      category = "panchina";
+      reason = "Ultima presenza " + italianDate(f.last_appearance_at) +
+        ": i totali stagionali non bastano più, gerarchia recente sfavorevole.";
     } else if (av && av.status === "dubbio") {
       category = "ballottaggio";
       reason = "In dubbio: da verificare prima della giornata.";
+    } else if (recentSolid) {
+      category = "titolare";
+      reason = "Titolare nelle ultime partite di club: recency favorevole.";
+      if (av && av.risk_level === "alto") {
+        reason += " Attenzione al rischio infortuni alto.";
+      }
+    } else if (hasRecent && recentStarts <= 1 &&
+               ((recentBench !== null && recentBench >= 3) ||
+                (recentMinutes !== null && recentMinutes < 90))) {
+      category = recentStarts === 0 ? "panchina" : "ballottaggio";
+      reason = recentStarts === 0
+        ? "Poche presenze e nessuna titolarità recente: al momento panchina."
+        : "Una sola titolarità recente e diverse panchine: ballottaggio.";
+    } else if (hasRecent && recentStarts === 2) {
+      category = "ballottaggio";
+      reason = "Due titolarità recenti ma gerarchia non ancora stabile: ballottaggio.";
+    } else if (staleAppearance || staleStart) {
+      category = "ballottaggio";
+      reason = "Ultima " + (staleAppearance ? "presenza " + italianDate(f.last_appearance_at)
+        : "titolarità " + italianDate(f.last_start_at)) +
+        " non recente: non Titolare probabile senza conferma aggiornata.";
     } else if (mp < 3 || minutes < 90) {
       category = "dati_insufficienti";
       reason = "Dati insufficienti: campione stagionale troppo piccolo.";
@@ -251,8 +336,8 @@
       if (solidStarter || regularStarter) {
         category = "titolare";
         reason = solidStarter
-          ? "Titolarità e minuti stagionali solidi."
-          : "Gioca con continuità e minuti importanti.";
+          ? "Titolarità e minuti stagionali solidi, senza segnali recenti contrari."
+          : "Gioca con continuità e minuti importanti, senza segnali recenti contrari.";
         if (av && av.risk_level === "alto") {
           reason += " Attenzione al rischio infortuni alto.";
         }
@@ -271,10 +356,15 @@
     }
 
     var reliability = "Bassa";
-    if (manual || (av && (av.status === "out" || av.status === "squalificato"))) {
+    var overrideAge = override ? ageDays(override.source_checked_at || override.updated_at, now) : null;
+    if (manual || (automaticSource && overrideAge !== null && overrideAge <= 7) ||
+        (av && (av.status === "out" || av.status === "squalificato"))) {
       reliability = "Alta";
-    } else if (f && mp >= 5 && factorAge !== null && factorAge <= 7) {
+    } else if (hasRecent && recentAge !== null && recentAge <= 7) {
       reliability = "Alta";
+    } else if (automaticSource || hasRecent ||
+               (f && mp >= 5 && factorAge !== null && factorAge <= 7)) {
+      reliability = "Media";
     } else if (f && mp >= 3 && (factorAge === null || factorAge <= 14)) {
       reliability = "Media";
     }
@@ -299,8 +389,12 @@
         0.45 * fantasyWeight * fantasyScore;
     var calendarScore = clamp(0.5 + Number(f && f.next_ease || 0) * 0.5, 0, 1);
     var continuity = perf ? perf.playing : 0;
-    var rankScore = categoryRank * 100 + continuity * 45 + formScore * 40 +
-      calendarScore * 15;
+    var recentScore = hasRecent
+      ? clamp(recentStarts / Math.max(1, recentMatches), 0, 1) * 30 -
+        clamp((recentBench || 0) / Math.max(1, recentMatches), 0, 1) * 12
+      : 0;
+    var rankScore = categoryRank * 100 + continuity * 35 + recentScore +
+      formScore * 35 + calendarScore * 15;
     if (av && av.risk_level === "alto") rankScore -= 5;
     else if (av && av.risk_level === "moderato") rankScore -= 2;
 
@@ -308,6 +402,13 @@
       player: input, role: input.role, category: category,
       categoryLabel: LINEUP_LABELS[category], reason: reason,
       factors: factors, reliability: reliability, manual: manual,
+      automaticSource: automaticSource, sourceKind: sourceKind,
+      sourceName: override && override.source_name ? override.source_name : null,
+      sourceUrl: override && override.source_url ? override.source_url : null,
+      sourceCheckedAt: override
+        ? (override.source_checked_at || override.updated_at || null) : null,
+      recentUpdatedAt: f && f.recent_updated_at ? f.recent_updated_at : null,
+      recentSourceName: f && f.recent_source_name ? f.recent_source_name : null,
       overrideExpiresAt: override && override.expires_at ? override.expires_at : null,
       dataUpdatedAt: f && f.updated_at ? f.updated_at : input.dataUpdatedAt || null,
       fantamediaUpdatedAt: f && f.fantamedia_updated_at ? f.fantamedia_updated_at : null,
@@ -419,7 +520,13 @@
       var perfIndex = Number(est.perfIndex || 0);
       var fantamedia = f.fantamedia === null || f.fantamedia === undefined
         ? null : Number(f.fantamedia);
-      var topGuard = status === "ok" && risk !== "alto" && (
+      var recentStarts = numberOrNull(f.recent_starts);
+      var recentBench = numberOrNull(f.recent_bench);
+      var recentSolid = recentStarts !== null && recentStarts >= 3;
+      var recentSecondChoice = recentStarts === 0 &&
+        recentBench !== null && recentBench >= 3;
+      var topGuard = status === "ok" && risk !== "alto" && !recentSecondChoice && (
+        recentSolid ||
         (minutes >= 650 && playing >= 0.70 && perfIndex >= 0.60 && est.value >= 25) ||
         (minutes >= 500 && perfIndex >= 0.70 && est.value >= 40));
       if (topGuard || (fantamedia !== null && fantamedia >= 6.8 &&

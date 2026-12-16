@@ -583,3 +583,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 .lineup-category.is-panchina{background:#eef2ff;border-color:#c7d2fe;color:#3730a3}
 .lineup-category.is-indisponibile{background:#fdecec;border-color:#f3b8bd;color:#8c1d26}
 .lineup-category.is-dati-insufficienti{background:#f3f4f6;border-color:#d1d5db;color:#4b5563}
+
+/* Proposta data asta v30 */
+.auction-proposal{margin-top:14px;padding:14px;border:1px solid var(--border,#d8dee9);border-radius:14px;background:rgba(255,255,255,.55)}
+.auction-proposal-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px}
+.auction-proposal-row label{display:grid;gap:5px;font-weight:700}
+.auction-proposal-row input,.auction-proposal-row select{min-height:42px}
+@media (max-width:640px){.auction-proposal-row>*{flex:1 1 100%}.auction-proposal-row button{width:100%}}

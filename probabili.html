@@ -6,15 +6,15 @@
   <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Probabili">
   <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Probabili</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
-  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=29">
-  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=30">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body data-page="lineup">
   <div id="app-view" hidden>
     <header class="app-header site-header">
       <div class="header-inner header-content container">
         <div class="header-brand brand">
-          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=29" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
+          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=30" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
           <div>
             <p class="header-eyebrow">PORTALE INTERATTIVO</p>
             <p class="header-title">FANTA CASTRONUOVO</p>
@@ -33,16 +33,16 @@
     </header>
     <div class="nav-shell">
       <nav class="main-nav container" aria-label="Navigazione principale">
-        <a class="nav-item" href="dashboard.html?v=29" data-view="dashboard">Home</a>
-        <a class="nav-item" href="svincolati.html?v=29" data-view="players">Svincolati</a>
-        <a class="nav-item" href="classifica.html?v=29" data-view="ranking">Classifica interessi</a>
-        <a class="nav-item" href="aste.html?v=29" data-view="auctions">Aste</a>
-        <a class="nav-item" href="acquisti.html?v=29" data-view="purchases">Acquisti</a>
-        <a class="nav-item" href="scambi.html?v=29" data-view="trades">Valutatore scambi</a>
-        <a class="nav-item" href="comparatore.html?v=29" data-view="comparator">Comparatore</a>
-        <a class="nav-item is-active" href="probabili.html?v=29" data-view="lineup" aria-current="page">Probabili</a>
-        <a class="nav-item" href="formazione.html?v=29" data-view="formation">Formazione consigliata</a>
-        <a id="nav-admin" class="nav-item" href="admin.html?v=29" data-view="admin" hidden>Pannello Super Admin</a>
+        <a class="nav-item" href="dashboard.html?v=30" data-view="dashboard">Home</a>
+        <a class="nav-item" href="svincolati.html?v=30" data-view="players">Svincolati</a>
+        <a class="nav-item" href="classifica.html?v=30" data-view="ranking">Classifica interessi</a>
+        <a class="nav-item" href="aste.html?v=30" data-view="auctions">Aste</a>
+        <a class="nav-item" href="acquisti.html?v=30" data-view="purchases">Acquisti</a>
+        <a class="nav-item" href="scambi.html?v=30" data-view="trades">Valutatore scambi</a>
+        <a class="nav-item" href="comparatore.html?v=30" data-view="comparator">Comparatore</a>
+        <a class="nav-item is-active" href="probabili.html?v=30" data-view="lineup" aria-current="page">Probabili</a>
+        <a class="nav-item" href="formazione.html?v=30" data-view="formation">Formazione consigliata</a>
+        <a id="nav-admin" class="nav-item" href="admin.html?v=30" data-view="admin" hidden>Pannello Super Admin</a>
       </nav>
     </div>
     <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -60,17 +60,17 @@
           <select id="lineup-team-select"></select>
         </div>
         <article class="card">
-          <p class="muted" style="margin:0">Categorie aggiornate automaticamente dai dati sincronizzati: titolarità/minuti stagionali, disponibilità, infortuni/squalifiche e calendario. Lista per ruolo, dai più schierabili.</p>
+          <p class="muted" style="margin:0">Categorie aggiornate automaticamente: fonte Probabili Sky Sport-first quando pubblicata, recency/gerarchie recenti, disponibilità, infortuni/squalifiche e calendario. La recency prevale sui totali stagionali. Lista per ruolo, dai più schierabili.</p>
           <div id="lineup-counts" class="chip-list"></div>
         </article>
         <div id="lineup-groups"></div>
         <article class="card home-formation-link-card">
           <div><h3>Formazione consigliata</h3><p class="muted">Il miglior undici ora ha una pagina dedicata.</p></div>
-          <a class="btn btn-primary" href="formazione.html?v=29">Apri formazione consigliata</a>
+          <a class="btn btn-primary" href="formazione.html?v=30">Apri formazione consigliata</a>
         </article>
         <details class="card trade-details">
           <summary>Perché? Dettagli e fonti</summary>
-          <p><strong>Nessun indice numerico.</strong> La categoria è derivata nel portale da presenze, titolarità e minuti stagionali già sincronizzati, disponibilità/infortuni/squalifiche e prossima avversaria/calendario. Un titolare stabile e disponibile non viene declassato per artefatti; indisponibili e squalificati sono sempre Indisponibile; con pochi dati compare Dati insufficienti invece di una certezza inventata. Le correzioni manuali del SUPER ADMIN hanno precedenza fino alla scadenza indicata, salvo indisponibilità fattuale. Non serve un file settimanale: statistiche, calendario e disponibilità vengono aggiornati dal job martedì/venerdì; la fantamedia già presente resta solo un fattore di contesto e, se non è recente, ha peso ridotto nella formazione. Non sono dati Fantacalcio.it importati automaticamente. Per le probabili ufficiali consulta <a href="https://www.fantacalcio.it/probabili-formazioni-serie-a" target="_blank" rel="noopener">Probabili formazioni Serie A — Fantacalcio.it</a>. <span id="lineup-updated"></span></p>
+          <p><strong>Nessun indice numerico e nessuna percentuale.</strong> Il sistema si aggiorna da solo: <strong>Sky Sport è la fonte primaria</strong> quando pubblica le probabili formazioni; se non le ha ancora pubblicate o non è utilizzabile direttamente, il job automatico usa fonti pubbliche affidabili di fallback e mostra sempre la fonte reale con data di verifica. Nel portale non c’è scraping e non vengono copiati testi integrali: vengono salvati solo categoria, motivo breve, fonte/data e dati recenti minimi per i giocatori in rosa. Ultime partite, panchine recenti, ultima presenza/titolarità e gerarchia di ruolo/club prevalgono sui totali stagionali: un ex titolare diventato secondo portiere non resta Titolare probabile. Indisponibili e squalificati sono sempre Indisponibile; con pochi dati compare Dati insufficienti. Le correzioni manuali del SUPER ADMIN hanno precedenza fino alla scadenza, salvo indisponibilità fattuale. Aggiornamenti automatici martedì/venerdì mattina e controllo leggero giovedì sera; nessun file richiesto. <span id="lineup-updated"></span></p>
         </details>
         <article class="card" id="lineup-editor" hidden>
           <h3>Editor probabili (Super Admin)</h3>
@@ -85,14 +85,14 @@
               <option value="panchina">Panchina</option>
               <option value="indisponibile">Indisponibile/squalificato</option>
               <option value="dati_insufficienti">Dati insufficienti</option>
-              <option value="__derived">Rimuovi correzione (categoria automatica)</option>
+              <option value="__derived">Rimuovi categoria salvata (torna derivazione automatica)</option>
             </select>
             <label for="lineup-reason">Motivo breve mostrato alla squadra</label>
             <input id="lineup-reason" type="text" maxlength="240" placeholder="Es. Ballottaggio con il compagno di reparto">
             <label for="lineup-expires">Scadenza correzione (facoltativa, default 7 giorni)</label>
             <input id="lineup-expires" type="datetime-local">
             <label for="lineup-source">Fonte URL</label>
-            <input id="lineup-source" type="url" placeholder="https://www.fantacalcio.it/probabili-formazioni-serie-a">
+            <input id="lineup-source" type="url" placeholder="URL fonte verificata (Sky Sport o fallback affidabile)">
             <div class="button-row"><button class="btn btn-primary" type="submit">Salva categoria</button></div>
           </form>
         </article>
@@ -100,7 +100,7 @@
     </main>
 
     <footer class="app-footer">
-      <img class="footer-logo" src="assets/portale-interattivo.svg?v=29" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
+      <img class="footer-logo" src="assets/portale-interattivo.svg?v=30" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
       <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
     </footer>
   </div>
@@ -114,7 +114,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="config.js?v=4"></script>
   <script src="supabase.js?v=4"></script>
-  <script src="trade-model.js?v=6"></script>
-  <script src="script.js?v=29"></script>
+  <script src="trade-model.js?v=7"></script>
+  <script src="script.js?v=30"></script>
 </body>
 </html>

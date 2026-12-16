@@ -5,7 +5,9 @@
 //   si trattengono solo aggregati Serie A e i giocatori in rosa abbinati)
 // - calendario Serie A: openfootball football.json (CC0), ridotto subito
 //   alle sole partite future per club
-// Disponibilita'/rischio infortuni/probabilita' manuali NON vengono toccati.
+// Disponibilita', rischio, fantamedia, recency/gerarchie Probabili e
+// categorie manuali/automatiche NON vengono toccati: l'upsert aggiorna
+// solo statistiche/calendario e baseline per delta automatici successivi.
 // Solo Super Admin attivo. Storage leggero: ultimo stato, log max 20 righe.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { Unzip, UnzipInflate } from "https://esm.sh/fflate@0.8.2";
@@ -245,7 +247,7 @@ Deno.serve(async (req) => {
     return json({ error: "Solo il Super Admin puo aggiornare i fattori" }, 403);
   }
   try {
-    const factorColumns = "player_key,roster_name,matched_name,club,mp,starts,minutes,goals,assists,yellow,red,clean_sheets,saves,goals_against,team_gf_pg,team_ga_pg,rest_ease,next_ease,next_fixtures,stats_present";
+    const factorColumns = "player_key,roster_name,matched_name,club,mp,starts,minutes,goals,assists,yellow,red,clean_sheets,saves,goals_against,team_gf_pg,team_ga_pg,rest_ease,next_ease,next_fixtures,stats_present,updated_at,baseline_mp,baseline_starts,baseline_minutes,baseline_at";
     const { count } = await admin.from("roster_player_factors")
       .select("player_key", { count: "exact", head: true });
     if (!count) {
@@ -350,6 +352,10 @@ Deno.serve(async (req) => {
         stats_present: stats ? true : Boolean(f.stats_present),
         source_name: "Kaggle file light (streaming) + openfootball CC0",
         source_url: "https://www.kaggle.com/datasets/hubertsidorowicz/football-players-stats-2026-2027",
+        // Baseline = totali prima di questa sync: il job Probabili può
+        // ricavare delta presenze/titolarità/minuti senza inventare panchine.
+        baseline_mp: f.mp, baseline_starts: f.starts,
+        baseline_minutes: f.minutes, baseline_at: f.updated_at ?? now,
         updated_at: now,
       };
     });

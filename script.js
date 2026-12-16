@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=29: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=30: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=29";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=29", ranking: "classifica.html?v=29", auctions: "aste.html?v=29", purchases: "acquisti.html?v=29", trades: "scambi.html?v=29", comparator: "comparatore.html?v=29", lineup: "probabili.html?v=29", formation: "formazione.html?v=29", admin: "admin.html?v=29" };
+const HOME_URL = "dashboard.html?v=30";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=30", ranking: "classifica.html?v=30", auctions: "aste.html?v=30", purchases: "acquisti.html?v=30", trades: "scambi.html?v=30", comparator: "comparatore.html?v=30", lineup: "probabili.html?v=30", formation: "formazione.html?v=30", admin: "admin.html?v=30" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -70,6 +70,50 @@ function formatAuctionDateTime(value) {
   };
   return part("weekday") + " " + part("day") + " " + part("month") + " " +
     part("year") + " alle " + part("hour") + ":" + part("minute");
+}
+function auctionProposerText(auction) {
+  if (!auction || !auction.schedule_proposed_by_team_name) return "";
+  if (!["proposed","manual"].includes(auction.scheduling_mode)) return "";
+  if (auction.status === "cancelled") return "";
+  return "Data proposta/spostata da " + auction.schedule_proposed_by_team_name +
+    (auction.schedule_proposed_at ? " il " + formatDate(auction.schedule_proposed_at) : "") + ".";
+}
+function auctionForPlayer(playerId) {
+  return state.auctions.find((row) => row.player_id === playerId &&
+    ["scheduled","waiting","live","paused","awaiting_validation"].includes(row.status)) || null;
+}
+function canProposeAuctionDate(playerId) {
+  if (!state.profile || !playerId) return false;
+  const player = state.players.find((row) => row.id === playerId);
+  if (!player || !playerIsAvailable(player)) return false;
+  if (interestsForPlayer(playerId).length < 2) return false;
+  const auction = auctionForPlayer(playerId);
+  if (auction && (!["scheduled","waiting"].includes(auction.status) || auction.started_at)) return false;
+  if (isSuperAdmin()) return true;
+  if (myInterest(playerId)) return true;
+  return Boolean(auction && state.auctionParticipants.some((row) =>
+    row.auction_id === auction.id && row.profile_id === state.profile.id &&
+    row.status === "active"));
+}
+function auctionProposalHtml(playerId, context) {
+  if (!canProposeAuctionDate(playerId)) return "";
+  const key = String(context || "player") + "-" + playerId;
+  const times = ['<option value="">Primo slot libero dalle 21:00</option>'];
+  for (let minutes = 21 * 60; minutes <= 22 * 60 + 50; minutes += 10) {
+    const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+    const mm = String(minutes % 60).padStart(2, "0");
+    times.push('<option value="' + hh + ':' + mm + '">' + hh + ':' + mm + '</option>');
+  }
+  return '<div class="auction-proposal" data-proposal-key="' + escapeHtml(key) + '">' +
+    '<strong>Proponi data asta</strong>' +
+    '<p class="form-hint">Solo martedì, mercoledì o giovedì dal 01/01/2027, fascia 21:00–22:50. ' +
+    'Confermando, l’asta si sposta subito alla data indicata, senza approvazione, e tutti vedranno chi l’ha proposta.</p>' +
+    '<div class="auction-proposal-row">' +
+    '<label>Data<input type="date" min="2027-01-01" data-proposal-date aria-label="Data proposta asta"></label>' +
+    '<label>Ora<select data-proposal-time aria-label="Ora proposta asta">' + times.join("") + '</select></label>' +
+    '<button class="btn btn-secondary" type="button" data-auction-action="propose-date" ' +
+    'data-player-id="' + escapeHtml(playerId) + '" ' + (state.auctionBusy ? 'disabled' : '') +
+    '>Sposta asta</button></div></div>';
 }
 function isSuperAdmin() { return state.profile && state.profile.role === "super_admin"; }
 function marketOpen() { return Boolean(state.market && state.market.is_open); }
@@ -250,7 +294,8 @@ function autoAuctionStatusText(player) {
     ["scheduled","waiting","live","paused","awaiting_validation"].includes(row.status));
   if (auction) {
     return (auction.is_recovery ? "Recupero programmato: " : "Asta programmata: ") +
-      formatAuctionDateTime(auction.scheduled_at) + ".";
+      formatAuctionDateTime(auction.scheduled_at) + "." +
+      (auctionProposerText(auction) ? " " + auctionProposerText(auction) : "");
   }
   if (!autoAuctionsEnabled()) {
     return "Programmazione automatica disattivata: il SUPER ADMIN programmerà l’asta manualmente.";
@@ -259,7 +304,7 @@ function autoAuctionStatusText(player) {
   if (preview) {
     return "Asta automatica prevista: " +
       formatAuctionDateTime(preview.predicted_at) +
-      ". Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi o se il SUPER ADMIN sposta/annulla.";
+      ". Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio o se il SUPER ADMIN sposta/annulla.";
   }
   const blocked = autoAuctionBlockedForPlayer(player.id);
   if (blocked) return "Asta automatica: " + autoAuctionBlockedText(blocked);
@@ -309,7 +354,7 @@ function marketStatusHtml(player, compact = false) {
         ? 'programmazione automatica disattivata: il SUPER ADMIN programmerà l’asta manualmente.'
         : preview
           ? 'prevista <strong>' + escapeHtml(formatAuctionDateTime(preview.predicted_at)) +
-            '</strong>. <small>Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi o se il SUPER ADMIN sposta/annulla.</small>'
+            '</strong>. <small>Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio o se il SUPER ADMIN sposta/annulla.</small>'
           : blocked
             ? escapeHtml(autoAuctionBlockedText(blocked))
             : 'data prevista in aggiornamento in base agli interessi attuali.';
@@ -317,6 +362,7 @@ function marketStatusHtml(player, compact = false) {
       (auction ? 'Asta:' : 'Asta automatica:') + '</strong> ' +
       auctionText +
       ' Puoi aggiungerti manifestando interesse fino all’avvio.' +
+      (!compact ? auctionProposalHtml(player.id, "market") : '') +
       (!isSuperAdmin() && purchaseSlotsFull(myPurchaseCounts())
         ? '<div class="purchase-limit-inline"><strong>' +
           escapeHtml(purchaseLimitBlockMessage(myPurchaseCounts())) + '</strong></div>'
@@ -479,7 +525,7 @@ function renderPurchaseLimitBanner() {
       '<div class="purchase-limit-banner is-info"><strong>Limite acquisti: massimo ' +
       limit + ' per società.</strong> A ' + limit + '/' + limit +
       ' completati una società non può più manifestare interessi, partecipare ad aste o acquistare. ' +
-      '<a href="acquisti.html?v=29">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=30">Vai ad Acquisti</a></div>';
     return;
   }
   const counts = myPurchaseCounts();
@@ -491,23 +537,23 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=29">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=30">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=29">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=30">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=29">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=30">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = '<div class="purchase-limit-banner is-info">' +
       '<strong>' + escapeHtml(purchaseCountsText(counts)) + '.</strong> ' +
       'Massimo ' + counts.limit + ' acquisti completati per società. ' +
-      '<a href="acquisti.html?v=29">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=30">Vai ad Acquisti</a></div>';
   }
 }
 function renderHeader() {
@@ -600,14 +646,15 @@ function renderDashboard() {
     const nextPreview = autoAuctionPreviewItems()[0];
     homeNextAuction.textContent = nextScheduled
       ? "Prossima asta programmata: " + nextScheduled.player_name + ", " +
-        formatAuctionDateTime(nextScheduled.scheduled_at) +
-        ". Ci si può aggiungere fino all’avvio."
+        formatAuctionDateTime(nextScheduled.scheduled_at) + ". " +
+        (auctionProposerText(nextScheduled) ? auctionProposerText(nextScheduled) + " " : "") +
+        "Ci si può aggiungere fino all’avvio; una società interessata può proporre un’altra data mar/mer/gio in Aste."
       : !autoAuctionsEnabled()
         ? "Programmazione automatica disattivata: le aste vengono programmate manualmente dal SUPER ADMIN."
         : nextPreview
           ? "Prossima asta automatica prevista: " + nextPreview.player_name + ", " +
             formatAuctionDateTime(nextPreview.predicted_at) +
-            ". Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi o se il SUPER ADMIN sposta/annulla."
+            ". Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio in Aste o se il SUPER ADMIN sposta/annulla."
           : "Con almeno due interessi, qui vedrai giorno, data e ora precisi della prossima asta automatica prevista.";
   }
   const adminSection = $("#home-admin-section");
@@ -999,7 +1046,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=29");
+  window.location.replace("index.html?v=30");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -2827,7 +2874,13 @@ function lineupPlayerRow(x, roster) {
     "<br><small>Affidabilità dati: " + escapeHtml(x.reliability) +
     (x.dataUpdatedAt ? " · dati aggiornati il " + escapeHtml(formatDate(x.dataUpdatedAt)) : " · data aggiornamento non disponibile") +
     (x.manual ? " · correzione SUPER ADMIN" +
-      (x.overrideExpiresAt ? " fino al " + escapeHtml(formatDate(x.overrideExpiresAt)) : "") : "") +
+      (x.overrideExpiresAt ? " fino al " + escapeHtml(formatDate(x.overrideExpiresAt)) : "")
+      : x.automaticSource ? " · fonte automatica Probabili" +
+        (x.sourceName ? ": " + escapeHtml(x.sourceName) : "") +
+        (x.sourceCheckedAt ? " · verificata il " + escapeHtml(formatDate(x.sourceCheckedAt)) : "") +
+        (x.overrideExpiresAt ? " · valida fino al " + escapeHtml(formatDate(x.overrideExpiresAt)) : "")
+      : x.recentUpdatedAt ? " · recency aggiornata il " + escapeHtml(formatDate(x.recentUpdatedAt))
+      : "") +
     "</small></div>" +
     '<span class="lineup-category ' + lineupCategoryClass(x.category) + '">' +
     escapeHtml(x.categoryLabel) + "</span></div>";
@@ -2861,21 +2914,39 @@ function computeLineup(teamId) {
   return { roster, best, counts };
 }
 function lineupUpdatedText() {
-  const dates = state.lineupStatus.map((r) => r.updated_at).filter(Boolean).sort();
+  const automatic = state.lineupStatus.filter((r) => r.source_kind === "automatic")
+    .sort((a, b) => String(a.source_checked_at || a.updated_at)
+      .localeCompare(String(b.source_checked_at || b.updated_at)));
+  const manual = state.lineupStatus.filter((r) => r.source_kind !== "automatic")
+    .sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at)));
+  const latestAutomatic = automatic[automatic.length - 1] || null;
+  const recencyDates = state.tradeFactors.map((f) => f.recent_updated_at)
+    .filter(Boolean).sort();
   const updated = tradeDataUpdatedAt();
   const fantamediaDates = state.tradeFactors.map((f) => f.fantamedia_updated_at)
     .filter(Boolean).sort();
-  const ageDays = updated ? (Date.now() - new Date(updated).getTime()) / 86400000 : null;
-  const freshness = ageDays === null ? "freschezza non verificabile"
-    : ageDays <= 7 ? "dati recenti" : ageDays <= 14 ? "dati da ricontrollare"
-    : "dati non recenti: categorie più prudenti";
-  return "Statistiche/calendario aggiornati il " + (updated ? formatDate(updated) : "—") +
-    " (" + freshness + ")" +
-    (fantamediaDates.length ? " · fantamedia aggiornata il " +
+  const sourceDate = latestAutomatic
+    ? (latestAutomatic.source_checked_at || latestAutomatic.updated_at) : null;
+  const ageDays = sourceDate ? (Date.now() - new Date(sourceDate).getTime()) / 86400000 : null;
+  const freshness = ageDays === null ? "fonte Probabili da verificare al prossimo aggiornamento"
+    : ageDays <= 4 ? "fonte Probabili recente"
+    : ageDays <= 7 ? "fonte Probabili da ricontrollare"
+    : "fonte Probabili non recente: categorie più prudenti";
+  return "Aggiornamento automatico Probabili: Sky Sport è la fonte primaria quando pubblica le probabili; " +
+    "se non le ha ancora pubblicate o non è utilizzabile direttamente, il job usa fonti pubbliche affidabili di fallback e dichiara la fonte reale. " +
+    "Nessuno scraping nel portale, nessuna copia integrale di testi e nessuna percentuale mostrata. " +
+    (latestAutomatic ? "Ultima fonte salvata: " + latestAutomatic.source_name +
+      " · verificata il " + formatDate(sourceDate) + " (" + freshness + "). "
+      : "Nessuna categoria da fonte automatica attualmente salvata (" + freshness + "). ") +
+    "Prossimi aggiornamenti automatici: martedì e venerdì mattina, più controllo leggero giovedì sera prima delle partite; nessun file richiesto a ste. " +
+    (recencyDates.length ? "Recency/gerarchie aggiornate il " +
+      formatDate(recencyDates[recencyDates.length - 1]) + ". " : "") +
+    "Statistiche/calendario aggiornati il " + (updated ? formatDate(updated) : "—") + ". " +
+    (fantamediaDates.length ? "Fantamedia aggiornata il " +
       formatDate(fantamediaDates[fantamediaDates.length - 1]) +
-      "; se non è recente ha peso ridotto nella formazione" : "") +
-    (dates.length ? " · correzioni manuali aggiornate il " +
-      formatDate(dates[dates.length - 1]) + "." : ".");
+      "; se non è recente ha peso ridotto nella formazione. " : "") +
+    (manual.length ? "Correzioni manuali SUPER ADMIN aggiornate il " +
+      formatDate(manual[manual.length - 1].updated_at) + "." : "");
 }
 function renderProbabili() {
   const groupsEl = $("#lineup-groups");
@@ -2957,10 +3028,16 @@ function renderFormazione() {
     return "<h4>" + roleLabels[role] + "</h4>" +
       rows.map((x) => lineupPlayerRow(x, roster)).join("");
   }).join("");
+  const formationGoalkeeper = best.xi.find((x) => x.role === "P");
+  const goalkeeperRisk = formationGoalkeeper && formationGoalkeeper.category !== "titolare"
+    ? " Portiere consigliato solo perché è la migliore alternativa disponibile in rosa: rischio esplicito (" +
+      formationGoalkeeper.categoryLabel + ")."
+    : "";
   $("#formation-best-risks").innerHTML = best.risks.length
     ? '<p class="alert alert-warning">Rischi nell\'undici: ' +
       best.risks.map((x) => escapeHtml(x.player.name) + " (" +
-        escapeHtml(x.categoryLabel) + ": " + escapeHtml(x.reason) + ")").join(", ") + ".</p>"
+        escapeHtml(x.categoryLabel) + ": " + escapeHtml(x.reason) + ")").join(", ") + "." +
+      escapeHtml(goalkeeperRisk) + "</p>"
     : '<p class="muted">Nessun rischio evidente nell\'undici consigliato.</p>';
   $("#formation-alternatives").innerHTML = ["P", "D", "C", "A"].map((role) => {
     const rows = best.alternatives[role] || [];
@@ -2986,7 +3063,7 @@ function formationSummaryText() {
   ["P", "D", "C", "A"].forEach((role) => {
     lines.push(roleLabels[role] + ":");
     best.xi.filter((x) => x.role === role)
-      .sort((a, b) => b.index - a.index)
+      .sort((a, b) => b.rankScore - a.rankScore)
       .forEach((x) => {
         const pl = roster.find((r) => r.name === x.player.name);
         const f = pl ? factorForPlayer(pl) : null;
@@ -3056,6 +3133,8 @@ async function handleLineupSave(event) {
         expires_at: expiresAt,
         source_name: "Editor Super Admin (correzione Probabili)",
         source_url: $("#lineup-source").value.trim(),
+        source_kind: "manual",
+        source_checked_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       });
       if (error) throw error;
@@ -3895,7 +3974,8 @@ function auctionParticipantPresence(auction, participant) {
 function auctionStatusLabel(auction) {
   if (auction.status === "scheduled") return auction.is_recovery
     ? "Recupero programmato" : auction.scheduling_mode === "automatic"
-      ? "Programmata automaticamente" : "Programmata";
+      ? "Programmata automaticamente" : auction.scheduling_mode === "proposed"
+        ? "Data proposta da una società" : "Programmata";
   if (auction.status === "waiting") return auction.is_recovery
     ? "Recupero / in attesa delle società coinvolte"
     : "Rimandata / in attesa delle società coinvolte";
@@ -3951,11 +4031,14 @@ function auctionCardHtml(auction) {
     (auction.scheduling_mode === 'automatic' ? ' · <span class="status-pill">Automatica</span>' : '') +
     (auction.is_recovery ? ' · <span class="status-pill">Recupero</span>' : '') +
     (auction.scheduling_mode === 'manual' && auction.status !== 'validated' ? ' · <span class="status-pill">Manuale</span>' : '') +
+    (auction.scheduling_mode === 'proposed' ? ' · <span class="status-pill">Data proposta</span>' : '') +
+    (auctionProposerText(auction) ? '<br><small>' + escapeHtml(auctionProposerText(auction)) + '</small>' : '') +
     '</p>' + result + '<div class="chip-list">' + auctionParticipantsHtml(auction, false) + '</div>' +
     (canJoin && slotsFull ? '<p class="form-hint purchase-limit-inline"><strong>' +
       escapeHtml(purchaseLimitBlockMessage(counts)) + '</strong></p>' :
       canJoin ? '<p class="form-hint">Puoi aggiungerti finché l’asta non viene avviata.</p>' : '') +
     (!canEnter && !canJoin && started ? '<p class="form-hint"><strong>Asta iniziata: non è più possibile aggiungersi.</strong></p>' : '') +
+    auctionProposalHtml(auction.player_id, "card") +
     '</div><div class="button-row">' +
     (canJoin ? '<button class="btn btn-primary" type="button" data-auction-action="join" data-auction-id="' +
       escapeHtml(auction.id) + '" ' + (state.auctionBusy || !marketOpen() || slotsFull ? 'disabled' : '') +
@@ -4004,7 +4087,7 @@ function renderAuctionScheduleForm() {
     ? 'Partecipanti iniziali con posto acquisti libero: ' +
       chosen.eligibleTeamNames.join(', ') +
       '. Le società senza posti liberi non vengono aggiunte. Altre società potranno aggiungersi manifestando interesse fino all’avvio; dopo l’avvio l’elenco sarà bloccato. ' +
-      autoAuctionStatusText(chosen.player)
+      autoAuctionStatusText(chosen.player) + ' Programmazione manuale consentita solo martedì/mercoledì/giovedì 21:00–22:50, slot ogni 10 minuti e senza conflitti.'
     : 'Servono almeno due società interessate con un posto acquisti libero. Con un solo interesse vale l’acquisto diretto a 1 credito dopo 10 giorni.';
   const submit = $('#auction-schedule-form button[type="submit"]');
   if (submit) submit.disabled = !chosen || state.auctionBusy;
@@ -4125,7 +4208,7 @@ function auctionRoomHtml(auction) {
       (['scheduled','waiting','awaiting_validation'].includes(auction.status)
         ? '<div class="auction-admin-date"><label for="auction-admin-datetime">' +
           (auction.status === 'awaiting_validation' ? 'Data e ora per ripeterla' : 'Nuova data e ora') +
-          '</label><div class="auction-custom-row"><input id="auction-admin-datetime" type="datetime-local">' +
+          '</label><p class="form-hint">Solo martedì, mercoledì o giovedì, fascia 21:00–22:50 ogni 10 minuti, senza conflitti.</p><div class="auction-custom-row"><input id="auction-admin-datetime" type="datetime-local">' +
           (['scheduled','waiting'].includes(auction.status)
             ? '<button class="btn btn-secondary" type="button" data-auction-action="admin-reschedule" data-auction-id="' + auction.id + '">Riprogramma</button>' : '') +
           (auction.status === 'awaiting_validation'
@@ -4145,13 +4228,15 @@ function auctionRoomHtml(auction) {
   }).join('');
   return '<article class="card auction-room status-' + escapeHtml(auction.status) + '">' +
     '<div class="auction-room-heading"><div><p class="eyebrow">Sala asta · ' + escapeHtml(auctionStatusLabel(auction)) + '</p>' +
-    '<h3>' + auctionPlayerHtml(auction) + '</h3><p>Programmata: <strong>' + escapeHtml(formatAuctionDateTime(auction.scheduled_at)) + '</strong></p></div>' +
+    '<h3>' + auctionPlayerHtml(auction) + '</h3><p>Programmata: <strong>' + escapeHtml(formatAuctionDateTime(auction.scheduled_at)) + '</strong>' +
+    (auctionProposerText(auction) ? '<br><small>' + escapeHtml(auctionProposerText(auction)) + '</small>' : '') +
+    '</p></div>' +
     '<div class="auction-timer" aria-live="polite"><span>Timer</span><strong id="auction-timer-value">' + escapeHtml(auctionTimerText(auction)) + '</strong></div></div>' +
     banner +
     '<div class="auction-current"><span>Offerta corrente</span><strong>' +
       (auction.current_bid ? escapeHtml(auction.current_bid) + ' crediti' : 'Nessuna offerta') + '</strong>' +
       '<small>' + (auction.leader_team_name ? 'In testa: ' + escapeHtml(auction.leader_team_name) : 'Prima offerta: 1 credito') + '</small></div>' +
-    controls + adminControls +
+    controls + auctionProposalHtml(auction.player_id, "room") + adminControls +
     '<div class="auction-room-grid"><section><h3>Società partecipanti</h3><div class="auction-participants">' + participantRows + '</div></section>' +
     '<section><h3>Storico offerte</h3>' +
       (detailed
@@ -4273,7 +4358,9 @@ function completedAuctionCardHtml(auction) {
   return '<article class="card auction-card purchase-completed-card">' +
     '<div class="auction-card-main"><p class="eyebrow">Asta validata</p>' +
     '<h3>' + auctionPlayerHtml(auction) + '</h3>' +
-    '<p>Validata il <strong>' + escapeHtml(formatDate(auction.validated_at || auction.finished_at)) +
+    '<p>Asta svolta: <strong>' + escapeHtml(formatAuctionDateTime(auction.scheduled_at)) + '</strong>' +
+    (auctionProposerText(auction) ? '<br><small>' + escapeHtml(auctionProposerText(auction)) + '</small>' : '') +
+    '<br>Validata il <strong>' + escapeHtml(formatDate(auction.validated_at || auction.finished_at)) +
     '</strong></p><p class="auction-result">Acquisto tramite asta · ' +
     escapeHtml(auction.winner_team_name || '—') + ' · ' +
     escapeHtml(auction.final_price) + ' crediti</p></div></article>';
@@ -4284,12 +4371,14 @@ function reservedPurchaseCardHtml(auction) {
     '<div class="auction-card-main"><p class="eyebrow">' +
     (pending ? 'Asta vinta in attesa di validazione' : 'Asta in corso: società in testa') +
     '</p><h3>' + auctionPlayerHtml(auction) + '</h3>' +
-    '<p><strong>Posto riservato, acquisto non ancora completato.</strong> ' +
+    '<p>Asta: <strong>' + escapeHtml(formatAuctionDateTime(auction.scheduled_at)) + '</strong>' +
+    (auctionProposerText(auction) ? '<br><small>' + escapeHtml(auctionProposerText(auction)) + '</small>' : '') +
+    '</p><p><strong>Posto riservato, acquisto non ancora completato.</strong> ' +
     escapeHtml(auction.leader_team_name || '—') + ' · ' +
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=29&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=30&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -4560,7 +4649,8 @@ function predictedAuctionCardHtml(item) {
     escapeHtml(item.eligible_count) + ' società con posto acquisti libero' +
     (eligibleTeams.length ? ': ' + escapeHtml(eligibleTeams.join(', ')) : '') + '.</p>' +
     '<div class="chip-list">' + chips + '</div>' +
-    '<p class="form-hint">Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi o se il SUPER ADMIN sposta/annulla. Puoi aggiungerti manifestando interesse fino all’avvio effettivo.</p>' +
+    '<p class="form-hint">Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio o se il SUPER ADMIN sposta/annulla. Puoi aggiungerti manifestando interesse fino all’avvio effettivo.</p>' +
+    auctionProposalHtml(item.player_id, "predicted") +
     '</div></article>';
 }
 function renderPredictedAuctions() {
@@ -4589,7 +4679,7 @@ function renderPredictedAuctions() {
     note.textContent = !autoAuctionsEnabled()
       ? 'Automazione disattivata dal SUPER ADMIN: queste date non vengono generate e le aste restano manuali.'
       : items.length
-        ? 'Queste sono previsioni precise in base agli interessi attuali, non aste già create. Le aste automatiche vengono programmate dal sistema dal 01/01/2027; le date possono cambiare se cambiano gli interessi o se il SUPER ADMIN sposta/annulla.'
+        ? 'Queste sono previsioni precise in base agli interessi attuali, non aste già create. Le aste automatiche vengono programmate dal sistema dal 01/01/2027; le date possono cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio o se il SUPER ADMIN sposta/annulla.'
         : 'Quando un giocatore avrà almeno due interessi eleggibili, qui compariranno giorno, data e ora previsti.';
   }
 }
@@ -4599,6 +4689,16 @@ function renderAuctions() {
   ['auction-custom-amount','auction-admin-datetime','auction-schedule-at'].forEach((id) => {
     const el = document.getElementById(id);
     if (el && el.value) preserved[id] = el.value;
+  });
+  const preservedProposals = {};
+  $$('.auction-proposal').forEach((box) => {
+    const date = box.querySelector('[data-proposal-date]');
+    const time = box.querySelector('[data-proposal-time]');
+    if (box.dataset.proposalKey && ((date && date.value) || (time && time.value))) {
+      preservedProposals[box.dataset.proposalKey] = {
+        date: date ? date.value : "", time: time ? time.value : ""
+      };
+    }
   });
   renderAuctionScheduleForm();
   renderPredictedAuctions();
@@ -4613,6 +4713,14 @@ function renderAuctions() {
   Object.entries(preserved).forEach(([id, value]) => {
     const el = document.getElementById(id);
     if (el && !el.value) el.value = value;
+  });
+  $$('.auction-proposal').forEach((box) => {
+    const saved = preservedProposals[box.dataset.proposalKey];
+    if (!saved) return;
+    const date = box.querySelector('[data-proposal-date]');
+    const time = box.querySelector('[data-proposal-time]');
+    if (date && saved.date) date.value = saved.date;
+    if (time && saved.time) time.value = saved.time;
   });
   updateAuctionClock();
 }
@@ -4726,6 +4834,34 @@ async function handleAuctionAction(actionEl) {
     const room = $('#auction-room');
     if (room) room.scrollIntoView({ behavior: 'smooth', block: 'start' });
     auctionHeartbeat();
+    return;
+  }
+  if (action === 'propose-date') {
+    const playerId = actionEl.dataset.playerId;
+    const player = state.players.find((row) => row.id === playerId);
+    const box = actionEl.closest('.auction-proposal');
+    const date = box ? box.querySelector('[data-proposal-date]').value : "";
+    const time = box ? box.querySelector('[data-proposal-time]').value : "";
+    if (!player || !date) { toast('Scegli una data martedì, mercoledì o giovedì.', 'error'); return; }
+    const weekday = new Date(date + 'T12:00:00').getDay();
+    if (![2,3,4].includes(weekday)) {
+      toast('Data non consentita: puoi proporre solo martedì, mercoledì o giovedì.', 'error');
+      return;
+    }
+    const current = auctionForPlayer(playerId);
+    const preview = autoAuctionPreviewForPlayer(playerId);
+    const currentText = current
+      ? formatAuctionDateTime(current.scheduled_at)
+      : preview ? formatAuctionDateTime(preview.predicted_at) + ' (prevista)' : 'non ancora programmata';
+    if (!await confirmDialog('Spostare subito l’asta?',
+      'Asta di ' + player.name + ': data attuale ' + currentText +
+      '. Proponi ' + date + (time ? ' alle ' + time : ' nel primo slot libero dalle 21:00') +
+      ' (Europe/Rome). Confermando, l’asta si sposta immediatamente senza approvazione e tutti vedranno che l’ha proposta ' +
+      (state.profile ? state.profile.team_name : 'la tua società') + '.',
+      'Sposta asta')) return;
+    await auctionRpc('auction_propose_date', {
+      p_player_id: playerId, p_date: date, p_time: time || null
+    }, 'Data proposta registrata: asta spostata subito e visibile a tutti.');
     return;
   }
   if (!auction) return;
@@ -5060,7 +5196,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=29");
+      window.location.replace("index.html?v=30");
     }
   } catch (error) {
     console.warn(error);
@@ -5070,7 +5206,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=29"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=30"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");
