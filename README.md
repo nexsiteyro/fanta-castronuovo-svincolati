@@ -3,8 +3,13 @@
 Portale privato delle squadre FANTA CASTRONUOVO: Home organizzata per aree,
 mercato svincolati, aste indipendenti, valutatore scambi, Comparatore rosa/svincolati, Probabili per singolo giocatore e
 Formazione consigliata privata. URL e repository restano invariati.
-Manifestare interesse **non** significa acquistare o assegnarsi un giocatore:
-il sistema raccoglie e mostra solo le preferenze delle squadre.
+Manifestare interesse **non** significa acquistare o assegnarsi un giocatore.
+Gli interessi possono essere espressi prima dell’apertura acquisti; acquisti
+diretti e aste partono dal **01/01/2027**. Con un solo interesse la società
+interessata può acquistare direttamente a **1 credito dopo 10 giorni** dal
+01/01/2027 o da quando l’interesse è diventato unico. Con almeno due
+interessi il sistema programma automaticamente l’asta martedì/giovedì alle
+21:00 Europe/Rome.
 
 Stack: HTML5, CSS3, JavaScript Vanilla ES6+, Supabase Auth, PostgreSQL,
 Realtime, Row Level Security ed Edge Functions. Nessun framework pesante.
@@ -14,11 +19,11 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=25 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=26 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
-├── aste.html             (aste indipendenti tra società interessate)
+├── aste.html             (acquisti diretti e aste automatiche/manuali)
 ├── scambi.html           (valutatore scambi tra rose)
 ├── comparatore.html      (confronto testa a testa rosa/svincolati)
 ├── probabili.html        (indice privato per giocatore)
@@ -43,6 +48,7 @@ fanta-castronuovo-svincolati/
     ├── cleanup-access-logs.sql
     ├── registro-solo-super-admin.sql
     ├── aste.sql
+    ├── mercato-aste-2027.sql
     ├── comparatore.sql
     └── functions/
         └── admin-teams/
@@ -109,43 +115,80 @@ Per self-hostare i font in futuro (opzionale):
    }
    ```
 
-## Sezione Aste
+## Mercato, acquisti diretti e Sezione Aste
 
-La pagina `aste.html` è indipendente da scambi, Probabili e Formazione
-consigliata. Solo il SUPER ADMIN programma data/ora e giocatore, scegliendo
-solo giocatori con almeno due società interessate; con zero o un interesse
-non si fa l’asta e il giocatore resta in sospeso, senza assegnazione
-automatica. Dopo la programmazione altre società possono aggiungersi
-manifestando interesse, anche dal pulsante “Manifestare interesse e
-partecipare” nella sezione Aste, fino all'avvio effettivo; se una società
-rimuove l'interesse prima dell'avvio viene rimossa dai partecipanti. Se
-restano meno di due partecipanti attivi l'asta resta in sospeso e non può
-partire, nemmeno con override del SUPER ADMIN. Nell'istante dell'avvio
-l'elenco viene bloccato: interessi o tentativi di aggiunta successivi non
-abilitano presenza o offerte.
+Gli interessi possono essere manifestati o ritirati prima del 01/01/2027,
+ma nessun acquisto diretto e nessuna asta automatica parte prima delle
+00:00 Europe/Rome del 01/01/2027. Il portale e gli interessi non vengono
+chiusi in attesa dell’apertura acquisti.
 
-All’orario programmato la sala mostra presenti e assenti. Se sono presenti
-tutte le società coinvolte, una di loro può attivare l’asta; se manca
-qualcuno resta “Rimandata / in attesa”, senza scadenza automatica, e decide
-il SUPER ADMIN, che può sempre avviare, sospendere, riprendere, escludere,
-annullare, non validare, ripetere e validare. Prima offerta 1 credito,
-rilanci +1/+10 o importo totale personalizzato, timer server-side di 25
-secondi riavviato a ogni offerta valida. Il pulsante rosso “Lascia
-giocatore” è definitivo per quell’asta; chi è in testa non può lasciare né
-rilanciare contro se stesso.
+Con **esattamente un interesse**, la sola società interessata vede data/ora
+di disponibilità e countdown in Svincolati, Classifica interessi e Aste.
+Può acquistare direttamente a **1 credito dopo 10 giorni** dal più recente
+tra 01/01/2027 e il momento in cui il giocatore è diventato a interesse
+singolo: gli interessi già presenti a dicembre sono quindi acquistabili
+dall’11/01/2027. Se arriva un secondo interesse prima dell’acquisto, il
+pulsante si blocca e il giocatore passa alla regola asta; se poi torna a un
+solo interesse, i 10 giorni ripartono da quel momento. L’acquisto richiede
+conferma ed è atomico/idempotente lato server. Il risultato compare in
+“Aste finite e acquisti” come **Acquisto diretto**, il giocatore esce dagli
+svincolati disponibili/Classifica/Comparatore/immagine interessi e gli
+interessi vengono chiusi. Non vengono scalati crediti né modificate le rose.
 
-Se una società entrata si disconnette, dopo una breve tolleranza l’asta si
-sospende e il timer resta fermo finché rientra oppure interviene il SUPER
-ADMIN. Se il SUPER ADMIN annulla un’asta, oppure non ne valida il
-risultato, l’asta sparisce subito dalla sezione per squadre e SUPER ADMIN:
-non resta in calendario, sala, risultati da validare, “Aste finite”, card o
-conteggi e non esiste uno storico visibile delle annullate. Il record può
-restare nel database solo come audit interno non leggibile dagli utenti; per
-lo stesso giocatore il SUPER ADMIN può programmare una nuova asta dal modulo.
-A conclusione il risultato resta in attesa di validazione; solo dopo
-la validazione compare in “Aste finite”. Non viene controllato il saldo
-crediti e la validazione registra solo vincitore/prezzo o invenduta: non
-modifica crediti, rose, giocatori, interessi, scambi o formazioni.
+Il **SUPER ADMIN può revocare** un acquisto diretto dalla sezione Aste: il
+risultato revocato sparisce dai risultati validi (resta solo audit interno),
+il giocatore torna disponibile, l’interesse originario viene ripristinato e
+il countdown riparte per 10 giorni dalla revoca.
+
+Con **almeno due interessi**, dal 01/01/2027 il sistema programma
+automaticamente le aste **martedì e giovedì alle 21:00 Europe/Rome**, una
+ogni 10 minuti, massimo **12 per sera** (21:00-22:50), con overflow alla
+sessione successiva. Non vengono usati venerdì, sabato, domenica o lunedì.
+L’ordine è deterministico: più interessi prima, poi data in cui il giocatore
+ha raggiunto due interessi, poi nome. Le nuove programmazioni automatiche
+hanno almeno due ore di preavviso. Un cron Supabase ogni 5 minuti esegue
+l’automazione anche se nessuno apre il portale; prima del 01/01/2027 è no-op.
+Il SUPER ADMIN può disattivare/riattivare la programmazione automatica da
+Aste o dal Pannello Super Admin senza annullare aste già programmate/manuali,
+e può sempre programmare, spostare, annullare, avviare, sospendere,
+riprendere, escludere, non validare, ripetere e validare manualmente.
+
+Dopo la programmazione altre società possono aggiungersi manifestando
+interesse, anche dal pulsante “Manifestare interesse e partecipare”, fino
+all’avvio effettivo; se una società rimuove l’interesse prima dell’avvio viene
+rimossa dai partecipanti. Se gli interessi scendono sotto due prima
+dell’avvio, l’asta automatica viene annullata e resa invisibile e il giocatore
+passa alla regola singolo interesse con countdown ripartito; se tornano
+almeno due interessi, viene riprogrammata nella prima sessione utile. Se il
+SUPER ADMIN annulla/non valida un’asta, la riprogrammazione automatica resta
+soppressa finché gli interessi non cambiano o l’automazione non viene
+riattivata. Nell’istante dell’avvio l’elenco partecipanti si blocca.
+
+Se un’asta programmata non viene avviata entro le **23:59 Europe/Rome** del
+giorno previsto, il sistema la sposta in **Recupero**: martedì→mercoledì
+21:00, giovedì→martedì successivo 21:00, mercoledì→giovedì 21:00, sempre
+slot ogni 10 minuti senza conflitti e mai venerdì-lunedì. Una data spostata
+manualmente dal SUPER ADMIN viene rispettata e passa in recupero solo se
+anche quella data scade senza avvio. All’orario programmato, se sono presenti
+tutte le società coinvolte una di loro può attivare l’asta; se manca qualcuno
+resta in attesa fino al recupero o all’intervento del SUPER ADMIN.
+
+Prima offerta 1 credito, rilanci +1/+10 o importo totale personalizzato,
+timer server-side di 25 secondi riavviato a ogni offerta valida. Il pulsante
+rosso “Lascia giocatore” è definitivo per quell’asta; chi è in testa non può
+lasciare né rilanciare contro se stesso. Se una società entrata si
+disconnette, dopo una breve tolleranza l’asta si sospende e il timer resta
+fermo finché rientra oppure interviene il SUPER ADMIN.
+
+Se il SUPER ADMIN annulla un’asta, oppure non ne valida il risultato, l’asta
+sparisce subito dalla sezione per squadre e SUPER ADMIN: non resta in
+calendario, sala, risultati da validare, “Aste finite e acquisti”, card o
+conteggi e non esiste uno storico visibile delle annullate. A conclusione il
+risultato resta in attesa di validazione; solo dopo la validazione compare
+tra i risultati finiti. Se l’asta validata è venduta, il giocatore risulta
+acquistato e gli interessi vengono chiusi; se è invenduta resta disponibile.
+Non viene controllato il saldo crediti e la validazione non modifica crediti,
+rose, scambi o formazioni.
 
 ## Credenziali squadre
 
@@ -226,7 +269,12 @@ In Supabase → SQL Editor:
    (openfootball, CC0) in place a blocchi. Disponibilità, rischio
    infortuni e probabilità manuali non vengono sovrascritti e si
    correggono dagli editor Super Admin.
-8. Esegui tutto `supabase/comparatore.sql` (tabella leggera
+8. Esegui tutto `supabase/mercato-aste-2027.sql` (apertura acquisti
+   01/01/2027 Europe/Rome, stato interessi/acquisti diretti con RLS e
+   Realtime, acquisto diretto a 1 credito dopo 10 giorni, revoca SUPER
+   ADMIN, aste automatiche martedì/giovedì 21:00 con massimo 12 per sera,
+   recuperi, toggle automazione e cron Supabase ogni 5 minuti).
+9. Esegui tutto `supabase/comparatore.sql` (tabella leggera
    `free_agent_stats`, ultimo stato per svincolato, RLS lettura account
    attivi/scrittura solo Super Admin, Realtime e RPC atomica
    `import_assisted_stats` per aggiornare insieme rose e svincolati).
@@ -344,8 +392,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=25`
-  (coerente con `script.js?v=25`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=26`
+  (coerente con `script.js?v=26`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -358,7 +406,10 @@ caricare. Nessun repository è stato pubblicato automaticamente.
 - Elenco svincolati con ricerca, filtri Tutti/P/D/C/A, ordinamento per
   nome, quotazione o numero di interessi.
 - Pulsante MANIFESTA INTERESSE / RIMUOVI INTERESSE, un solo interesse per
-  squadra e giocatore, disabilitato a mercato chiuso.
+  squadra e giocatore, disabilitato a mercato chiuso. Svincolati, Classifica
+  e dettaglio mostrano stato acquisto diretto/asta automatica, data/ora e
+  countdown; il pulsante “Acquista ora — 1 credito” compare solo alla
+  società con l’unico interesse quando è eleggibile.
 - Dettaglio giocatore con squadre interessate.
 - Classifica degli interessi aggiornata in tempo reale.
 - Pulsante "Scarica immagine interessi" in Home e Classifica: genera

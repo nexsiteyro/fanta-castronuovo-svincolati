@@ -6,15 +6,15 @@
   <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Aste">
   <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Aste</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
-  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=25">
-  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=26">
+  <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body data-page="auctions">
   <div id="app-view" hidden>
     <header class="app-header site-header">
       <div class="header-inner header-content container">
         <div class="header-brand brand">
-          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=25" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
+          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=26" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
           <div>
             <p class="header-eyebrow">PORTALE INTERATTIVO</p>
             <p class="header-title">FANTA CASTRONUOVO</p>
@@ -33,15 +33,15 @@
     </header>
     <div class="nav-shell">
       <nav class="main-nav container" aria-label="Navigazione principale">
-        <a class="nav-item" href="dashboard.html?v=25" data-view="dashboard">Home</a>
-        <a class="nav-item" href="svincolati.html?v=25" data-view="players">Svincolati</a>
-        <a class="nav-item" href="classifica.html?v=25" data-view="ranking">Classifica interessi</a>
-        <a class="nav-item is-active" href="aste.html?v=25" data-view="auctions" aria-current="page">Aste</a>
-        <a class="nav-item" href="scambi.html?v=25" data-view="trades">Valutatore scambi</a>
-        <a class="nav-item" href="comparatore.html?v=25" data-view="comparator">Comparatore</a>
-        <a class="nav-item" href="probabili.html?v=25" data-view="lineup">Probabili</a>
-        <a class="nav-item" href="formazione.html?v=25" data-view="formation">Formazione consigliata</a>
-        <a id="nav-admin" class="nav-item" href="admin.html?v=25" data-view="admin" hidden>Pannello Super Admin</a>
+        <a class="nav-item" href="dashboard.html?v=26" data-view="dashboard">Home</a>
+        <a class="nav-item" href="svincolati.html?v=26" data-view="players">Svincolati</a>
+        <a class="nav-item" href="classifica.html?v=26" data-view="ranking">Classifica interessi</a>
+        <a class="nav-item is-active" href="aste.html?v=26" data-view="auctions" aria-current="page">Aste</a>
+        <a class="nav-item" href="scambi.html?v=26" data-view="trades">Valutatore scambi</a>
+        <a class="nav-item" href="comparatore.html?v=26" data-view="comparator">Comparatore</a>
+        <a class="nav-item" href="probabili.html?v=26" data-view="lineup">Probabili</a>
+        <a class="nav-item" href="formazione.html?v=26" data-view="formation">Formazione consigliata</a>
+        <a id="nav-admin" class="nav-item" href="admin.html?v=26" data-view="admin" hidden>Pannello Super Admin</a>
       </nav>
     </div>
     <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -49,12 +49,21 @@
     <main class="page container">
       <section id="view-auctions" class="view">
         <div class="section-heading">
-          <div><h2>Aste</h2><p>Sezione indipendente: partecipano solo le società interessate. <strong>Dopo la programmazione, altre società interessate possono aggiungersi fino all’avvio effettivo; nell’istante in cui l’asta viene avviata l’elenco si blocca e nessuna società può più aggiungersi.</strong> Con un solo interesse non si fa l’asta e il giocatore resta in sospeso.</p></div>
+          <div><h2>Aste e acquisti</h2><p>Gli interessi sono già aperti, ma <strong>acquisti e aste partono dal 01/01/2027</strong>. Con <strong>un solo interesse</strong>, la società interessata può acquistare direttamente a <strong>1 credito dopo 10 giorni</strong> dal 01/01/2027 o da quando l’interesse è diventato unico; il SUPER ADMIN può revocare l’acquisto e il countdown riparte. Con <strong>almeno due interessi</strong>, il sistema programma automaticamente l’asta <strong>martedì o giovedì alle 21:00</strong> (una ogni 10 minuti, massimo 12 per sera; mai venerdì, sabato, domenica o lunedì). Se un’asta non viene avviata entro le 23:59 del giorno programmato, viene spostata in <strong>Recupero</strong> nella prima sessione utile. Altre società possono aggiungersi fino all’avvio effettivo; poi l’elenco si blocca.</p></div>
           <div class="section-actions"><button id="auction-refresh-button" class="btn btn-secondary" type="button">Aggiorna</button></div>
         </div>
 
         <article id="auction-admin-card" class="card auction-admin-card" hidden>
-          <div class="card-heading"><h3>Programma una nuova asta</h3><span class="status-pill">Solo SUPER ADMIN</span></div>
+          <div class="card-heading"><h3>Programmazione aste</h3><span class="status-pill">Solo SUPER ADMIN</span></div>
+          <div class="auction-auto-settings">
+            <p id="auction-auto-status" class="form-hint">Programmazione automatica: verifica…</p>
+            <div class="button-row">
+              <button id="auction-auto-toggle" class="btn btn-secondary" type="button">Disattiva programmazione automatica</button>
+            </div>
+            <p class="form-hint">Disattivarla ferma nuove aste automatiche e recuperi automatici, senza annullare le aste già programmate o manuali. Il SUPER ADMIN può sempre programmare, spostare, annullare, avviare e validare manualmente.</p>
+          </div>
+          <hr>
+          <h3>Programma manualmente una nuova asta</h3>
           <form id="auction-schedule-form" class="auction-schedule-form">
             <div>
               <label for="auction-player-select">Giocatore con almeno due interessi</label>
@@ -63,7 +72,7 @@
             </div>
             <div>
               <label for="auction-schedule-at">Data e ora</label>
-              <input id="auction-schedule-at" type="datetime-local" required>
+              <input id="auction-schedule-at" type="datetime-local" min="2027-01-01T00:00" required>
               <p class="form-hint"><strong>Regola partecipanti:</strong> dopo la programmazione, altre società interessate possono aggiungersi fino all’avvio effettivo. All’avvio l’elenco si blocca e nessuna società può più aggiungersi.</p>
             </div>
             <button class="btn btn-primary" type="submit">Programma asta</button>
@@ -72,22 +81,28 @@
 
         <div id="auction-room"></div>
 
+        <section class="auction-section" aria-labelledby="direct-purchase-title">
+          <div class="home-area-heading"><h3 id="direct-purchase-title">Acquisti diretti in attesa</h3><p>Giocatori con un solo interesse: acquisto a 1 credito dopo 10 giorni. Se arriva un secondo interesse prima dell’acquisto, si passa all’asta automatica.</p></div>
+          <div id="direct-purchase-list" class="auction-list"></div>
+          <div id="direct-purchase-empty" class="card empty-state" hidden><h3>Nessun acquisto diretto in attesa</h3><p>Quando un giocatore avrà un solo interesse comparirà qui con data e ora di disponibilità.</p></div>
+        </section>
+
         <section class="auction-section" aria-labelledby="auction-open-title">
-          <div class="home-area-heading"><h3 id="auction-open-title">Aste programmate e in corso</h3><p>Calendario, sala d’attesa, aste sospese e risultati da validare.</p></div>
+          <div class="home-area-heading"><h3 id="auction-open-title">Aste programmate e in corso</h3><p>Calendario automatico/manuale, recuperi, sala d’attesa, aste sospese e risultati da validare.</p></div>
           <div id="auction-open-list" class="auction-list"></div>
-          <div id="auction-open-empty" class="card empty-state" hidden><h3>Nessuna asta programmata</h3><p>Quando il SUPER ADMIN programmerà un’asta comparirà qui.</p><p><strong>Dopo la programmazione, altre società interessate potranno aggiungersi fino all’avvio effettivo; all’avvio l’elenco si bloccherà e nessuna società potrà più aggiungersi.</strong></p></div>
+          <div id="auction-open-empty" class="card empty-state" hidden><h3>Nessuna asta programmata</h3><p>Dal 01/01/2027 i giocatori con almeno due interessi verranno programmati automaticamente martedì/giovedì alle 21:00; il SUPER ADMIN può anche programmarli manualmente.</p><p><strong>Dopo la programmazione, altre società interessate potranno aggiungersi fino all’avvio effettivo; all’avvio l’elenco si bloccherà e nessuna società potrà più aggiungersi.</strong></p></div>
         </section>
 
         <section class="auction-section" aria-labelledby="auction-finished-title">
-          <div class="home-area-heading"><h3 id="auction-finished-title">Aste finite</h3><p>Solo risultati validati dal SUPER ADMIN. La validazione registra il risultato e non modifica crediti o rose.</p></div>
+          <div class="home-area-heading"><h3 id="auction-finished-title">Aste finite e acquisti</h3><p>Aste validate dal SUPER ADMIN e acquisti diretti a 1 credito. I risultati non modificano automaticamente crediti o rose; un acquisto diretto può essere revocato dal SUPER ADMIN.</p></div>
           <div id="auction-finished-list" class="auction-list"></div>
-          <div id="auction-finished-empty" class="card empty-state" hidden><h3>Nessuna asta finita validata</h3><p>I risultati validati compariranno qui.</p></div>
+          <div id="auction-finished-empty" class="card empty-state" hidden><h3>Nessun risultato finito</h3><p>Aste validate e acquisti diretti compariranno qui.</p></div>
         </section>
 
       </section>
     </main>
     <footer class="app-footer">
-      <img class="footer-logo" src="assets/portale-interattivo.svg?v=25" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
+      <img class="footer-logo" src="assets/portale-interattivo.svg?v=26" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
       <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
     </footer>
   </div>
@@ -147,6 +162,6 @@
   <script src="config.js?v=4"></script>
   <script src="supabase.js?v=4"></script>
   <script src="trade-model.js?v=5"></script>
-  <script src="script.js?v=25"></script>
+  <script src="script.js?v=26"></script>
 </body>
 </html>

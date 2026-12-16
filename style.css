@@ -522,3 +522,19 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
   .comparator-scores strong{font-size:2.1rem}
   .comparator-identity{padding:.8rem}
 }
+
+/* Mercato gennaio 2027: acquisto diretto e aste automatiche */
+.market-status{border:1px solid var(--line);border-radius:12px;padding:.75rem .85rem;background:#f8fafc;color:var(--text-2);line-height:1.45}
+.market-status.is-direct{border-color:#bfe6cc;background:#eefaf2}
+.market-status.is-auction{border-color:#c7d7f5;background:#eef4ff}
+.market-status.is-acquired{border-color:#f3c2c6;background:#fff1f2}
+.market-status-actions{margin-top:.65rem}
+.market-status-actions .btn{width:100%}
+.ranking-main .market-status{margin-top:.65rem}
+.direct-purchase-card{border-left-color:var(--it-green)}
+.direct-waiting-card{border-left-color:var(--gold)}
+.auction-auto-settings{border:1px solid var(--line);border-radius:12px;padding:1rem;background:#fbfcfe;margin-bottom:1rem}
+.auction-auto-settings .button-row{margin:.65rem 0}
+@media (max-width:640px){
+  .auction-auto-settings .btn{width:100%}
+}
