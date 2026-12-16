@@ -2182,7 +2182,7 @@ function comparatorIdentityHtml(entry, side) {
       (entry.interestedTeams.length ? " (" + escapeHtml(entry.interestedTeams.join(", ")) + ")" : "") +
       "<br><small>L’interesse è una preferenza non vincolante.</small>"
     : "Valore stimato resto stagione: <strong>" +
-      (entry.estimate ? comparatorFormat(entry.estimate.value, 0) : "—") + "</strong>" +
+      (entry.estimate && entry.estimate.matched ? comparatorFormat(entry.estimate.value, 0) : "—") + "</strong>" +
       (entry.privateIndex
         ? "<br>Indice Probabili privato: <strong>" + entry.privateIndex.index + "</strong> · " +
           escapeHtml(entry.privateIndex.category)
