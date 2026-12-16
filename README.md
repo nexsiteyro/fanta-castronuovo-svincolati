@@ -164,7 +164,8 @@ né offerte. A **5/5 completati** sono bloccati anche i nuovi interessi e le
 partecipazioni ad aste, lato UI e server-side. Dopo il quinto acquisto
 completato gli interessi residui vengono rimossi, le partecipazioni ad aste non
 iniziate vengono chiuse e i giocatori coinvolti vengono ricalcolati: se tornano
-a un solo interesse riparte il countdown diretto di 10 giorni; se restano almeno
+a un solo interesse l’asta non iniziata viene annullata/invisibile e riparte il
+countdown diretto di 10 giorni; se restano almeno
 due interessi l’asta resta/riprogramma coerentemente. Se un posto si libera per
 revoca, non validazione, annullamento o perdita della leadership, gli interessi
 rimossi non vengono ripristinati automaticamente.

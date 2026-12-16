@@ -582,7 +582,6 @@ begin
      where player_id = p_player_id
        and status in ('scheduled','waiting')
        and started_at is null
-       and auto_managed = true
      order by scheduled_at, created_at
      for update
   loop
