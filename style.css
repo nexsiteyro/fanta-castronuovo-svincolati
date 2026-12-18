@@ -590,3 +590,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 .auction-proposal-row label{display:grid;gap:5px;font-weight:700}
 .auction-proposal-row input,.auction-proposal-row select{min-height:42px}
 @media (max-width:640px){.auction-proposal-row>*{flex:1 1 100%}.auction-proposal-row button{width:100%}}
+
+
+/* Fantametric: importazione guidata in Probabili/Formazione */
+.fantametric-card{border-left-color:var(--royal)}
+.fantametric-team{margin:.35rem 0 0;color:var(--text-2)}
+.fantametric-actions{margin-top:.8rem}
+.fantametric-fallback{width:100%;box-sizing:border-box;margin-top:.6rem;font:inherit;line-height:1.45}
+.fantametric-guide{margin-top:1rem;border-top:1px solid var(--line);padding-top:.8rem}
+.fantametric-guide>summary{cursor:pointer;font-weight:800;color:var(--royal-d);padding:.35rem 0}
+.fantametric-guide ol{margin:.7rem 0;padding-left:1.35rem;line-height:1.55;color:var(--text-2)}
+.fantametric-guide li+li{margin-top:.35rem}
+@media(max-width:640px){.fantametric-actions .btn{flex:1 1 100%;width:100%}}

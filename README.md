@@ -24,7 +24,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=32 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=33 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -154,7 +154,7 @@ ripristinati automaticamente.
 
 ### Limite massimo: 5 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=32`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=33`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
 (es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
@@ -487,8 +487,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=32`
-  (coerente con `script.js?v=32`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=33`
+  (coerente con `script.js?v=33`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -577,6 +577,21 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   nuovo file. Tabella `lineup_status` con RLS: lettura solo per la rosa
   propria, SUPER ADMIN vista gestione/editor sincronizzato con la
   squadra selezionata; storage leggero, solo ultimo stato.
+- Fantametric (supporto esterno gratuito in Probabili e Formazione
+  consigliata): le pagine del portale restano principali e private.
+  Fantametric non offre un link già configurato con le rose della lega e,
+  senza account, salva la configurazione nel browser del singolo
+  telefono/computer. Per questo ogni società usa “Copia la mia rosa”
+  (25 nomi completi ordinati P/D/C/A, generati dalla rosa reale del
+  portale; SUPER ADMIN copia la rosa della squadra selezionata), poi
+  “Apri Fantametric ↗” verso `https://fantametric.it/dashboard?tab=roster`
+  in una nuova scheda e incolla il testo nell’importazione
+  copia-incolla massivo seguendo la guida numerata in pagina. Nessun dato
+  viene inviato automaticamente o tramite parametri URL. La
+  configurazione va fatta una volta per telefono/browser, non in
+  navigazione privata, e ripetuta dopo scambi/acquisti importanti o se i
+  dati del browser vengono cancellati. Se Fantametric segnala nomi non
+  riconosciuti, vanno aggiunti manualmente dalla ricerca giocatori.
 - Importazione rose dal Pannello Super Admin con CSV
   `Squadra,Giocatore,Ruolo,Club,Quotazione` e colonna facoltativa
   `CreditiResidui`: sostituzione integrale e atomica tramite RPC

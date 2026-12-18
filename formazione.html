@@ -6,15 +6,15 @@
   <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Formazione consigliata">
   <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Formazione consigliata</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
-  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=32">
-  <link rel="stylesheet" href="style.css?v=32">
+  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=33">
+  <link rel="stylesheet" href="style.css?v=33">
 </head>
 <body data-page="formation">
   <div id="app-view" hidden>
     <header class="app-header site-header">
       <div class="header-inner header-content container">
         <div class="header-brand brand">
-          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=32" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
+          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=33" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
           <div>
             <p class="header-eyebrow">PORTALE INTERATTIVO</p>
             <p class="header-title">FANTA CASTRONUOVO</p>
@@ -33,16 +33,16 @@
     </header>
     <div class="nav-shell">
       <nav class="main-nav container" aria-label="Navigazione principale">
-        <a class="nav-item" href="dashboard.html?v=32" data-view="dashboard">Home</a>
-        <a class="nav-item" href="svincolati.html?v=32" data-view="players">Svincolati</a>
-        <a class="nav-item" href="classifica.html?v=32" data-view="ranking">Classifica interessi</a>
-        <a class="nav-item" href="aste.html?v=32" data-view="auctions">Aste</a>
-        <a class="nav-item" href="acquisti.html?v=32" data-view="purchases">Acquisti</a>
+        <a class="nav-item" href="dashboard.html?v=33" data-view="dashboard">Home</a>
+        <a class="nav-item" href="svincolati.html?v=33" data-view="players">Svincolati</a>
+        <a class="nav-item" href="classifica.html?v=33" data-view="ranking">Classifica interessi</a>
+        <a class="nav-item" href="aste.html?v=33" data-view="auctions">Aste</a>
+        <a class="nav-item" href="acquisti.html?v=33" data-view="purchases">Acquisti</a>
         <a class="nav-item" href="https://app.fantagoat.it/scambi" target="_blank" rel="noopener noreferrer">Valutatore scambi ↗</a>
-        <a class="nav-item" href="comparatore.html?v=32" data-view="comparator">Comparatore</a>
-        <a class="nav-item" href="probabili.html?v=32" data-view="lineup">Probabili</a>
-        <a class="nav-item is-active" href="formazione.html?v=32" data-view="formation" aria-current="page">Formazione consigliata</a>
-        <a id="nav-admin" class="nav-item" href="admin.html?v=32" data-view="admin" hidden>Pannello Super Admin</a>
+        <a class="nav-item" href="comparatore.html?v=33" data-view="comparator">Comparatore</a>
+        <a class="nav-item" href="probabili.html?v=33" data-view="lineup">Probabili</a>
+        <a class="nav-item is-active" href="formazione.html?v=33" data-view="formation" aria-current="page">Formazione consigliata</a>
+        <a id="nav-admin" class="nav-item" href="admin.html?v=33" data-view="admin" hidden>Pannello Super Admin</a>
       </nav>
     </div>
     <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -60,6 +60,35 @@
           <label for="formation-team-select">Vista gestione Super Admin: squadra</label>
           <select id="formation-team-select"></select>
         </div>
+        <article class="card fantametric-card" aria-labelledby="formation-fantametric-title">
+          <div class="card-heading">
+            <div>
+              <h3 id="formation-fantametric-title">Fantametric</h3>
+              <p class="muted">Servizio esterno gratuito per un secondo parere su rosa e formazione. La prima configurazione va fatta <strong>una volta su ogni telefono/browser</strong>: poi Fantametric resta salvato lì. Ripeti l’importazione dopo scambi o acquisti importanti.</p>
+              <p class="fantametric-team">Rosa da copiare: <strong id="formation-fantametric-team">la tua società</strong> · <span id="formation-fantametric-count">25 giocatori</span></p>
+            </div>
+          </div>
+          <div class="button-row fantametric-actions">
+            <button class="btn btn-primary" type="button" data-fantametric-copy="formation">Copia la mia rosa</button>
+            <a class="btn btn-secondary" href="https://fantametric.it/dashboard?tab=roster" target="_blank" rel="noopener noreferrer">Apri Fantametric ↗</a>
+          </div>
+          <p id="formation-fantametric-status" class="form-hint" role="status" aria-live="polite">Nessun dato viene inviato automaticamente: la rosa viene copiata solo quando premi il pulsante.</p>
+          <label id="formation-fantametric-fallback-label" for="formation-fantametric-fallback" hidden>Testo rosa da copiare manualmente</label>
+          <textarea id="formation-fantametric-fallback" class="fantametric-fallback" rows="8" readonly hidden></textarea>
+          <details class="fantametric-guide">
+            <summary>Guida: come configurare Fantametric</summary>
+            <ol>
+              <li>Premi <strong>“Copia la mia rosa”</strong> qui sopra.</li>
+              <li>Premi <strong>“Apri Fantametric ↗”</strong>: si apre in una nuova scheda, senza chiudere il portale.</li>
+              <li>Crea o seleziona una squadra <strong>Classic</strong> e chiamala con il nome della tua società.</li>
+              <li>Scegli l’importazione tramite <strong>copia-incolla massivo</strong> dei giocatori.</li>
+              <li>Incolla il testo copiato e conferma l’importazione.</li>
+              <li>Controlla che risultino <strong>25 giocatori</strong> (3 P, 8 D, 8 C, 6 A). Se Fantametric segnala nomi non riconosciuti, aggiungili manualmente cercandoli uno per uno.</li>
+              <li>Vai alla <strong>Dashboard</strong> di Fantametric per vedere analisi e formazione consigliata.</li>
+            </ol>
+            <p><strong>Importante:</strong> fai la configurazione sullo stesso telefono e browser che userai poi, non in navigazione privata. Senza un account Fantametric, cancellando i dati del browser la configurazione può andare persa e andrà ripetuta.</p>
+          </details>
+        </article>
         <article class="card lineup-best-card">
           <h3>Miglior undici consigliato</h3>
           <p class="muted" id="formation-best-note">Caricamento…</p>
@@ -71,13 +100,13 @@
         <details class="card trade-details">
           <summary>Perché? Dettagli, metodo e fonti</summary>
           <p>Il sistema prova i moduli reali e sceglie prima per <strong>categoria Probabili</strong>, poi per continuità/minuti, rendimento e fantamedia già presente e calendario, evitando gli indisponibili se ci sono alternative. Alternative e rischi sono spiegati a parole. Se la fantamedia non è recente viene mostrata la sua data e il suo peso nella scelta è ridotto; la funzione non resta bloccata in attesa di un nuovo file. Le categorie derivano dall’aggiornamento automatico Probabili Sky Sport-first (fallback affidabile dichiarato se Sky non ha ancora pubblicato), da recency/gerarchie recenti e da eventuali correzioni manuali SUPER ADMIN con scadenza. Se il portiere scelto è Panchina/Dati insufficienti, viene mostrato solo come migliore alternativa disponibile con rischio esplicito. <span id="formation-updated"></span></p>
-          <p><a href="probabili.html?v=32">Vedi categoria e motivo di ogni giocatore nei Probabili</a></p>
+          <p><a href="probabili.html?v=33">Vedi categoria e motivo di ogni giocatore nei Probabili</a></p>
         </details>
       </section>
     </main>
 
     <footer class="app-footer">
-      <img class="footer-logo" src="assets/portale-interattivo.svg?v=32" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
+      <img class="footer-logo" src="assets/portale-interattivo.svg?v=33" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
       <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
     </footer>
   </div>
@@ -92,6 +121,6 @@
   <script src="config.js?v=4"></script>
   <script src="supabase.js?v=4"></script>
   <script src="trade-model.js?v=7"></script>
-  <script src="script.js?v=32"></script>
+  <script src="script.js?v=33"></script>
 </body>
 </html>
