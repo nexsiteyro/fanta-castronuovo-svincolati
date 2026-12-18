@@ -6,15 +6,15 @@
   <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Analisi avanzata squadra">
   <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Analisi avanzata squadra</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
-  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=34">
-  <link rel="stylesheet" href="style.css?v=34">
+  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=35">
+  <link rel="stylesheet" href="style.css?v=35">
 </head>
 <body data-page="analysis">
   <div id="app-view" hidden>
     <header class="app-header site-header">
       <div class="header-inner header-content container">
         <div class="header-brand brand">
-          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=34" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
+          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=35" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
           <div>
             <p class="header-eyebrow">PORTALE INTERATTIVO</p>
             <p class="header-title">FANTA CASTRONUOVO</p>
@@ -33,15 +33,15 @@
     </header>
     <div class="nav-shell">
       <nav class="main-nav container" aria-label="Navigazione principale">
-        <a class="nav-item" href="dashboard.html?v=34" data-view="dashboard">Home</a>
-        <a class="nav-item" href="svincolati.html?v=34" data-view="players">Svincolati</a>
-        <a class="nav-item" href="classifica.html?v=34" data-view="ranking">Classifica interessi</a>
-        <a class="nav-item" href="aste.html?v=34" data-view="auctions">Aste</a>
-        <a class="nav-item" href="acquisti.html?v=34" data-view="purchases">Acquisti</a>
+        <a class="nav-item" href="dashboard.html?v=35" data-view="dashboard">Home</a>
+        <a class="nav-item" href="svincolati.html?v=35" data-view="players">Svincolati</a>
+        <a class="nav-item" href="classifica.html?v=35" data-view="ranking">Classifica interessi</a>
+        <a class="nav-item" href="aste.html?v=35" data-view="auctions">Aste</a>
+        <a class="nav-item" href="acquisti.html?v=35" data-view="purchases">Acquisti</a>
         <a class="nav-item" href="https://app.fantagoat.it/scambi" target="_blank" rel="noopener noreferrer">Valutatore scambi ↗</a>
-        <a class="nav-item" href="comparatore.html?v=34" data-view="comparator">Comparatore</a>
-        <a class="nav-item is-active" href="analisi-squadra.html?v=34" data-view="analysis" aria-current="page">Analisi avanzata squadra</a>
-        <a id="nav-admin" class="nav-item" href="admin.html?v=34" data-view="admin" hidden>Pannello Super Admin</a>
+        <a class="nav-item" href="comparatore.html?v=35" data-view="comparator">Comparatore</a>
+        <a class="nav-item is-active" href="analisi-squadra.html?v=35" data-view="analysis" aria-current="page">Analisi avanzata squadra</a>
+        <a id="nav-admin" class="nav-item" href="admin.html?v=35" data-view="admin" hidden>Pannello Super Admin</a>
       </nav>
     </div>
     <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -63,29 +63,70 @@
             <div>
               <h3 id="analysis-fantametric-title">Configura la tua rosa su Fantametric</h3>
               <p class="muted">La prima configurazione va fatta <strong>una volta su ogni telefono/browser</strong>: poi Fantametric resta salvato lì. Ripeti l’importazione dopo scambi o acquisti importanti.</p>
-              <p class="fantametric-team">Rosa da copiare: <strong id="analysis-fantametric-team">la tua società</strong> · <span id="analysis-fantametric-count">25 giocatori</span></p>
+              <p class="fantametric-team">File da importare: <strong id="analysis-fantametric-team">la tua società</strong> · <span id="analysis-fantametric-count">25 giocatori</span></p>
             </div>
           </div>
           <div class="button-row fantametric-actions">
-            <button class="btn btn-primary" type="button" data-fantametric-copy="analysis">Copia la mia rosa</button>
+            <button class="btn btn-primary" type="button" data-fantametric-download="analysis">↓ Scarica file della mia rosa</button>
+            <button class="btn btn-secondary" type="button" data-fantametric-league-download="analysis">↓ Scarica file completo rose lega</button>
             <a class="btn btn-secondary" href="https://fantametric.it/dashboard?tab=roster" target="_blank" rel="noopener noreferrer">Apri Fantametric ↗</a>
           </div>
-          <p id="analysis-fantametric-status" class="form-hint" role="status" aria-live="polite">Nessun dato viene inviato automaticamente: la rosa viene copiata solo quando premi il pulsante.</p>
-          <label id="analysis-fantametric-fallback-label" for="analysis-fantametric-fallback" hidden>Testo rosa da copiare manualmente</label>
-          <textarea id="analysis-fantametric-fallback" class="fantametric-fallback" rows="8" readonly hidden></textarea>
+          <p id="analysis-fantametric-status" class="form-hint" role="status" aria-live="polite">Nessun dato viene inviato automaticamente: il file Excel viene creato sul tuo dispositivo solo quando premi il pulsante.</p>
           <details class="fantametric-guide" open>
-            <summary>Guida: come configurare Fantametric</summary>
+            <summary>Guida dettagliata: come importare il file in Fantametric</summary>
+            <p>La prima volta servono pochi minuti. Segui i passaggi nell’ordine, usando lo stesso telefono e lo stesso browser che userai anche dopo.</p>
             <ol>
-              <li>Premi <strong>“Copia la mia rosa”</strong> qui sopra.</li>
-              <li>Premi <strong>“Apri Fantametric ↗”</strong>: si apre in una nuova scheda, senza chiudere il portale.</li>
-              <li>Crea o seleziona una squadra <strong>Classic</strong> e chiamala con il nome della tua società.</li>
-              <li>Scegli l’importazione tramite <strong>copia-incolla massivo</strong> dei giocatori.</li>
-              <li>Incolla il testo copiato e conferma l’importazione.</li>
-              <li>Controlla che risultino <strong>25 giocatori</strong> (3 P, 8 D, 8 C, 6 A). Se Fantametric segnala nomi non riconosciuti, aggiungili manualmente cercandoli uno per uno.</li>
-              <li>Vai alla <strong>Dashboard</strong> di Fantametric per vedere analisi completa della squadra e formazione consigliata.</li>
+              <li><strong>Scarica il file dal portale.</strong> Premi <strong>“↓ Scarica file della mia rosa”</strong> qui sopra. Il telefono scaricherà un file Excel con i 25 giocatori della tua società. Ricorda dove viene salvato: di solito nella cartella <strong>Download</strong> o nell’app <strong>File</strong>.</li>
+              <li><strong>Apri Fantametric.</strong> Premi <strong>“Apri Fantametric ↗”</strong>: si aprirà in una nuova scheda, senza chiudere il portale. Se il telefono chiede quale browser usare, scegli quello che usi normalmente.</li>
+              <li><strong>Crea la squadra.</strong> Se è la prima volta, crea una nuova squadra e scegli la modalità <strong>Classic</strong>. Come nome scrivi esattamente il nome della tua società, così la riconosci subito. Se la squadra esiste già, selezionala invece di crearne un’altra.</li>
+              <li><strong>Scegli l’importazione da file.</strong> Nella pagina della rosa cerca <strong>Importa Excel</strong> o l’importazione rosa da file e premi quel pulsante.</li>
+              <li><strong>Seleziona il file scaricato.</strong> Quando il telefono chiede di scegliere un documento, vai in <strong>Download/File</strong> e seleziona il file Excel della tua società appena scaricato dal portale. Non selezionare il file completo delle 8 rose: quello è solo l’archivio della lega.</li>
+              <li><strong>Conferma e attendi.</strong> Conferma l’importazione e aspetta che Fantametric finisca di riconoscere i giocatori. Non chiudere la pagina mentre sta caricando.</li>
+              <li><strong>Controlla la rosa.</strong> Devono risultare <strong>25 giocatori</strong>: <strong>3 portieri (P), 8 difensori (D), 8 centrocampisti (C) e 6 attaccanti (A)</strong>. Controlla anche che i nomi siano quelli della tua società.</li>
+              <li><strong>Se un nome non viene riconosciuto:</strong> non ricominciare da zero. Cerca quel giocatore manualmente nella ricerca Fantametric, selezionalo e aggiungilo alla rosa. Alla fine ricontrolla sempre totale 25 e ripartizione 3P/8D/8C/6A.</li>
+              <li><strong>Vai alla Dashboard.</strong> Quando la rosa è completa, apri la <strong>Dashboard</strong> di Fantametric: lì trovi analisi della squadra, formazione consigliata, alternative in panchina e valutazioni dei giocatori.</li>
             </ol>
+            <p><strong>Configurazione una volta sola:</strong> la procedura va fatta una volta su ogni telefono/browser. Dalle volte successive, aprendo Fantametric dallo stesso telefono e browser, la squadra resterà già configurata.</p>
+            <p><strong>Quando reimportare:</strong> dopo scambi, acquisti o cambiamenti importanti della rosa, torna qui, scarica di nuovo il file aggiornato e ripetine l’importazione in Fantametric. Prima di confermare, controlla che non restino giocatori ceduti o duplicati.</p>
+            <p><strong>Quale file importare:</strong> in Fantametric importa sempre il file della <strong>singola società</strong>. Il “file completo rose lega” contiene 8 fogli, uno per società, ed è solo un archivio completo: non importarlo in una sola squadra Fantametric.</p>
             <p><strong>Importante:</strong> fai la configurazione sullo stesso telefono e browser che userai poi, non in navigazione privata. Senza un account Fantametric, cancellando i dati del browser la configurazione può andare persa e andrà ripetuta.</p>
           </details>
+        </article>
+        <article class="card">
+          <h3>Perché usare Fantametric</h3>
+          <p class="muted">Fantametric è un servizio esterno gratuito che abbiamo collegato al portale per analizzare la rosa importata. Le valutazioni, gli indici e le probabilità che vedrai lì sono strumenti di Fantametric, non dati calcolati dal nostro portale.</p>
+          <details class="fantametric-guide" open>
+            <summary>Formazione e gestione della rosa</summary>
+            <ul>
+              <li><strong>Formazione ottimale:</strong> confronta i moduli validi e propone l’undici con la valutazione complessiva migliore per la giornata.</li>
+              <li><strong>Modulo migliore e alternative:</strong> aiuta a capire se conviene cambiare sistema di gioco e quali giocatori tenere pronti come prime alternative.</li>
+              <li><strong>Ordine panchina:</strong> mette in sequenza le riserve, utile per decidere chi far entrare per primo in caso di assenze o voti mancanti.</li>
+              <li><strong>Capitano:</strong> segnala i profili più adatti a guidare la squadra secondo le sue valutazioni.</li>
+              <li><strong>Forzature ed esclusioni:</strong> puoi favorire un titolare o escludere un giocatore e far ricalcolare la formazione, per confrontare le tue scelte con il consiglio automatico.</li>
+            </ul>
+          </details>
+          <details class="fantametric-guide">
+            <summary>Valutazioni dei giocatori</summary>
+            <ul>
+              <li><strong>Fantaindex 1–9:</strong> indice di schierabilità di Fantametric che riassume in un unico voto quanto un giocatore sembra consigliabile per la giornata.</li>
+              <li><strong>Dati attesi:</strong> usa indicatori come xG, xA e xGC per stimare pericolosità offensiva, occasioni create e rischio difensivo.</li>
+              <li><strong>Forma recente:</strong> considera rendimento e fantamedie recenti, non solo il nome del giocatore.</li>
+              <li><strong>Avversario e calendario:</strong> pesa difficoltà della partita e prossimi impegni, così un buon giocatore con un turno molto ostico può scendere nelle preferenze.</li>
+              <li><strong>Titolarità:</strong> mostra probabilità e segnali sul possibile impiego dal primo minuto, utili soprattutto nei ballottaggi.</li>
+              <li><strong>Rigoristi:</strong> evidenzia chi può calciare i rigori, un vantaggio importante nelle scelte tra giocatori simili.</li>
+            </ul>
+          </details>
+          <details class="fantametric-guide">
+            <summary>Disponibilità, listone e strumenti extra</summary>
+            <ul>
+              <li><strong>Infermeria:</strong> raccoglie infortunati, squalificati e rientri stimati, per evitare di schierare giocatori non disponibili.</li>
+              <li><strong>Listone/Ranking:</strong> elenca i giocatori con filtri per ruolo e squadra, ricerca e statistiche come quotazione, media voto, fantamedia, presenze, gol e assist.</li>
+              <li><strong>Schede giocatore:</strong> aprendo un nome puoi vedere valutazione, consiglio tattico, disponibilità, probabilità di titolarità e possibilità di bonus secondo Fantametric.</li>
+              <li><strong>Abbinamenti:</strong> la sezione portieri aiuta a valutare calendario, difficoltà degli avversari e coppie di portieri o attaccanti da alternare.</li>
+              <li><strong>Consigli e guide:</strong> trovi indicazioni generali su ballottaggi, gestione della rosa e scelte di mercato.</li>
+            </ul>
+          </details>
+          <p><strong>Da ricordare:</strong> Fantametric resta un sito esterno, gratuito nelle funzioni osservate, senza integrazione automatica con il nostro portale. La rosa va importata con il file qui sopra e aggiornata manualmente dopo scambi o acquisti importanti.</p>
         </article>
         <article class="card">
           <h3>Strumenti Fantametric</h3>
@@ -100,7 +141,7 @@
     </main>
 
     <footer class="app-footer">
-      <img class="footer-logo" src="assets/portale-interattivo.svg?v=34" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
+      <img class="footer-logo" src="assets/portale-interattivo.svg?v=35" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
       <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
     </footer>
   </div>
@@ -115,6 +156,6 @@
   <script src="config.js?v=4"></script>
   <script src="supabase.js?v=4"></script>
   <script src="trade-model.js?v=7"></script>
-  <script src="script.js?v=34"></script>
+  <script src="script.js?v=35"></script>
 </body>
 </html>

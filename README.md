@@ -23,7 +23,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=34 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=35 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -154,7 +154,7 @@ ripristinati automaticamente.
 
 ### Limite massimo: 5 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=34`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=35`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
 (es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
@@ -487,8 +487,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=34`
-  (coerente con `script.js?v=34`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=35`
+  (coerente con `script.js?v=35`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -546,21 +546,30 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   non qualità. Categoria di stato titolarità solo per la propria rosa o SUPER ADMIN,
   mai per le rose altrui e mai nel verdetto. Nessun iframe/scraping:
   il Comparatore originale Fantacalcio.it è solo linkato.
-- Analisi avanzata squadra (`analisi-squadra.html?v=34`): unica sezione che
+- Analisi avanzata squadra (`analisi-squadra.html?v=35`): unica sezione che
   sostituisce le precedenti pagine interne Probabili e Formazione
   consigliata, ora rimossi dall’interfaccia; i vecchi URL
   `probabili.html` e `formazione.html` reindirizzano alla nuova pagina.
-  Contiene solo l’importazione guidata Fantametric: “Copia la mia rosa”
-  (25 nomi completi ordinati P/D/C/A generati dalla rosa reale; una
-  società copia solo la propria, SUPER ADMIN copia la rosa selezionata),
-  “Apri Fantametric ↗” verso `https://fantametric.it/dashboard?tab=roster`
-  in una nuova scheda, guida numerata, collegamenti Dashboard/Listone/
-  Infermeria e avvisi su configurazione una volta per telefono/browser,
-  navigazione privata, cancellazione dati browser e reimportazione dopo
-  scambi/acquisti importanti. Nessun dato viene inviato automaticamente
-  o tramite parametri URL. Dati backend/fattori/stato titolarità restano
-  preservati perché servono al Comparatore e agli aggiornamenti, ma non
-  sono più mostrati come Probabili/Formazione consigliata.
+  Contiene solo l’importazione guidata Fantametric tramite file Excel
+  generato dinamicamente nel browser dai dati reali del portale:
+  “Scarica file della mia rosa” crea un vero `.xlsx` con un foglio,
+  colonne `Nome`/`Ruolo`, 25 nomi completi ordinati P/D/C/A (una società
+  scarica solo la propria rosa, SUPER ADMIN scarica la rosa selezionata);
+  “Scarica file completo rose lega” crea `rose-lega-fanta-castronuovo.xlsx`
+  con 8 fogli, uno per società e 200 giocatori, come archivio completo.
+  Fantametric importa una rosa per squadra, quindi nella guida è indicato
+  di importare il file della singola società e non il file completo in una
+  sola squadra. “Apri Fantametric ↗” verso
+  `https://fantametric.it/dashboard?tab=roster` in una nuova scheda, guida
+  numerata dettagliata per telefono, sezione “Perché usare Fantametric”
+  con funzioni osservate del servizio esterno, collegamenti
+  Dashboard/Listone/Infermeria e avvisi su
+  configurazione una volta per telefono/browser, navigazione privata,
+  cancellazione dati browser e reimportazione dopo scambi/acquisti
+  importanti. Nessun dato viene inviato automaticamente o tramite
+  parametri URL. Dati backend/fattori/stato titolarità restano preservati
+  perché servono al Comparatore e agli aggiornamenti, ma non sono più
+  mostrati come Probabili/Formazione consigliata.
 - Importazione rose dal Pannello Super Admin con CSV
   `Squadra,Giocatore,Ruolo,Club,Quotazione` e colonna facoltativa
   `CreditiResidui`: sostituzione integrale e atomica tramite RPC

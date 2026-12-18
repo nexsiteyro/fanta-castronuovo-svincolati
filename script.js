@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=34: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=35: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=34";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=34", ranking: "classifica.html?v=34", auctions: "aste.html?v=34", purchases: "acquisti.html?v=34", comparator: "comparatore.html?v=34", analysis: "analisi-squadra.html?v=34", admin: "admin.html?v=34" };
+const HOME_URL = "dashboard.html?v=35";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=35", ranking: "classifica.html?v=35", auctions: "aste.html?v=35", purchases: "acquisti.html?v=35", comparator: "comparatore.html?v=35", analysis: "analisi-squadra.html?v=35", admin: "admin.html?v=35" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -525,7 +525,7 @@ function renderPurchaseLimitBanner() {
       '<div class="purchase-limit-banner is-info"><strong>Limite acquisti: massimo ' +
       limit + ' per società.</strong> A ' + limit + '/' + limit +
       ' completati una società non può più manifestare interessi, partecipare ad aste o acquistare. ' +
-      '<a href="acquisti.html?v=34">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=35">Vai ad Acquisti</a></div>';
     return;
   }
   const counts = myPurchaseCounts();
@@ -537,23 +537,23 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=34">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=35">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=34">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=35">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=34">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=35">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = '<div class="purchase-limit-banner is-info">' +
       '<strong>' + escapeHtml(purchaseCountsText(counts)) + '.</strong> ' +
       'Massimo ' + counts.limit + ' acquisti completati per società. ' +
-      '<a href="acquisti.html?v=34">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=35">Vai ad Acquisti</a></div>';
   }
 }
 function renderHeader() {
@@ -1046,7 +1046,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=34");
+  window.location.replace("index.html?v=35");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -3223,8 +3223,8 @@ function lineupTeamIdForPage(prefix) {
   if (teams.some((team) => team.id === current)) select.value = current;
   return select.value || (teams[0] && teams[0].id) || teamId;
 }
-/* ---------- Fantametric: importazione guidata, nessun invio automatico ---------- */
-function fantametricRosterText(roster, factors) {
+/* ---------- Fantametric: file Excel rosa, nessun invio automatico ---------- */
+function fantametricRosterRows(roster, factors) {
   const order = { P: 0, D: 1, C: 2, A: 3 };
   const factorByKey = new Map((factors || []).map((f) => [f.player_key, f]));
   const keyFor = (name) => String(name || "").replace(/ø/gi, "o").replace(/ð/gi, "d")
@@ -3235,10 +3235,109 @@ function fantametricRosterText(roster, factors) {
       String(a.name).localeCompare(String(b.name), "it"))
     .map((player) => {
       const factor = factorByKey.get(keyFor(player.name));
-      return String((factor && factor.matched_name) || player.name || "").trim();
+      return [String((factor && factor.matched_name) || player.name || "").trim(), player.role];
     })
-    .filter(Boolean)
-    .join("\n");
+    .filter((row) => row[0] && row[1]);
+}
+function fantametricXmlEscape(value) {
+  return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+function fantametricSheetName(name, fallback) {
+  const clean = String(name || fallback || "Rosa").replace(/[\\/?*\[\]:]/g, " ").replace(/\s+/g, " ").trim();
+  return (clean || "Rosa").slice(0, 31);
+}
+function fantametricSheetXml(rows) {
+  const cell = (value, row, col) => {
+    const ref = String.fromCharCode(64 + col) + row;
+    return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' +
+      fantametricXmlEscape(value) + "</t></is></c>";
+  };
+  const body = rows.map((row, index) => '<row r="' + (index + 1) + '">' +
+    row.map((value, col) => cell(value, index + 1, col + 1)).join("") + "</row>").join("");
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<cols><col min="1" max="1" width="34" customWidth="1"/><col min="2" max="2" width="12" customWidth="1"/></cols>' +
+    "<sheetData>" + body + "</sheetData></worksheet>";
+}
+function fantametricCrc32(bytes) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i];
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function fantametricZipBlob(files) {
+  const encoder = new TextEncoder();
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  const push = (bytes) => { chunks.push(bytes); offset += bytes.length; };
+  const u16 = (value) => new Uint8Array([value & 255, (value >>> 8) & 255]);
+  const u32 = (value) => new Uint8Array([value & 255, (value >>> 8) & 255,
+    (value >>> 16) & 255, (value >>> 24) & 255]);
+  files.forEach((file) => {
+    const name = encoder.encode(file.name);
+    const data = encoder.encode(file.content);
+    const crc = fantametricCrc32(data);
+    const localOffset = offset;
+    push(u32(0x04034b50)); push(u16(20)); push(u16(0x0800)); push(u16(0));
+    push(u16(0)); push(u16(0)); push(u32(crc)); push(u32(data.length)); push(u32(data.length));
+    push(u16(name.length)); push(u16(0)); push(name); push(data);
+    central.push({ name, crc, size: data.length, localOffset });
+  });
+  const centralStart = offset;
+  central.forEach((file) => {
+    push(u32(0x02014b50)); push(u16(20)); push(u16(20)); push(u16(0x0800)); push(u16(0));
+    push(u16(0)); push(u16(0)); push(u32(file.crc)); push(u32(file.size)); push(u32(file.size));
+    push(u16(file.name.length)); push(u16(0)); push(u16(0)); push(u16(0)); push(u16(0));
+    push(u32(0)); push(u32(file.localOffset)); push(file.name);
+  });
+  const centralSize = offset - centralStart;
+  push(u32(0x06054b50)); push(u16(0)); push(u16(0)); push(u16(central.length));
+  push(u16(central.length)); push(u32(centralSize)); push(u32(centralStart)); push(u16(0));
+  return new Blob(chunks, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function fantametricWorkbookBlob(sheets) {
+  const safeSheets = sheets.map((sheet, index) => ({
+    name: fantametricSheetName(sheet.name, "Rosa " + (index + 1)),
+    rows: sheet.rows
+  }));
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    safeSheets.map((_, index) => '<Override PartName="/xl/worksheets/sheet' + (index + 1) +
+      '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("") + "</Types>";
+  const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+    safeSheets.map((sheet, index) => '<sheet name="' + fantametricXmlEscape(sheet.name) +
+      '" sheetId="' + (index + 1) + '" r:id="rId' + (index + 1) + '"/>').join("") + "</sheets></workbook>";
+  const workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    safeSheets.map((_, index) => '<Relationship Id="rId' + (index + 1) +
+      '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' +
+      (index + 1) + '.xml"/>').join("") + "</Relationships>";
+  return fantametricZipBlob([
+    { name: "[Content_Types].xml", content: contentTypes },
+    { name: "_rels/.rels", content: rootRels },
+    { name: "xl/workbook.xml", content: workbook },
+    { name: "xl/_rels/workbook.xml.rels", content: workbookRels },
+    ...safeSheets.map((sheet, index) => ({
+      name: "xl/worksheets/sheet" + (index + 1) + ".xml",
+      content: fantametricSheetXml(sheet.rows)
+    }))
+  ]);
+}
+function fantametricFileSlug(value) {
+  return String(value || "societa").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "societa";
 }
 function fantametricTeamId(prefix) {
   if (!state.profile) return "";
@@ -3251,10 +3350,9 @@ function fantametricTeamId(prefix) {
 function renderFantametricCard(prefix, teamId) {
   const teamEl = $("#" + prefix + "-fantametric-team");
   const countEl = $("#" + prefix + "-fantametric-count");
-  const button = $('[data-fantametric-copy="' + prefix + '"]');
+  const button = $('[data-fantametric-download="' + prefix + '"]');
+  const leagueButton = $('[data-fantametric-league-download="' + prefix + '"]');
   const status = $("#" + prefix + "-fantametric-status");
-  const fallback = $("#" + prefix + "-fantametric-fallback");
-  const fallbackLabel = $("#" + prefix + "-fantametric-fallback-label");
   if (!teamEl || !countEl || !button || !status) return;
   const roster = rosterForTeam(teamId);
   const previousTeamId = button.dataset.teamId || "";
@@ -3262,69 +3360,69 @@ function renderFantametricCard(prefix, teamId) {
   teamEl.textContent = teamId ? teamNameById(teamId) : "la tua società";
   countEl.textContent = roster.length + (roster.length === 1 ? " giocatore" : " giocatori");
   button.disabled = roster.length !== 25;
-  button.textContent = isSuperAdmin() ? "Copia rosa selezionata" : "Copia la mia rosa";
-  if (previousTeamId && previousTeamId !== teamId) {
-    if (fallback) { fallback.value = ""; fallback.hidden = true; }
-    if (fallbackLabel) fallbackLabel.hidden = true;
+  button.textContent = isSuperAdmin() ? "↓ Scarica file rosa selezionata" : "↓ Scarica file della mia rosa";
+  if (leagueButton) {
+    const teams = tradeTeams().filter((team) => rosterForTeam(team.id).length === 25);
+    leagueButton.disabled = teams.length !== 8;
   }
   if (roster.length !== 25) {
     status.textContent = "Rosa non completa nel portale (" + roster.length +
-      "/25): la copia per Fantametric sarà disponibile quando la rosa sarà completa.";
+      "/25): il file per Fantametric sarà disponibile quando la rosa sarà completa.";
   } else if (!previousTeamId || previousTeamId !== teamId) {
-    status.textContent = "Nessun dato viene inviato automaticamente: la rosa viene copiata solo quando premi il pulsante.";
+    status.textContent = "Nessun dato viene inviato automaticamente: il file Excel viene creato sul tuo dispositivo solo quando premi il pulsante.";
   }
 }
-async function copyFantametricRoster(prefix) {
+function downloadFantametricWorkbook(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function downloadFantametricRoster(prefix) {
   const teamId = fantametricTeamId(prefix);
   const roster = rosterForTeam(teamId);
   const status = $("#" + prefix + "-fantametric-status");
-  const fallback = $("#" + prefix + "-fantametric-fallback");
-  const fallbackLabel = $("#" + prefix + "-fantametric-fallback-label");
-  if (!teamId || roster.length !== 25) {
-    if (status) status.textContent = "Rosa non completa: servono 25 giocatori prima di copiarla per Fantametric.";
-    toast("Rosa non completa: copia Fantametric non disponibile.", "error");
+  const rows = fantametricRosterRows(roster, state.tradeFactors);
+  if (!teamId || roster.length !== 25 || rows.length !== 25) {
+    if (status) status.textContent = "Rosa non completa: servono 25 giocatori prima di creare il file per Fantametric.";
+    toast("Rosa non completa: file Fantametric non disponibile.", "error");
     return;
   }
-  const text = fantametricRosterText(roster, state.tradeFactors);
-  const lines = text.split("\n").filter(Boolean);
-  if (lines.length !== 25) {
-    if (status) status.textContent = "Non riesco a preparare tutti i 25 nomi: controlla la rosa nel portale e riprova.";
-    toast("Preparazione rosa Fantametric non riuscita.", "error");
-    return;
-  }
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-    } else {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      const copied = document.execCommand("copy");
-      area.remove();
-      if (!copied) throw new Error("copy failed");
-    }
-    if (fallback) { fallback.value = ""; fallback.hidden = true; }
-    if (fallbackLabel) fallbackLabel.hidden = true;
-    if (status) status.textContent = "Rosa di " + teamNameById(teamId) +
-      " copiata: 25 giocatori. Ora premi “Apri Fantametric ↗” e incollala nell’importazione copia-incolla massivo.";
-    toast("Rosa copiata per Fantametric: 25 giocatori.", "success");
-  } catch (_) {
-    if (fallback) {
-      fallback.value = text;
-      fallback.hidden = false;
-      fallback.focus();
-      fallback.select();
-    }
-    if (fallbackLabel) fallbackLabel.hidden = false;
-    if (status) status.textContent = "Copia automatica bloccata dal browser: seleziona il testo qui sotto, copialo manualmente e poi apri Fantametric.";
-    toast("Copia automatica bloccata: usa il testo selezionabile qui sotto.", "error");
-  }
+  const teamName = teamNameById(teamId);
+  const blob = fantametricWorkbookBlob([{ name: teamName, rows: [["Nome", "Ruolo"], ...rows] }]);
+  const filename = "rosa-" + fantametricFileSlug(teamName) + "-fantametric.xlsx";
+  downloadFantametricWorkbook(blob, filename);
+  if (status) status.textContent = "File " + filename + " scaricato: contiene solo la rosa di " + teamName +
+    " (25 giocatori). Ora premi “Apri Fantametric ↗” e importalo nella tua squadra Classic.";
+  toast("File rosa Fantametric scaricato: 25 giocatori.", "success");
 }
-window.FantaFantametric = { rosterText: fantametricRosterText };
-
+function downloadFantametricLeague(prefix) {
+  const status = $("#" + prefix + "-fantametric-status");
+  const teams = tradeTeams().filter((team) => rosterForTeam(team.id).length === 25);
+  if (teams.length !== 8) {
+    if (status) status.textContent = "File completo non disponibile: servono le 8 rose complete da 25 giocatori.";
+    toast("File completo rose lega non disponibile.", "error");
+    return;
+  }
+  const sheets = teams.map((team) => ({
+    name: team.team_name,
+    rows: [["Nome", "Ruolo"], ...fantametricRosterRows(rosterForTeam(team.id), state.tradeFactors)]
+  }));
+  if (sheets.some((sheet) => sheet.rows.length !== 26)) {
+    if (status) status.textContent = "Non riesco a preparare tutte le rose: controlla i dati nel portale e riprova.";
+    toast("Preparazione file completo non riuscita.", "error");
+    return;
+  }
+  downloadFantametricWorkbook(fantametricWorkbookBlob(sheets), "rose-lega-fanta-castronuovo.xlsx");
+  if (status) status.textContent = "File completo scaricato: 8 fogli, uno per società, 200 giocatori. " +
+    "Per configurare Fantametric importa però il file della singola società, non il file completo in una sola squadra.";
+  toast("File completo rose lega scaricato: 8 squadre.", "success");
+}
+window.FantaFantametric = { rosterRows: fantametricRosterRows, workbookBlob: fantametricWorkbookBlob };
 function renderAnalisiSquadra() {
   if (!$("#view-analysis") || !state.profile) return;
   const teamId = lineupTeamIdForPage("analysis");
@@ -4568,7 +4666,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=34&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=35&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -5286,7 +5384,8 @@ function bindEvents() {
   });
   on("#comparator-copy-button", "click", copyComparatorSummary);
   on("#analysis-team-select", "change", renderAnalisiSquadra);
-  $$("[data-fantametric-copy]").forEach((button) => button.addEventListener("click", () => copyFantametricRoster(button.dataset.fantametricCopy)));
+  $$("[data-fantametric-download]").forEach((button) => button.addEventListener("click", () => downloadFantametricRoster(button.dataset.fantametricDownload)));
+  $$("[data-fantametric-league-download]").forEach((button) => button.addEventListener("click", () => downloadFantametricLeague(button.dataset.fantametricLeagueDownload)));
   on("#trade-team-a", "change", handleTradeTeamChange);
   on("#trade-team-b", "change", handleTradeTeamChange);
   on("#trade-candidates", "click", (event) => {
@@ -5370,7 +5469,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=34");
+      window.location.replace("index.html?v=35");
     }
   } catch (error) {
     console.warn(error);
@@ -5380,7 +5479,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=34"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=35"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");
