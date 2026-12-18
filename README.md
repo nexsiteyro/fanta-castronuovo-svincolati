@@ -1,7 +1,7 @@
 # PORTALE INTERATTIVO FANTA CASTRONUOVO
 
 Portale privato delle squadre FANTA CASTRONUOVO: Home organizzata per aree,
-mercato svincolati, aste indipendenti, sezione Acquisti con limite massimo per società, valutatore scambi, Comparatore rosa/svincolati, Probabili per singolo giocatore e
+mercato svincolati, aste indipendenti, sezione Acquisti con limite massimo per società, link esterno al valutatore scambi FantaGOAT, Comparatore rosa/svincolati, Probabili per singolo giocatore e
 Formazione consigliata privata. URL e repository restano invariati.
 Manifestare interesse **non** significa acquistare o assegnarsi un giocatore.
 Gli interessi possono essere espressi prima dell’apertura acquisti; acquisti
@@ -24,13 +24,13 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=31 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=32 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
 ├── aste.html             (aste automatiche/manuali programmate e in corso)
 ├── acquisti.html         (contatore max 5, riservati, diretti e completati)
-├── scambi.html           (valutatore scambi tra rose)
+├── scambi.html           (redirect al valutatore esterno FantaGOAT)
 ├── comparatore.html      (confronto testa a testa rosa/svincolati)
 ├── probabili.html        (categorie private per giocatore, senza indice)
 ├── formazione.html       (miglior undici privato)
@@ -154,7 +154,7 @@ ripristinati automaticamente.
 
 ### Limite massimo: 5 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=31`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=32`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
 (es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
@@ -330,7 +330,7 @@ In Supabase → SQL Editor:
 1. Esegui tutto `supabase/schema.sql`.
 2. Esegui tutto `supabase/policies.sql`.
 3. Esegui tutto `supabase/rose-scambi.sql` (tabelle `roster_players` e
-   `team_credits` per il Valutatore scambi, con RLS: lettura per le
+   `team_credits` storici della lega, con RLS: lettura per le
    squadre attive, scrittura solo Super Admin, e RPC atomica
    `import_rosters`).
 4. Esegui `supabase/probabili.sql` e poi `supabase/probabili-categorie.sql` (categorie private senza indice numerico; correzioni manuali con motivo/scadenza).
@@ -487,15 +487,15 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=31`
-  (coerente con `script.js?v=31`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=32`
+  (coerente con `script.js?v=32`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
   caricati correttamente (rosso “Sistema non disponibile” in caso di errore),
   stato reale mercato, svincolati disponibili, miei/totale interessi e data
   aggiornamento fattori; card Mercato (Svincolati, Classifica interessi,
-  Scarica immagine interessi) e Strumenti squadra (Valutatore scambi,
+  Scarica immagine interessi) e Strumenti squadra (Valutatore scambi esterno FantaGOAT,
   Comparatore, Probabili, Formazione consigliata). Registro accessi/azioni e attività
   recenti sono visibili solo al Super Admin.
 - Elenco svincolati con ricerca, filtri Tutti/P/D/C/A, ordinamento per
@@ -518,76 +518,17 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   corso o in attesa; dati ricaricati al click, cancellate/non validate
   escluse, nota su possibili cambi data mar/mer/gio e acquisti completati
   nella sezione Acquisti.
-- Valutatore scambi (`scambi.html`, modello in `trade-model.js`, test in
-  `tests/trade-model.test.js`): vista semplice mobile-first. La squadra
-  loggata è bloccata (Super Admin sceglie entrambe), sceglie avversaria,
-  giocatori che dà/riceve solo dalle rose reali e crediti con etichette
-  "Crediti che dai / Crediti che ricevi" (1 a 1). Risultato immediato:
-  verdetto semplice (Equilibrato / Conviene a te / Conviene all'altra
-  squadra / Sbilanciato), valori stimati, percentuali, conguaglio e
-  massimo 3 motivi brevi. Scomposizione tecnica, statistiche, fonti,
-  date, fascia prudente e metodo stanno nella sezione chiusa
-  "Perché? Dettagli". Azzera ripristina avversaria predefinita,
-  selezioni e crediti.
-  Modello dietro le quinte invariato e orientato a fine stagione:
-  valore stagionale = 45% costo acquisto + 55% rendimento stagionale
-  stimato (minuti/titolarità attesi residui, gol/assist o clean
-  sheet/parate, cartellini, shrinkage per pochi minuti); disponibilità
-  penalizzata in proporzione alle giornate residue perse; rischio
-  infortuni testuale Basso/Moderato/Alto/Dati insufficienti con
-  motivazione e fonte (alto −6%, moderato −3%); calendario residuo
-  ±5%, prossime 5 partite ±3,5%. Verdetto 5/15 punti percentuali.
-  Sezione privata "Chi potresti scambiare": solo rosa della squadra
-  loggata (Super Admin seleziona la squadra), massimo 5 giocatori che
-  finora non hanno reso rispetto al costo, con frase semplice, pochi
-  numeri e pulsante "Valuta scambio" che precompila il lato "dai".
-  Etichette prudenti "Valuta uno scambio", "Da monitorare" e
-  "Non svendere" per stop brevi, pochi dati o valore residuo buono.
-  Guardrail top player: titolari solidi/performanti (minuti, titolarità
-  stimata, rendimento e valore residuo alti, disponibili) sono esclusi
-  dai consigli anche se il costo d'acquisto era altissimo; i titolari
-  solidi appena sotto soglia possono solo essere "Non svendere / solo
-  offerta enorme". Regressione McTominay nei test: Scott McTominay,
-  Napoli C, costo 94, 12 presenze/11 titolarità/985 minuti/4 gol,
-  disponibile rischio basso, stimato 51, escluso dai consigli.
-  Crediti: disponibili effettivi = attuali dichiarati da ste il
-  15/12/2026 + 100 gennaio (ACD 132, AL-NASK 120, BORGO 155,
-  BULFARO 202, CAZZ 159, FC MANCA 132, LUKANIA 182, MESSI MALEN 115).
-  Il conguaglio consigliato è cappato alla disponibilità di chi paga
-  (schema `supabase/crediti-scambi.sql`): se il pareggio teorico la
-  supera, mostra massimo pagabile e sbilancio residuo. I crediti sono
-  pubblici nel portale per gli account autenticati attivi: nel
-  Valutatore si vedono attuali, +100 gennaio e disponibili della
-  propria squadra e dell'avversaria, più l'elenco compatto di tutte le
-  8 squadre in sezione chiusa; scrittura solo Super Admin e nessuna
-  esposizione anonima. Restano invece privati Probabili/categorie e
-  consigli "Chi potresti scambiare".
-  Provenienza: dati osservati (presenze, titolarità, minuti,
-  gol/assist o clean sheet/parate, cartellini) da dataset pubblico
-  Kaggle; calendario openfootball CC0; disponibilità/rischio da
-  snapshot fattuali SoccerNews/TuttoFantacalcio + editor Super Admin.
-  Minuti attesi, titolarità futura, rendimento, valore e categorie
-  Probabili sono categorie derivate nel portale e da fonte automatica
-  dichiarata. Sky Sport è la fonte primaria quando pubblica le probabili;
-  il job programmato Muse le legge rispettando termini/robots/copyright,
-  senza scraping nel portale e senza copia integrale di testi, salvando
-  solo categoria, motivo breve, fonte/data e recency minima. Se Sky non ha
-  ancora pubblicato o non è utilizzabile direttamente, viene usato un
-  fallback pubblico affidabile e la fonte reale viene mostrata. Nessun
-  dato Fantacalcio.it viene importato automaticamente. Per
-  fantamedia/media voto/partite a voto/quotazione attuale/FVM è
-  disponibile solo import Excel/CSV assistito Super Admin
-  (`supabase/statistiche-assistite.sql`, colonne nullable ultimo stato
-  sui 200 fattori, fonte/data dichiarate, matching verificato sulle
-  rose, errori = nulla importato); se caricate lecitamente, incidono
-  su rendimento stimato Scambi e consigli; nella formazione la
-  fantamedia già presente è solo un fattore con data mostrata e peso
-  ridotto se non recente. Senza import resta assente
-  e il modello usa i dati osservati già presenti.
-  Aggiornamento con pulsante Super Admin via Edge Function
-  `trade-factors-sync` in streaming sul solo file Kaggle light;
-  cron automatico non attivo perché richiederebbe una credenziale
-  di servizio per la chiamata schedulata.
+- Valutatore scambi: menu e card Home aprono direttamente in una nuova
+  scheda il servizio esterno FantaGOAT
+  (`https://app.fantagoat.it/scambi`, `rel="noopener noreferrer"`).
+  Il vecchio `scambi.html` è solo un redirect immediato allo stesso URL,
+  con link di fallback; nessun iframe e nessun dato della lega o degli
+  utenti viene inviato a FantaGOAT tramite parametri. FantaGOAT non usa
+  rose/crediti/conguaglio della lega. Rose, fattori, disponibilità,
+  fantamedia e modello interno restano nel backend perché servono ancora
+  a Probabili, Formazione consigliata, Comparatore e aggiornamenti
+  programmati; l'aggiornamento fattori Super Admin via Edge Function
+  `trade-factors-sync` resta invariato.
 - Comparatore nativo (`comparatore.html`, menu dopo Valutatore scambi):
   confronto testa a testa tra tutti i 200 giocatori in rosa e i 343
   svincolati, con ricerca per lato e filtri Tutti/In rosa/Svincolati e
@@ -619,7 +560,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   se esiste un’alternativa migliore; se fosse l’unico portiere disponibile,
   la formazione lo mostrerebbe solo con rischio esplicito. Aggiornamento
   automatico martedì/venerdì mattina più controllo leggero giovedì sera:
-  Sky Sport primario quando pubblicato, fallback affidabile dichiarato se
+  Sky Sport è la fonte primaria quando pubblicato, fallback affidabile dichiarato se
   non ancora pubblicato/non utilizzabile direttamente, nessuno scraping nel
   portale, nessuna copia integrale, nessuna percentuale e nessun file
   richiesto a ste. Indisponibili e

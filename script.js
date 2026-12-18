@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=31: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=32: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=31";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=31", ranking: "classifica.html?v=31", auctions: "aste.html?v=31", purchases: "acquisti.html?v=31", trades: "scambi.html?v=31", comparator: "comparatore.html?v=31", lineup: "probabili.html?v=31", formation: "formazione.html?v=31", admin: "admin.html?v=31" };
+const HOME_URL = "dashboard.html?v=32";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=32", ranking: "classifica.html?v=32", auctions: "aste.html?v=32", purchases: "acquisti.html?v=32", comparator: "comparatore.html?v=32", lineup: "probabili.html?v=32", formation: "formazione.html?v=32", admin: "admin.html?v=32" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -525,7 +525,7 @@ function renderPurchaseLimitBanner() {
       '<div class="purchase-limit-banner is-info"><strong>Limite acquisti: massimo ' +
       limit + ' per società.</strong> A ' + limit + '/' + limit +
       ' completati una società non può più manifestare interessi, partecipare ad aste o acquistare. ' +
-      '<a href="acquisti.html?v=31">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=32">Vai ad Acquisti</a></div>';
     return;
   }
   const counts = myPurchaseCounts();
@@ -537,23 +537,23 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=31">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=32">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=31">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=32">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=31">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=32">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = '<div class="purchase-limit-banner is-info">' +
       '<strong>' + escapeHtml(purchaseCountsText(counts)) + '.</strong> ' +
       'Massimo ' + counts.limit + ' acquisti completati per società. ' +
-      '<a href="acquisti.html?v=31">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=32">Vai ad Acquisti</a></div>';
   }
 }
 function renderHeader() {
@@ -1046,7 +1046,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=31");
+  window.location.replace("index.html?v=32");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -1953,7 +1953,7 @@ window.FantaAuctionsImage = {
 };
 
 
-/* ---------- Valutatore scambi (solo rose reali) ---------- */
+/* ---------- Modello interno rose/fattori (Probabili, Formazione, Comparatore) ---------- */
 function tradeTeams() {
   return state.profiles
     .filter((p) => p.role === "admin" && p.active)
@@ -3149,7 +3149,7 @@ function renderComparator() {
       ". Giocatori in rosa: Pv/media voto/fantamedia da import assistito" +
       (rosterDates.length ? " aggiornato il " + escapeHtml(formatDate(rosterDates[rosterDates.length - 1])) : "") +
       "; presenze, titolarità, minuti e dettagli stagionali dai fattori già presenti nel portale; disponibilità, " +
-      "rischio, calendario e valore resto stagione sono gli stessi dati/stime del Valutatore scambi.</p>" +
+      "rischio, calendario e valore resto stagione sono dati/stime interni del portale.</p>" +
       "<p><strong>Privacy.</strong> La categoria Probabili compare solo per la propria rosa o in vista SUPER ADMIN; " +
       "per le rose altrui resta privata e non entra nel verdetto.</p>";
   }
@@ -3608,7 +3608,7 @@ function renderRosterAdmin() {
   const box = $("#roster-summary");
   if (!box) return;
   if (!state.rostersAvailable || !state.rosterPlayers.length) {
-    box.innerHTML = '<div class="empty-state"><p>Nessuna rosa caricata: il Valutatore scambi ' +
+    box.innerHTML = '<div class="empty-state"><p>Nessuna rosa caricata: Probabili, Formazione consigliata e Comparatore ' +
       "mostra lo stato vuoto finché non importi il CSV delle rose.</p></div>";
     return;
   }
@@ -3668,8 +3668,8 @@ async function handleRosterCsvImport(event) {
     report.className = "alert alert-success";
     report.innerHTML = "<strong>Rose importate:</strong> " +
       escapeHtml(String(data && data.players !== undefined ? data.players : rows.length)) +
-      " giocatori di " + teamsCount + " squadre. Il Valutatore scambi è attivo.";
-    toast("Rose importate: Valutatore scambi attivo.", "success");
+      " giocatori di " + teamsCount + " squadre. Rose aggiornate per Probabili, Formazione consigliata e Comparatore.";
+    toast("Rose importate per Probabili, Formazione consigliata e Comparatore.", "success");
     await loadAll();
   } catch (error) {
     report.className = "alert alert-error";
@@ -4735,7 +4735,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=31&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=32&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -5554,7 +5554,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=31");
+      window.location.replace("index.html?v=32");
     }
   } catch (error) {
     console.warn(error);
@@ -5564,7 +5564,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=31"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=32"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");
