@@ -13,7 +13,7 @@ const state = {
   rosterPlayers: [], teamCredits: [], rostersAvailable: false,
   tradeFactors: [], tradeAvailability: [], factorsAvailable: false, lastSync: null, lineupStatus: [],
   tradeInitialized: false, lastTradeResult: null, loadSequence: 0,
-  systemStatus: "loading", lastFormation: null,
+  systemStatus: "loading",
   freeAgentStats: [], freeAgentStatsAvailable: false,
   comparatorStatus: "ALL", comparatorRole: "ALL", comparatorSearchA: "", comparatorSearchB: "",
   comparatorA: "", comparatorB: "", comparatorInitialized: false, lastComparator: null,
@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=33: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=34: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=33";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=33", ranking: "classifica.html?v=33", auctions: "aste.html?v=33", purchases: "acquisti.html?v=33", comparator: "comparatore.html?v=33", lineup: "probabili.html?v=33", formation: "formazione.html?v=33", admin: "admin.html?v=33" };
+const HOME_URL = "dashboard.html?v=34";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=34", ranking: "classifica.html?v=34", auctions: "aste.html?v=34", purchases: "acquisti.html?v=34", comparator: "comparatore.html?v=34", analysis: "analisi-squadra.html?v=34", admin: "admin.html?v=34" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -525,7 +525,7 @@ function renderPurchaseLimitBanner() {
       '<div class="purchase-limit-banner is-info"><strong>Limite acquisti: massimo ' +
       limit + ' per società.</strong> A ' + limit + '/' + limit +
       ' completati una società non può più manifestare interessi, partecipare ad aste o acquistare. ' +
-      '<a href="acquisti.html?v=33">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=34">Vai ad Acquisti</a></div>';
     return;
   }
   const counts = myPurchaseCounts();
@@ -537,23 +537,23 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=33">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=34">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=33">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=34">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=33">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=34">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = '<div class="purchase-limit-banner is-info">' +
       '<strong>' + escapeHtml(purchaseCountsText(counts)) + '.</strong> ' +
       'Massimo ' + counts.limit + ' acquisti completati per società. ' +
-      '<a href="acquisti.html?v=33">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=34">Vai ad Acquisti</a></div>';
   }
 }
 function renderHeader() {
@@ -782,7 +782,7 @@ function renderAdmin() {
 }
 function renderAll() {
   renderHeader(); renderPurchaseLimitBanner(); renderDashboard(); renderPlayers(); renderRanking(); renderAdmin();
-  renderRosterAdmin(); renderTradeAdmin(); renderTrades(); renderComparator(); renderProbabili(); renderFormazione(); renderAuctions(); renderPurchases();
+  renderRosterAdmin(); renderTradeAdmin(); renderTrades(); renderComparator(); renderAnalisiSquadra(); renderAuctions(); renderPurchases();
   const pm = $("#player-modal");
   if (state.modalPlayerId && pm && !pm.hidden) fillPlayerModal(state.modalPlayerId);
 }
@@ -1046,7 +1046,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=33");
+  window.location.replace("index.html?v=34");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -1953,7 +1953,7 @@ window.FantaAuctionsImage = {
 };
 
 
-/* ---------- Modello interno rose/fattori (Probabili, Formazione, Comparatore) ---------- */
+/* ---------- Modello interno rose/fattori (stato titolarità e Comparatore) ---------- */
 function tradeTeams() {
   return state.profiles
     .filter((p) => p.role === "admin" && p.active)
@@ -2810,7 +2810,7 @@ function comparatorFormat(value, decimals = 2) {
   });
 }
 function comparatorPrivateCategory(rosterPlayer) {
-  /* Privacy Probabili: categoria solo per la propria rosa o SUPER ADMIN.
+  /* Privacy stato titolarità: categoria solo per la propria rosa o SUPER ADMIN.
      Per le rose altrui non viene calcolata né mostrata e non entra nel verdetto. */
   if (!rosterPlayer || !state.profile) return null;
   if (!isSuperAdmin() && rosterPlayer.profile_id !== state.profile.id) return null;
@@ -3036,11 +3036,11 @@ function comparatorIdentityHtml(entry, side) {
     : "Valore stimato resto stagione: <strong>" +
       (entry.estimate && entry.estimate.matched ? comparatorFormat(entry.estimate.value, 0) : "—") + "</strong>" +
       (entry.privateCategory
-        ? "<br>Probabili (privato): <strong>" +
+        ? "<br>Stato titolarità (privato): <strong>" +
           escapeHtml(entry.privateCategory.categoryLabel) + "</strong> · " +
           escapeHtml(entry.privateCategory.reason)
         : (!isSuperAdmin() && entry.ownerId !== state.profile.id
-          ? "<br><small>Probabili: categoria privata della società proprietaria.</small>" : ""));
+          ? "<br><small>Stato titolarità: categoria privata della società proprietaria.</small>" : ""));
   const availability = entry.kind === "roster" && entry.availability
     ? "<br>Disponibilità: <strong>" + escapeHtml(entry.availability.status === "ok"
         ? "disponibile" : entry.availability.status) + "</strong>" +
@@ -3150,7 +3150,7 @@ function renderComparator() {
       (rosterDates.length ? " aggiornato il " + escapeHtml(formatDate(rosterDates[rosterDates.length - 1])) : "") +
       "; presenze, titolarità, minuti e dettagli stagionali dai fattori già presenti nel portale; disponibilità, " +
       "rischio, calendario e valore resto stagione sono dati/stime interni del portale.</p>" +
-      "<p><strong>Privacy.</strong> La categoria Probabili compare solo per la propria rosa o in vista SUPER ADMIN; " +
+      "<p><strong>Privacy.</strong> La categoria di stato titolarità compare solo per la propria rosa o in vista SUPER ADMIN; " +
       "per le rose altrui resta privata e non entra nel verdetto.</p>";
   }
 }
@@ -3192,7 +3192,7 @@ async function copyComparatorSummary() {
 window.FantaComparator = { verdict: comparatorVerdict, bonusMalus: comparatorBonusMalus };
 
 
-/* ---------- Probabili a categorie, PRIVATO ---------- */
+/* ---------- Stato titolarità interno per Comparatore, PRIVATO ---------- */
 function lineupOverrideRowFor(player) {
   if (!player) return null;
   const key = tradePlayerKey(player.name);
@@ -3209,39 +3209,6 @@ function lineupPlayedRounds() {
     Math.max(Number(f.starts || 0), Number(f.mp || 0))).filter(Number.isFinite);
   return values.length ? Math.max(1, ...values) : 15;
 }
-function lineupCategoryClass(category) {
-  return "is-" + String(category || "dati_insufficienti").replace(/_/g, "-");
-}
-function lineupPlayerRow(x, roster) {
-  const pl = roster.find((r) => r.name === x.player.name);
-  const f = factorForPlayer(pl);
-  const fantamediaAge = x.fantamediaAgeDays;
-  return '<div class="lineup-player"><div><strong>' + escapeHtml(pl.name) + "</strong> " +
-    '<span class="role-badge role-badge-small role-' + escapeHtml(pl.role) + '">' + escapeHtml(pl.role) + "</span> " +
-    escapeHtml((f && f.club) || "") +
-    (f && f.fantamedia !== null && f.fantamedia !== undefined
-      ? " · fantamedia " + escapeHtml(String(f.fantamedia).replace(".", ",")) +
-        (x.fantamediaUpdatedAt ? " (agg. " + escapeHtml(formatDate(x.fantamediaUpdatedAt)) + ")" : "") +
-        (fantamediaAge !== null && fantamediaAge > 14 ? " · peso ridotto" : "")
-      : "") +
-    "<br><small><strong>" + escapeHtml(x.categoryLabel) + "</strong> · " +
-    escapeHtml(x.reason) + "</small>" +
-    (x.factors && x.factors.length
-      ? "<br><small>Fattori: " + escapeHtml(x.factors.join(" · ")) + ".</small>" : "") +
-    "<br><small>Affidabilità dati: " + escapeHtml(x.reliability) +
-    (x.dataUpdatedAt ? " · dati aggiornati il " + escapeHtml(formatDate(x.dataUpdatedAt)) : " · data aggiornamento non disponibile") +
-    (x.manual ? " · correzione SUPER ADMIN" +
-      (x.overrideExpiresAt ? " fino al " + escapeHtml(formatDate(x.overrideExpiresAt)) : "")
-      : x.automaticSource ? " · fonte automatica Probabili" +
-        (x.sourceName ? ": " + escapeHtml(x.sourceName) : "") +
-        (x.sourceCheckedAt ? " · verificata il " + escapeHtml(formatDate(x.sourceCheckedAt)) : "") +
-        (x.overrideExpiresAt ? " · valida fino al " + escapeHtml(formatDate(x.overrideExpiresAt)) : "")
-      : x.recentUpdatedAt ? " · recency aggiornata il " + escapeHtml(formatDate(x.recentUpdatedAt))
-      : "") +
-    "</small></div>" +
-    '<span class="lineup-category ' + lineupCategoryClass(x.category) + '">' +
-    escapeHtml(x.categoryLabel) + "</span></div>";
-}
 function lineupTeamIdForPage(prefix) {
   let teamId = state.profile.id;
   if (!isSuperAdmin()) return teamId;
@@ -3256,56 +3223,6 @@ function lineupTeamIdForPage(prefix) {
   if (teams.some((team) => team.id === current)) select.value = current;
   return select.value || (teams[0] && teams[0].id) || teamId;
 }
-function computeLineup(teamId) {
-  const roster = rosterForTeam(teamId);
-  const model = window.FantaTradeModel;
-  if (!roster.length || !model) return null;
-  const inputs = roster.map((pl) => ({
-    name: pl.name, role: pl.role, factor: factorForPlayer(pl),
-    availability: availabilityForPlayer(pl), override: lineupOverrideFor(pl),
-    playedRounds: lineupPlayedRounds(), dataUpdatedAt: tradeDataUpdatedAt()
-  }));
-  const best = model.bestLineup(inputs);
-  const counts = best.counts || { titolare: 0, ballottaggio: 0, panchina: 0,
-    indisponibile: 0, dati_insufficienti: 0 };
-  return { roster, best, counts };
-}
-function lineupUpdatedText() {
-  const automatic = state.lineupStatus.filter((r) => r.source_kind === "automatic")
-    .sort((a, b) => String(a.source_checked_at || a.updated_at)
-      .localeCompare(String(b.source_checked_at || b.updated_at)));
-  const manual = state.lineupStatus.filter((r) => r.source_kind !== "automatic")
-    .sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at)));
-  const latestAutomatic = automatic[automatic.length - 1] || null;
-  const recencyDates = state.tradeFactors.map((f) => f.recent_updated_at)
-    .filter(Boolean).sort();
-  const updated = tradeDataUpdatedAt();
-  const fantamediaDates = state.tradeFactors.map((f) => f.fantamedia_updated_at)
-    .filter(Boolean).sort();
-  const sourceDate = latestAutomatic
-    ? (latestAutomatic.source_checked_at || latestAutomatic.updated_at) : null;
-  const ageDays = sourceDate ? (Date.now() - new Date(sourceDate).getTime()) / 86400000 : null;
-  const freshness = ageDays === null ? "fonte Probabili da verificare al prossimo aggiornamento"
-    : ageDays <= 4 ? "fonte Probabili recente"
-    : ageDays <= 7 ? "fonte Probabili da ricontrollare"
-    : "fonte Probabili non recente: categorie più prudenti";
-  return "Aggiornamento automatico Probabili: Sky Sport è la fonte primaria quando pubblica le probabili; " +
-    "se non le ha ancora pubblicate o non è utilizzabile direttamente, il job usa fonti pubbliche affidabili di fallback e dichiara la fonte reale. " +
-    "Nessuno scraping nel portale, nessuna copia integrale di testi e nessuna percentuale mostrata. " +
-    (latestAutomatic ? "Ultima fonte salvata: " + latestAutomatic.source_name +
-      " · verificata il " + formatDate(sourceDate) + " (" + freshness + "). "
-      : "Nessuna categoria da fonte automatica attualmente salvata (" + freshness + "). ") +
-    "Prossimi aggiornamenti automatici: martedì e venerdì mattina, più controllo leggero giovedì sera prima delle partite; nessun file richiesto a ste. " +
-    (recencyDates.length ? "Recency/gerarchie aggiornate il " +
-      formatDate(recencyDates[recencyDates.length - 1]) + ". " : "") +
-    "Statistiche/calendario aggiornati il " + (updated ? formatDate(updated) : "—") + ". " +
-    (fantamediaDates.length ? "Fantamedia aggiornata il " +
-      formatDate(fantamediaDates[fantamediaDates.length - 1]) +
-      "; se non è recente ha peso ridotto nella formazione. " : "") +
-    (manual.length ? "Correzioni manuali SUPER ADMIN aggiornate il " +
-      formatDate(manual[manual.length - 1].updated_at) + "." : "");
-}
-
 /* ---------- Fantametric: importazione guidata, nessun invio automatico ---------- */
 function fantametricRosterText(roster, factors) {
   const order = { P: 0, D: 1, C: 2, A: 3 };
@@ -3408,203 +3325,14 @@ async function copyFantametricRoster(prefix) {
 }
 window.FantaFantametric = { rosterText: fantametricRosterText };
 
-function renderProbabili() {
-  const groupsEl = $("#lineup-groups");
-  if (!groupsEl || !state.profile) return;
-  const teamId = lineupTeamIdForPage("lineup");
-  const editor = $("#lineup-editor");
-  if (isSuperAdmin()) {
-    if (editor) editor.hidden = false;
-    const playerSelect = $("#lineup-player");
-    if (playerSelect) {
-      const previousTeamId = playerSelect.dataset.teamId || "";
-      const cur = previousTeamId === teamId ? playerSelect.value : "";
-      const rosterOnly = rosterForTeam(teamId).slice().sort((a, b) =>
-        ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
-        String(a.name).localeCompare(String(b.name), "it"));
-      playerSelect.innerHTML = '<option value="">Seleziona un giocatore di ' +
-        escapeHtml(teamNameById(teamId)) + '…</option>' + rosterOnly.map((pl) =>
-        '<option value="' + escapeHtml(pl.id) + '">' + escapeHtml(pl.name) +
-        " (" + escapeHtml(pl.role) + " · " + escapeHtml(teamNameById(pl.profile_id)) + ")</option>").join("");
-      playerSelect.dataset.teamId = teamId;
-      playerSelect.value = rosterOnly.some((pl) => pl.id === cur) ? cur : "";
-      const editorHelp = $("#lineup-editor-help");
-      if (editorHelp) editorHelp.textContent =
-        "Squadra in gestione: " + teamNameById(teamId) +
-        ". L'editor mostra solo i suoi 25 giocatori; cambiando squadra la selezione si azzera.";
-      const editorLabel = $("#lineup-player-label");
-      if (editorLabel) editorLabel.textContent =
-        "Giocatore in rosa — " + teamNameById(teamId);
-    }
-  } else {
-    const adminBox = $("#lineup-admin-team");
-    if (adminBox) adminBox.hidden = true;
-    if (editor) editor.hidden = true;
-  }
-  renderFantametricCard("lineup", teamId);
-  const computed = computeLineup(teamId);
-  if (!computed) {
-    groupsEl.innerHTML = '<article class="card"><p class="muted">Rosa non ancora caricata.</p></article>';
-    return;
-  }
-  const { roster, best, counts } = computed;
-  $("#lineup-counts").innerHTML =
-    [["titolare", "titolari probabili"], ["ballottaggio", "ballottaggi"],
-     ["panchina", "panchina"], ["indisponibile", "indisponibili"],
-     ["dati_insufficienti", "dati insufficienti"]]
-      .map(([c, label]) => '<span class="chip">' + counts[c] + " " + label + "</span>").join("");
-  const roleLabels = { P: "Portieri", D: "Difensori", C: "Centrocampisti", A: "Attaccanti" };
-  groupsEl.innerHTML = ["P", "D", "C", "A"].map((role) => {
-    const rows = best.scored.filter((x) => x.role === role)
-      .sort((a, b) => b.rankScore - a.rankScore);
-    return '<article class="card lineup-group"><h3>' + roleLabels[role] +
-      " (" + rows.length + ")</h3>" +
-      rows.map((x) => lineupPlayerRow(x, roster)).join("") + "</article>";
-  }).join("");
-  const updatedEl = $("#lineup-updated");
-  if (updatedEl) updatedEl.textContent = lineupUpdatedText();
-}
-function renderFormazione() {
-  const bestEl = $("#formation-best");
-  if (!bestEl || !state.profile) return;
-  const teamId = lineupTeamIdForPage("formation");
+function renderAnalisiSquadra() {
+  if (!$("#view-analysis") || !state.profile) return;
+  const teamId = lineupTeamIdForPage("analysis");
   if (!isSuperAdmin()) {
-    const adminBox = $("#formation-admin-team");
+    const adminBox = $("#analysis-admin-team");
     if (adminBox) adminBox.hidden = true;
   }
-  renderFantametricCard("formation", teamId);
-  const computed = computeLineup(teamId);
-  if (!computed) {
-    bestEl.innerHTML = '<p class="muted">Rosa non ancora caricata.</p>';
-    state.lastFormation = null;
-    return;
-  }
-  const { roster, best } = computed;
-  state.lastFormation = { teamId, roster, best };
-  const roleLabels = { P: "Portieri", D: "Difensori", C: "Centrocampisti", A: "Attaccanti" };
-  $("#formation-best-note").textContent = "Modulo " + best.module + " · " +
-    teamNameById(teamId) + " · scelti per categoria Probabili, continuità, rendimento/fantamedia e calendario; indisponibili evitati se ci sono alternative.";
-  bestEl.innerHTML = ["P", "D", "C", "A"].map((role) => {
-    const rows = best.xi.filter((x) => x.role === role)
-      .sort((a, b) => b.rankScore - a.rankScore);
-    return "<h4>" + roleLabels[role] + "</h4>" +
-      rows.map((x) => lineupPlayerRow(x, roster)).join("");
-  }).join("");
-  const formationGoalkeeper = best.xi.find((x) => x.role === "P");
-  const goalkeeperRisk = formationGoalkeeper && formationGoalkeeper.category !== "titolare"
-    ? " Portiere consigliato solo perché è la migliore alternativa disponibile in rosa: rischio esplicito (" +
-      formationGoalkeeper.categoryLabel + ")."
-    : "";
-  $("#formation-best-risks").innerHTML = best.risks.length
-    ? '<p class="alert alert-warning">Rischi nell\'undici: ' +
-      best.risks.map((x) => escapeHtml(x.player.name) + " (" +
-        escapeHtml(x.categoryLabel) + ": " + escapeHtml(x.reason) + ")").join(", ") + "." +
-      escapeHtml(goalkeeperRisk) + "</p>"
-    : '<p class="muted">Nessun rischio evidente nell\'undici consigliato.</p>';
-  $("#formation-alternatives").innerHTML = ["P", "D", "C", "A"].map((role) => {
-    const rows = best.alternatives[role] || [];
-    if (!rows.length) return "";
-    return "<p><strong>" + role + ":</strong> " + rows.map((x) =>
-      escapeHtml(x.player.name) + ' <span class="lineup-category ' +
-      lineupCategoryClass(x.category) + '">' + escapeHtml(x.categoryLabel) +
-      "</span> <small>" + escapeHtml(x.reason) + "</small>").join(" · ") + "</p>";
-  }).join("");
-  const updatedEl = $("#formation-updated");
-  if (updatedEl) updatedEl.textContent = lineupUpdatedText();
-}
-function formationSummaryText() {
-  const current = state.lastFormation;
-  if (!current) return "";
-  const { teamId, roster, best } = current;
-  const roleLabels = { P: "Portieri", D: "Difensori", C: "Centrocampisti", A: "Attaccanti" };
-  const lines = [
-    "FORMAZIONE CONSIGLIATA — PORTALE INTERATTIVO FANTA CASTRONUOVO",
-    teamNameById(teamId) + " · Modulo " + best.module,
-    ""
-  ];
-  ["P", "D", "C", "A"].forEach((role) => {
-    lines.push(roleLabels[role] + ":");
-    best.xi.filter((x) => x.role === role)
-      .sort((a, b) => b.rankScore - a.rankScore)
-      .forEach((x) => {
-        const pl = roster.find((r) => r.name === x.player.name);
-        const f = pl ? factorForPlayer(pl) : null;
-        lines.push("• " + x.player.name + " — " + x.categoryLabel + ": " + x.reason +
-          (f && f.fantamedia !== null && f.fantamedia !== undefined
-            ? " · fantamedia " + String(f.fantamedia).replace(".", ",") +
-              (x.fantamediaUpdatedAt ? " (agg. " + formatDate(x.fantamediaUpdatedAt) + ")" : "")
-            : ""));
-      });
-    lines.push("");
-  });
-  if (best.risks.length) {
-    lines.push("Rischi: " + best.risks.map((x) =>
-      x.player.name + " (" + x.categoryLabel + ": " + x.reason + ")").join(", ") + ".");
-  }
-  lines.push(lineupUpdatedText());
-  return lines.join("\n");
-}
-async function copyFormationSummary() {
-  const text = formationSummaryText();
-  if (!text) { toast("Formazione non ancora disponibile.", "error"); return; }
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-    } else {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      document.execCommand("copy");
-      area.remove();
-    }
-    toast("Formazione copiata: incollala dove vuoi.", "success");
-  } catch (_) {
-    toast("Copia non riuscita in questo browser.", "error");
-  }
-}
-async function handleLineupSave(event) {
-  event.preventDefault();
-  if (!isSuperAdmin()) { toast("Solo il Super Admin può modificare le Probabili.", "error"); return; }
-  const teamSelect = $("#lineup-team-select");
-  const selectedTeamId = teamSelect ? teamSelect.value : "";
-  const player = state.rosterPlayers.find((pl) => pl.id === $("#lineup-player").value);
-  if (!player) { toast("Seleziona un giocatore della squadra in gestione.", "error"); return; }
-  if (!selectedTeamId || player.profile_id !== selectedTeamId) {
-    toast("Selezione incoerente: il giocatore non appartiene alla squadra in gestione. Nessun salvataggio effettuato.", "error");
-    renderProbabili();
-    return;
-  }
-  const status = $("#lineup-status").value;
-  setLoading(true, "Salvataggio probabili…");
-  try {
-    if (status === "__derived") {
-      const { error } = await sb.from("lineup_status")
-        .delete().eq("player_key", tradePlayerKey(player.name));
-      if (error) throw error;
-    } else {
-      const expiryInput = $("#lineup-expires") ? $("#lineup-expires").value : "";
-      const expiresAt = expiryInput
-        ? new Date(expiryInput).toISOString()
-        : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      const { error } = await sb.from("lineup_status").upsert({
-        player_key: tradePlayerKey(player.name), roster_name: player.name, status,
-        reason: $("#lineup-reason") ? $("#lineup-reason").value.trim() : "",
-        expires_at: expiresAt,
-        source_name: "Editor Super Admin (correzione Probabili)",
-        source_url: $("#lineup-source").value.trim(),
-        source_kind: "manual",
-        source_checked_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      });
-      if (error) throw error;
-    }
-    toast("Probabili aggiornati per " + player.name + ".", "success");
-    await loadAll();
-  } catch (error) { toast(friendlyError(error), "error"); }
-  finally { setLoading(false); }
+  renderFantametricCard("analysis", teamId);
 }
 
 /* ---------- Admin: importazione rose CSV ---------- */
@@ -3713,7 +3441,7 @@ function renderRosterAdmin() {
   const box = $("#roster-summary");
   if (!box) return;
   if (!state.rostersAvailable || !state.rosterPlayers.length) {
-    box.innerHTML = '<div class="empty-state"><p>Nessuna rosa caricata: Probabili, Formazione consigliata e Comparatore ' +
+    box.innerHTML = '<div class="empty-state"><p>Nessuna rosa caricata: Analisi avanzata squadra e Comparatore ' +
       "mostra lo stato vuoto finché non importi il CSV delle rose.</p></div>";
     return;
   }
@@ -3773,8 +3501,8 @@ async function handleRosterCsvImport(event) {
     report.className = "alert alert-success";
     report.innerHTML = "<strong>Rose importate:</strong> " +
       escapeHtml(String(data && data.players !== undefined ? data.players : rows.length)) +
-      " giocatori di " + teamsCount + " squadre. Rose aggiornate per Probabili, Formazione consigliata e Comparatore.";
-    toast("Rose importate per Probabili, Formazione consigliata e Comparatore.", "success");
+      " giocatori di " + teamsCount + " squadre. Rose aggiornate per Analisi avanzata squadra e Comparatore.";
+    toast("Rose importate per Analisi avanzata squadra e Comparatore.", "success");
     await loadAll();
   } catch (error) {
     report.className = "alert alert-error";
@@ -4840,7 +4568,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=33&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=34&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -5557,25 +5285,7 @@ function bindEvents() {
     renderComparator();
   });
   on("#comparator-copy-button", "click", copyComparatorSummary);
-  on("#lineup-team-select", "change", () => {
-    const playerSelect = $("#lineup-player");
-    if (playerSelect) { playerSelect.value = ""; playerSelect.dataset.teamId = ""; }
-    renderProbabili();
-  });
-  on("#lineup-player", "change", () => {
-    const player = state.rosterPlayers.find((pl) => pl.id === $("#lineup-player").value);
-    const row = player ? lineupOverrideRowFor(player) : null;
-    if ($("#lineup-status")) $("#lineup-status").value = row ? row.status : "ballottaggio";
-    if ($("#lineup-reason")) $("#lineup-reason").value = row && row.reason ? row.reason : "";
-    if ($("#lineup-source")) $("#lineup-source").value = row && row.source_url ? row.source_url : "";
-    if ($("#lineup-expires")) {
-      $("#lineup-expires").value = row && row.expires_at
-        ? new Date(row.expires_at).toISOString().slice(0, 16) : "";
-    }
-  });
-  on("#lineup-form", "submit", handleLineupSave);
-  on("#formation-team-select", "change", renderFormazione);
-  on("#formation-copy-button", "click", copyFormationSummary);
+  on("#analysis-team-select", "change", renderAnalisiSquadra);
   $$("[data-fantametric-copy]").forEach((button) => button.addEventListener("click", () => copyFantametricRoster(button.dataset.fantametricCopy)));
   on("#trade-team-a", "change", handleTradeTeamChange);
   on("#trade-team-b", "change", handleTradeTeamChange);
@@ -5660,7 +5370,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=33");
+      window.location.replace("index.html?v=34");
     }
   } catch (error) {
     console.warn(error);
@@ -5670,7 +5380,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=33"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=34"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");

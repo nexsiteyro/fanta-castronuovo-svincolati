@@ -1,8 +1,7 @@
 # PORTALE INTERATTIVO FANTA CASTRONUOVO
 
 Portale privato delle squadre FANTA CASTRONUOVO: Home organizzata per aree,
-mercato svincolati, aste indipendenti, sezione Acquisti con limite massimo per società, link esterno al valutatore scambi FantaGOAT, Comparatore rosa/svincolati, Probabili per singolo giocatore e
-Formazione consigliata privata. URL e repository restano invariati.
+mercato svincolati, aste indipendenti, sezione Acquisti con limite massimo per società, link esterno al valutatore scambi FantaGOAT, Comparatore rosa/svincolati e Analisi avanzata squadra con importazione guidata Fantametric. URL e repository restano invariati.
 Manifestare interesse **non** significa acquistare o assegnarsi un giocatore.
 Gli interessi possono essere espressi prima dell’apertura acquisti; acquisti
 diretti e aste partono dal **01/01/2027**. Con un solo interesse la società
@@ -24,7 +23,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=33 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=34 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -32,8 +31,9 @@ fanta-castronuovo-svincolati/
 ├── acquisti.html         (contatore max 5, riservati, diretti e completati)
 ├── scambi.html           (redirect al valutatore esterno FantaGOAT)
 ├── comparatore.html      (confronto testa a testa rosa/svincolati)
-├── probabili.html        (categorie private per giocatore, senza indice)
-├── formazione.html       (miglior undici privato)
+├── analisi-squadra.html  (Analisi avanzata squadra / Fantametric guidato)
+├── probabili.html        (redirect ad Analisi avanzata squadra)
+├── formazione.html       (redirect ad Analisi avanzata squadra)
 ├── admin.html            (solo Super Admin)
 ├── style.css
 ├── script.js
@@ -154,7 +154,7 @@ ripristinati automaticamente.
 
 ### Limite massimo: 5 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=33`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=34`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
 (es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
@@ -487,8 +487,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=33`
-  (coerente con `script.js?v=33`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=34`
+  (coerente con `script.js?v=34`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -496,7 +496,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   stato reale mercato, svincolati disponibili, miei/totale interessi e data
   aggiornamento fattori; card Mercato (Svincolati, Classifica interessi,
   Scarica immagine interessi) e Strumenti squadra (Valutatore scambi esterno FantaGOAT,
-  Comparatore, Probabili, Formazione consigliata). Registro accessi/azioni e attività
+  Comparatore, Analisi avanzata squadra). Registro accessi/azioni e attività
   recenti sono visibili solo al Super Admin.
 - Elenco svincolati con ricerca, filtri Tutti/P/D/C/A, ordinamento per
   nome, quotazione o numero di interessi.
@@ -526,7 +526,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   utenti viene inviato a FantaGOAT tramite parametri. FantaGOAT non usa
   rose/crediti/conguaglio della lega. Rose, fattori, disponibilità,
   fantamedia e modello interno restano nel backend perché servono ancora
-  a Probabili, Formazione consigliata, Comparatore e aggiornamenti
+  ad Analisi avanzata squadra, Comparatore e aggiornamenti
   programmati; l'aggiornamento fattori Super Admin via Edge Function
   `trade-factors-sync` resta invariato.
 - Comparatore nativo (`comparatore.html`, menu dopo Valutatore scambi):
@@ -543,55 +543,24 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   bonus/malus per Pv 20%, disponibilità nota 10% e valore resto stagione
   5% solo tra due giocatori in rosa; criteri mancanti esclusi e pesi
   riproporzionati. Costo acquisto, quotazione e interessi sono contesto,
-  non qualità. Categoria Probabili solo per la propria rosa o SUPER ADMIN,
+  non qualità. Categoria di stato titolarità solo per la propria rosa o SUPER ADMIN,
   mai per le rose altrui e mai nel verdetto. Nessun iframe/scraping:
   il Comparatore originale Fantacalcio.it è solo linkato.
-- Probabili PRIVATO (`probabili.html`): ogni squadra vede solo la
-  propria rosa, senza indici numerici 0–100, percentuali o semafori.
-  Ogni giocatore ha una categoria semplice — **Titolare probabile**,
-  **Ballottaggio**, **Panchina**, **Indisponibile** o **Dati
-  insufficienti** — con motivo, fattori (ultime partite, panchine recenti,
-  ultima presenza/titolarità, gerarchia di ruolo/club,
-  presenze/titolarità/minuti stagionali, disponibilità/infortunio/
-  squalifica, difficoltà partita facile/fattibile/ostica e prossima
-  avversaria), fonte/data e affidabilità/freschezza. Recency e gerarchia
-  recente prevalgono sui totali stagionali: Corvi, secondo portiere dietro
-  Daffara con ultima presenza 24 ottobre, è Panchina e non viene consigliato
-  se esiste un’alternativa migliore; se fosse l’unico portiere disponibile,
-  la formazione lo mostrerebbe solo con rischio esplicito. Aggiornamento
-  automatico martedì/venerdì mattina più controllo leggero giovedì sera:
-  Sky Sport è la fonte primaria quando pubblicato, fallback affidabile dichiarato se
-  non ancora pubblicato/non utilizzabile direttamente, nessuno scraping nel
-  portale, nessuna copia integrale, nessuna percentuale e nessun file
-  richiesto a ste. Indisponibili e
-  squalificati sono sempre Indisponibile; pochi dati producono Dati
-  insufficienti. Correzioni manuali SUPER ADMIN con motivo e scadenza
-  (default 7 giorni) hanno precedenza fino a scadenza, salvo
-  indisponibilità fattuale; alla scadenza torna la categoria automatica.
-  Il "Miglior undici consigliato" è nella pagina separata Formazione
-  consigliata (`formazione.html`): moduli reali, scelta per categoria,
-  continuità, rendimento/fantamedia esistente e calendario, rischi e
-  prime alternative spiegati a parole, pulsante Copia formazione senza
-  indici. Se la fantamedia non è recente ne viene mostrata la data e il
-  peso nella scelta è ridotto; la funzione non si blocca in attesa di un
-  nuovo file. Tabella `lineup_status` con RLS: lettura solo per la rosa
-  propria, SUPER ADMIN vista gestione/editor sincronizzato con la
-  squadra selezionata; storage leggero, solo ultimo stato.
-- Fantametric (supporto esterno gratuito in Probabili e Formazione
-  consigliata): le pagine del portale restano principali e private.
-  Fantametric non offre un link già configurato con le rose della lega e,
-  senza account, salva la configurazione nel browser del singolo
-  telefono/computer. Per questo ogni società usa “Copia la mia rosa”
-  (25 nomi completi ordinati P/D/C/A, generati dalla rosa reale del
-  portale; SUPER ADMIN copia la rosa della squadra selezionata), poi
+- Analisi avanzata squadra (`analisi-squadra.html?v=34`): unica sezione che
+  sostituisce le precedenti pagine interne Probabili e Formazione
+  consigliata, ora rimossi dall’interfaccia; i vecchi URL
+  `probabili.html` e `formazione.html` reindirizzano alla nuova pagina.
+  Contiene solo l’importazione guidata Fantametric: “Copia la mia rosa”
+  (25 nomi completi ordinati P/D/C/A generati dalla rosa reale; una
+  società copia solo la propria, SUPER ADMIN copia la rosa selezionata),
   “Apri Fantametric ↗” verso `https://fantametric.it/dashboard?tab=roster`
-  in una nuova scheda e incolla il testo nell’importazione
-  copia-incolla massivo seguendo la guida numerata in pagina. Nessun dato
-  viene inviato automaticamente o tramite parametri URL. La
-  configurazione va fatta una volta per telefono/browser, non in
-  navigazione privata, e ripetuta dopo scambi/acquisti importanti o se i
-  dati del browser vengono cancellati. Se Fantametric segnala nomi non
-  riconosciuti, vanno aggiunti manualmente dalla ricerca giocatori.
+  in una nuova scheda, guida numerata, collegamenti Dashboard/Listone/
+  Infermeria e avvisi su configurazione una volta per telefono/browser,
+  navigazione privata, cancellazione dati browser e reimportazione dopo
+  scambi/acquisti importanti. Nessun dato viene inviato automaticamente
+  o tramite parametri URL. Dati backend/fattori/stato titolarità restano
+  preservati perché servono al Comparatore e agli aggiornamenti, ma non
+  sono più mostrati come Probabili/Formazione consigliata.
 - Importazione rose dal Pannello Super Admin con CSV
   `Squadra,Giocatore,Ruolo,Club,Quotazione` e colonna facoltativa
   `CreditiResidui`: sostituzione integrale e atomica tramite RPC

@@ -322,7 +322,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 .trade-breakdown li{margin-bottom:.25rem}
 .trade-injury{background:#fff7e0;border:1px solid var(--gold-l);border-radius:10px;padding:.7rem .9rem;color:var(--text-2)}
 
-/* Probabili privato */
+/* Stato titolarità privato nel Comparatore */
 .lineup-group{margin-bottom:1rem}
 .lineup-player{display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:.7rem .9rem;border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:.5rem;flex-wrap:wrap}
 
@@ -592,7 +592,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--royal);outline:3px so
 @media (max-width:640px){.auction-proposal-row>*{flex:1 1 100%}.auction-proposal-row button{width:100%}}
 
 
-/* Fantametric: importazione guidata in Probabili/Formazione */
+/* Fantametric: Analisi avanzata squadra */
 .fantametric-card{border-left-color:var(--royal)}
 .fantametric-team{margin:.35rem 0 0;color:var(--text-2)}
 .fantametric-actions{margin-top:.8rem}

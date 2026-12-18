@@ -3,147 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Probabili">
-  <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Probabili</title>
-  <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
-  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=33">
-  <link rel="stylesheet" href="style.css?v=33">
+  <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Analisi avanzata squadra">
+  <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Analisi avanzata squadra</title>
+  <meta http-equiv="refresh" content="0; url=analisi-squadra.html?v=34">
+  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=34">
+  <link rel="stylesheet" href="style.css?v=34">
+  <script>window.location.replace("analisi-squadra.html?v=34");</script>
 </head>
-<body data-page="lineup">
-  <div id="app-view" hidden>
-    <header class="app-header site-header">
-      <div class="header-inner header-content container">
-        <div class="header-brand brand">
-          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=33" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
-          <div>
-            <p class="header-eyebrow">PORTALE INTERATTIVO</p>
-            <p class="header-title">FANTA CASTRONUOVO</p>
-          </div>
-        </div>
-        <div class="header-actions">
-          <span id="system-status-badge" class="system-status-badge is-loading" role="status" aria-live="polite"><span class="system-status-dot" aria-hidden="true"></span><span id="system-status-text">Verifica sistema…</span></span>
-          <span id="connection-badge" class="connection-badge" title="Stato aggiornamenti in tempo reale">Realtime: …</span>
-          <div class="header-team">
-            <span id="current-team">—</span>
-            <small id="current-role">—</small>
-          </div>
-          <button id="logout-button" class="btn btn-outline-light" type="button">Esci</button>
-        </div>
-      </div>
-    </header>
-    <div class="nav-shell">
-      <nav class="main-nav container" aria-label="Navigazione principale">
-        <a class="nav-item" href="dashboard.html?v=33" data-view="dashboard">Home</a>
-        <a class="nav-item" href="svincolati.html?v=33" data-view="players">Svincolati</a>
-        <a class="nav-item" href="classifica.html?v=33" data-view="ranking">Classifica interessi</a>
-        <a class="nav-item" href="aste.html?v=33" data-view="auctions">Aste</a>
-        <a class="nav-item" href="acquisti.html?v=33" data-view="purchases">Acquisti</a>
-        <a class="nav-item" href="https://app.fantagoat.it/scambi" target="_blank" rel="noopener noreferrer">Valutatore scambi ↗</a>
-        <a class="nav-item" href="comparatore.html?v=33" data-view="comparator">Comparatore</a>
-        <a class="nav-item is-active" href="probabili.html?v=33" data-view="lineup" aria-current="page">Probabili</a>
-        <a class="nav-item" href="formazione.html?v=33" data-view="formation">Formazione consigliata</a>
-        <a id="nav-admin" class="nav-item" href="admin.html?v=33" data-view="admin" hidden>Pannello Super Admin</a>
-      </nav>
-    </div>
-    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
-
-    <main class="page container">
-      <section id="view-lineup" class="view">
-        <div class="section-heading">
-          <div>
-            <h2>Probabili: categorie per giocatore</h2>
-            <p><strong>Privato</strong>: ogni giocatore della tua rosa ha una categoria semplice — Titolare probabile, Ballottaggio, Panchina, Indisponibile o Dati insufficienti — con motivo e fattori. Nessun indice numerico e nessuna squadra vede le categorie delle altre.</p>
-          </div>
-        </div>
-        <div id="lineup-admin-team" class="card" hidden>
-          <label for="lineup-team-select">Vista gestione Super Admin: squadra</label>
-          <select id="lineup-team-select"></select>
-        </div>
-        <article class="card fantametric-card" aria-labelledby="lineup-fantametric-title">
-          <div class="card-heading">
-            <div>
-              <h3 id="lineup-fantametric-title">Fantametric</h3>
-              <p class="muted">Servizio esterno gratuito per un secondo parere su rosa e formazione. La prima configurazione va fatta <strong>una volta su ogni telefono/browser</strong>: poi Fantametric resta salvato lì. Ripeti l’importazione dopo scambi o acquisti importanti.</p>
-              <p class="fantametric-team">Rosa da copiare: <strong id="lineup-fantametric-team">la tua società</strong> · <span id="lineup-fantametric-count">25 giocatori</span></p>
-            </div>
-          </div>
-          <div class="button-row fantametric-actions">
-            <button class="btn btn-primary" type="button" data-fantametric-copy="lineup">Copia la mia rosa</button>
-            <a class="btn btn-secondary" href="https://fantametric.it/dashboard?tab=roster" target="_blank" rel="noopener noreferrer">Apri Fantametric ↗</a>
-          </div>
-          <p id="lineup-fantametric-status" class="form-hint" role="status" aria-live="polite">Nessun dato viene inviato automaticamente: la rosa viene copiata solo quando premi il pulsante.</p>
-          <label id="lineup-fantametric-fallback-label" for="lineup-fantametric-fallback" hidden>Testo rosa da copiare manualmente</label>
-          <textarea id="lineup-fantametric-fallback" class="fantametric-fallback" rows="8" readonly hidden></textarea>
-          <details class="fantametric-guide">
-            <summary>Guida: come configurare Fantametric</summary>
-            <ol>
-              <li>Premi <strong>“Copia la mia rosa”</strong> qui sopra.</li>
-              <li>Premi <strong>“Apri Fantametric ↗”</strong>: si apre in una nuova scheda, senza chiudere il portale.</li>
-              <li>Crea o seleziona una squadra <strong>Classic</strong> e chiamala con il nome della tua società.</li>
-              <li>Scegli l’importazione tramite <strong>copia-incolla massivo</strong> dei giocatori.</li>
-              <li>Incolla il testo copiato e conferma l’importazione.</li>
-              <li>Controlla che risultino <strong>25 giocatori</strong> (3 P, 8 D, 8 C, 6 A). Se Fantametric segnala nomi non riconosciuti, aggiungili manualmente cercandoli uno per uno.</li>
-              <li>Vai alla <strong>Dashboard</strong> di Fantametric per vedere analisi e formazione consigliata.</li>
-            </ol>
-            <p><strong>Importante:</strong> fai la configurazione sullo stesso telefono e browser che userai poi, non in navigazione privata. Senza un account Fantametric, cancellando i dati del browser la configurazione può andare persa e andrà ripetuta.</p>
-          </details>
-        </article>
-        <article class="card">
-          <p class="muted" style="margin:0">Categorie aggiornate automaticamente: fonte Probabili Sky Sport-first quando pubblicata, recency/gerarchie recenti, disponibilità, infortuni/squalifiche e calendario. La recency prevale sui totali stagionali. Lista per ruolo, dai più schierabili.</p>
-          <div id="lineup-counts" class="chip-list"></div>
-        </article>
-        <div id="lineup-groups"></div>
-        <article class="card home-formation-link-card">
-          <div><h3>Formazione consigliata</h3><p class="muted">Il miglior undici ora ha una pagina dedicata.</p></div>
-          <a class="btn btn-primary" href="formazione.html?v=33">Apri formazione consigliata</a>
-        </article>
-        <details class="card trade-details">
-          <summary>Perché? Dettagli e fonti</summary>
-          <p><strong>Nessun indice numerico e nessuna percentuale.</strong> Il sistema si aggiorna da solo: <strong>Sky Sport è la fonte primaria</strong> quando pubblica le probabili formazioni; se non le ha ancora pubblicate o non è utilizzabile direttamente, il job automatico usa fonti pubbliche affidabili di fallback e mostra sempre la fonte reale con data di verifica. Nel portale non c’è scraping e non vengono copiati testi integrali: vengono salvati solo categoria, motivo breve, fonte/data e dati recenti minimi per i giocatori in rosa. Ultime partite, panchine recenti, ultima presenza/titolarità e gerarchia di ruolo/club prevalgono sui totali stagionali: un ex titolare diventato secondo portiere non resta Titolare probabile. Indisponibili e squalificati sono sempre Indisponibile; con pochi dati compare Dati insufficienti. Le correzioni manuali del SUPER ADMIN hanno precedenza fino alla scadenza, salvo indisponibilità fattuale. Aggiornamenti automatici martedì/venerdì mattina e controllo leggero giovedì sera; nessun file richiesto. <span id="lineup-updated"></span></p>
-        </details>
-        <article class="card" id="lineup-editor" hidden>
-          <h3>Editor probabili (Super Admin)</h3>
-          <p class="muted" id="lineup-editor-help">Correggi categoria e motivo: la correzione ha precedenza fino alla scadenza e resta privata per la squadra proprietaria. Se non imposti una scadenza, vale 7 giorni.</p>
-          <form id="lineup-form">
-            <label for="lineup-player" id="lineup-player-label">Giocatore in rosa</label>
-            <select id="lineup-player" required><option value="">Seleziona un giocatore…</option></select>
-            <label for="lineup-status">Stato prossima giornata</label>
-            <select id="lineup-status">
-              <option value="titolare">Titolare probabile</option>
-              <option value="ballottaggio">Ballottaggio</option>
-              <option value="panchina">Panchina</option>
-              <option value="indisponibile">Indisponibile/squalificato</option>
-              <option value="dati_insufficienti">Dati insufficienti</option>
-              <option value="__derived">Rimuovi categoria salvata (torna derivazione automatica)</option>
-            </select>
-            <label for="lineup-reason">Motivo breve mostrato alla squadra</label>
-            <input id="lineup-reason" type="text" maxlength="240" placeholder="Es. Ballottaggio con il compagno di reparto">
-            <label for="lineup-expires">Scadenza correzione (facoltativa, default 7 giorni)</label>
-            <input id="lineup-expires" type="datetime-local">
-            <label for="lineup-source">Fonte URL</label>
-            <input id="lineup-source" type="url" placeholder="URL fonte verificata (Sky Sport o fallback affidabile)">
-            <div class="button-row"><button class="btn btn-primary" type="submit">Salva categoria</button></div>
-          </form>
-        </article>
-      </section>
-    </main>
-
-    <footer class="app-footer">
-      <img class="footer-logo" src="assets/portale-interattivo.svg?v=33" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
-      <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
-    </footer>
-  </div>
-
-  <div id="loading" class="loading" hidden aria-live="polite">
-    <div class="spinner" aria-hidden="true"></div>
-    <p id="loading-text">Caricamento…</p>
-  </div>
-  <div id="toasts" class="toasts" aria-live="polite"></div>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="config.js?v=4"></script>
-  <script src="supabase.js?v=4"></script>
-  <script src="trade-model.js?v=7"></script>
-  <script src="script.js?v=33"></script>
+<body>
+  <main class="page container">
+    <article class="card">
+      <h1>Analisi avanzata squadra</h1>
+      <p>Questa sezione è stata unificata in Analisi avanzata squadra.</p>
+      <p><a class="btn btn-primary" href="analisi-squadra.html?v=34">Apri Analisi avanzata squadra</a></p>
+    </article>
+  </main>
 </body>
 </html>
