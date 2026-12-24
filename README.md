@@ -5,7 +5,7 @@ mercato svincolati, aste indipendenti, sezione Acquisti con limite massimo per s
 Manifestare interesse **non** significa acquistare o assegnarsi un giocatore.
 Gli interessi possono essere espressi prima dell’apertura acquisti; acquisti
 diretti e aste partono dal **01/01/2027**. Con un solo interesse la società
-interessata può acquistare direttamente a **1 credito dopo 10 giorni** dal
+interessata può acquistare direttamente a **1 credito dal terzo giorno (dopo 2 giorni)** dal
 01/01/2027 o da quando l’interesse è diventato unico. Con almeno due
 interessi il sistema programma automaticamente l’asta martedì/giovedì alle
 21:00 Europe/Rome e il portale mostra già giorno, data e ora previsti
@@ -23,7 +23,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=35 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=36 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -60,6 +60,7 @@ fanta-castronuovo-svincolati/
     ├── probabili-categorie.sql
     ├── v30-probabili-recency-proposta-data-aste.sql
     ├── comparatore.sql
+    ├── v36-acquisto-diretto-terzo-giorno.sql
     └── functions/
         └── admin-teams/
             └── index.ts
@@ -134,12 +135,12 @@ chiusi in attesa dell’apertura acquisti.
 
 Con **esattamente un interesse**, la sola società interessata vede data/ora
 di disponibilità e countdown in Svincolati, Classifica interessi e Acquisti.
-Può acquistare direttamente a **1 credito dopo 10 giorni** dal più recente
+Può acquistare direttamente a **1 credito dal terzo giorno (dopo 2 giorni)** dal più recente
 tra 01/01/2027 e il momento in cui il giocatore è diventato a interesse
 singolo: gli interessi già presenti a dicembre sono quindi acquistabili
-dall’11/01/2027. Se arriva un secondo interesse prima dell’acquisto, il
+dall’03/01/2027. Se arriva un secondo interesse prima dell’acquisto, il
 pulsante si blocca e il giocatore passa alla regola asta; se poi torna a un
-solo interesse, i 10 giorni ripartono da quel momento. L’acquisto richiede
+solo interesse, i 2 giorni ripartono da quel momento. L’acquisto richiede
 conferma ed è atomico/idempotente lato server. Il risultato compare in
 **Acquisti completati** come **Acquisto diretto**, il giocatore esce dagli
 svincolati disponibili/Classifica/Comparatore/immagine interessi e gli
@@ -148,13 +149,13 @@ interessi vengono chiusi. Non vengono scalati crediti né modificate le rose.
 Il **SUPER ADMIN può revocare** un acquisto diretto dalla sezione Acquisti: il
 risultato revocato sparisce dai risultati validi (resta solo audit interno),
 il giocatore torna disponibile, l’interesse originario viene ripristinato,
-il countdown riparte per 10 giorni dalla revoca e si libera un posto acquisti.
+il countdown riparte per 2 giorni dalla revoca e si libera un posto acquisti.
 Gli altri interessi rimossi al raggiungimento del limite non vengono
 ripristinati automaticamente.
 
 ### Limite massimo: 5 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=35`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=36`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
 (es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
@@ -172,7 +173,7 @@ partecipazioni ad aste, lato UI e server-side. Dopo il quinto acquisto
 completato gli interessi residui vengono rimossi, le partecipazioni ad aste non
 iniziate vengono chiuse e i giocatori coinvolti vengono ricalcolati: se tornano
 a un solo interesse l’asta non iniziata viene annullata/invisibile e riparte il
-countdown diretto di 10 giorni; se restano almeno
+countdown diretto di 2 giorni; se restano almeno
 due interessi l’asta resta/riprogramma coerentemente. Se un posto si libera per
 revoca, non validazione, annullamento o perdita della leadership, gli interessi
 rimossi non vengono ripristinati automaticamente.
@@ -354,7 +355,7 @@ In Supabase → SQL Editor:
    correggono dagli editor Super Admin.
 8. Esegui tutto `supabase/mercato-aste-2027.sql` (apertura acquisti
    01/01/2027 Europe/Rome, stato interessi/acquisti diretti con RLS e
-   Realtime, acquisto diretto a 1 credito dopo 10 giorni, revoca SUPER
+   Realtime, acquisto diretto a 1 credito dal terzo giorno (dopo 2 giorni), revoca SUPER
    ADMIN, aste automatiche martedì/giovedì 21:00 con massimo 12 per sera,
    recuperi, toggle automazione e cron Supabase ogni 5 minuti).
 9. Esegui tutto `supabase/acquisti-limite-5.sql` (limite massimo default 5
@@ -369,7 +370,10 @@ In Supabase → SQL Editor:
 11. Esegui tutto `supabase/v30-probabili-recency-proposta-data-aste.sql`
    (recency/gerarchie Probabili, fonte automatica Sky-first dichiarata,
    proposta data asta mar/mer/gio e seed verificato Corvi Panchina).
-12. Esegui tutto `supabase/comparatore.sql` (tabella leggera
+12. Esegui tutto `supabase/v36-acquisto-diretto-terzo-giorno.sql`
+   (acquisto diretto dal terzo giorno, dopo 2 giorni; interessi già
+   unici a dicembre acquistabili dal 03/01/2027).
+13. Esegui tutto `supabase/comparatore.sql` (tabella leggera
    `free_agent_stats`, ultimo stato per svincolato, RLS lettura account
    attivi/scrittura solo Super Admin, Realtime e RPC atomica
    `import_assisted_stats` per aggiornare insieme rose e svincolati).
@@ -487,8 +491,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=35`
-  (coerente con `script.js?v=35`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=36`
+  (coerente con `script.js?v=36`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -546,7 +550,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   non qualità. Categoria di stato titolarità solo per la propria rosa o SUPER ADMIN,
   mai per le rose altrui e mai nel verdetto. Nessun iframe/scraping:
   il Comparatore originale Fantacalcio.it è solo linkato.
-- Analisi avanzata squadra (`analisi-squadra.html?v=35`): unica sezione che
+- Analisi avanzata squadra (`analisi-squadra.html?v=36`): unica sezione che
   sostituisce le precedenti pagine interne Probabili e Formazione
   consigliata, ora rimossi dall’interfaccia; i vecchi URL
   `probabili.html` e `formazione.html` reindirizzano alla nuova pagina.

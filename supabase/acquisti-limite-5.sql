@@ -1056,7 +1056,7 @@ begin
     join public.profiles p on p.id = i.admin_id
    where i.player_id = p_player_id and p.active = true and p.role = 'admin';
   if v_count < 2 then
-    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto dopo 10 giorni.';
+    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto dal terzo giorno (dopo 2 giorni).';
   end if;
   if v_eligible < 2 then
     raise exception 'Asta non programmabile: servono almeno due società interessate con un posto acquisti libero.';

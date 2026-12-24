@@ -4,15 +4,15 @@
 -- Regole:
 -- * interessi esprimibili prima dell'apertura acquisti;
 -- * acquisti/aste dal 01/01/2027 00:00 Europe/Rome;
--- * un solo interesse: acquisto diretto a 1 credito dopo 10 giorni dal
+-- * un solo interesse: acquisto diretto a 1 credito dal terzo giorno (dopo 2 giorni) dal
 --   momento in cui il giocatore è diventato a interesse singolo (mai prima
---   dell'11/01/2027 per gli interessi già presenti a dicembre);
+--   dell'03/01/2027 per gli interessi già presenti a dicembre);
 -- * almeno due interessi: aste automatiche martedì/giovedì 21:00 Europe/Rome,
 --   una ogni 10 minuti, massimo 12 per sera; mai venerdì-lunedì;
 -- * asta non avviata entro le 23:59 Europe/Rome del giorno programmato:
 --   recupero automatico nella prima sessione utile consentita;
 -- * acquisto diretto revocabile solo dal SUPER ADMIN, con nuovo countdown
---   di 10 giorni dalla revoca;
+--   di 2 giorni dalla revoca;
 -- * risultati registrati senza scalare crediti e senza modificare le rose.
 
 create extension if not exists pgcrypto;
@@ -183,7 +183,7 @@ as $$
       public.market_purchases_open_at(),
       p_state.single_since,
       coalesce(p_state.direct_reset_at, '-infinity'::timestamptz)
-    ) + interval '10 days'
+    ) + interval '2 days'
   end;
 $$;
 
@@ -196,7 +196,7 @@ $$;
 
 -- Ricalcola lo stato interessi. p_initial usa le date reali degli interessi
 -- esistenti alla prima inizializzazione; le transizioni successive usano
--- p_now, così il ritorno a un solo interesse fa ripartire i 10 giorni.
+-- p_now, così il ritorno a un solo interesse fa ripartire i 2 giorni.
 create or replace function public.market_recalculate_player_state(
   p_player_id uuid,
   p_now timestamptz default now(),
@@ -940,7 +940,7 @@ begin
    where id = v_purchase.player_id;
 
   -- Ripristina l'interesse originario. Il trigger ricalcola lo stato; poi
-  -- forziamo reset/single_since alla revoca: nuovi 10 giorni pieni.
+  -- forziamo reset/single_since alla revoca: nuovi 2 giorni pieni.
   insert into public.interests(player_id, admin_id, created_at)
   values (v_purchase.player_id, v_purchase.profile_id,
           coalesce(v_purchase.original_interest_created_at, p_now))
@@ -1033,7 +1033,7 @@ begin
     join public.profiles p on p.id = i.admin_id
    where i.player_id = p_player_id and p.active = true and p.role = 'admin';
   if v_count < 2 then
-    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto dopo 10 giorni.';
+    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto dal terzo giorno (dopo 2 giorni).';
   end if;
   begin
     insert into public.auctions(
