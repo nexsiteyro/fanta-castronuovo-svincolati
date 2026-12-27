@@ -6,15 +6,15 @@
   <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Pannello Super Admin">
   <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Pannello Super Admin</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
-  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=36">
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=37">
+  <link rel="stylesheet" href="style.css?v=37">
 </head>
 <body data-page="admin">
   <div id="app-view" hidden>
     <header class="app-header site-header">
       <div class="header-inner header-content container">
         <div class="header-brand brand">
-          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=36" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
+          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=37" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
           <div>
             <p class="header-eyebrow">PORTALE INTERATTIVO</p>
             <p class="header-title">FANTA CASTRONUOVO</p>
@@ -33,15 +33,15 @@
     </header>
     <div class="nav-shell">
       <nav class="main-nav container" aria-label="Navigazione principale">
-        <a class="nav-item" href="dashboard.html?v=36" data-view="dashboard">Home</a>
-        <a class="nav-item" href="svincolati.html?v=36" data-view="players">Svincolati</a>
-        <a class="nav-item" href="classifica.html?v=36" data-view="ranking">Classifica interessi</a>
-        <a class="nav-item" href="aste.html?v=36" data-view="auctions">Aste</a>
-        <a class="nav-item" href="acquisti.html?v=36" data-view="purchases">Acquisti</a>
+        <a class="nav-item" href="dashboard.html?v=37" data-view="dashboard">Home</a>
+        <a class="nav-item" href="svincolati.html?v=37" data-view="players">Svincolati</a>
+        <a class="nav-item" href="classifica.html?v=37" data-view="ranking">Classifica interessi</a>
+        <a class="nav-item" href="aste.html?v=37" data-view="auctions">Aste</a>
+        <a class="nav-item" href="acquisti.html?v=37" data-view="purchases">Acquisti</a>
         <a class="nav-item" href="https://app.fantagoat.it/scambi" target="_blank" rel="noopener noreferrer">Valutatore scambi ↗</a>
-        <a class="nav-item" href="comparatore.html?v=36" data-view="comparator">Comparatore</a>
-        <a class="nav-item" href="analisi-squadra.html?v=36" data-view="analysis">Analisi avanzata squadra</a>
-        <a id="nav-admin" class="nav-item is-active" href="admin.html?v=36" data-view="admin" aria-current="page" hidden>Pannello Super Admin</a>
+        <a class="nav-item" href="comparatore.html?v=37" data-view="comparator">Comparatore</a>
+        <a class="nav-item" href="analisi-squadra.html?v=37" data-view="analysis">Analisi avanzata squadra</a>
+        <a id="nav-admin" class="nav-item is-active" href="admin.html?v=37" data-view="admin" aria-current="page" hidden>Pannello Super Admin</a>
       </nav>
     </div>
     <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -53,7 +53,7 @@
           <article class="card">
             <h3>Mercato</h3>
             <p>Stato attuale: <strong id="admin-market-state">—</strong></p>
-            <p class="muted">A mercato chiuso le squadre possono consultare, ma non manifestare o ritirare interessi. Gli interessi possono essere espressi prima del 01/01/2027; acquisti diretti e aste partono da quella data.</p>
+            <p class="muted">A mercato chiuso le squadre possono consultare, ma non manifestare o ritirare interessi. Gli interessi possono essere espressi prima del 01/01/2027; gli acquisti diretti partono da quella data (dal terzo giorno), le aste da martedì 12/01/2027 alle 21:00.</p>
             <p id="admin-auto-auctions-state" class="form-hint">Programmazione automatica aste: verifica…</p>
             <div class="button-row"><button id="admin-auto-auctions-toggle" class="btn btn-secondary" type="button">Disattiva programmazione automatica</button></div>
             <p class="form-hint">Aste automatiche martedì/giovedì 21:00, massimo 12 per sera, recupero se non avviate entro le 23:59; in Aste, Svincolati e Classifica interessi sono già mostrate giorno, data e ora previsti precisi per ogni giocatore. Mai venerdì-lunedì. Singolo interesse: acquisto diretto a 1 credito dal terzo giorno (dopo 2 giorni), revocabile dal SUPER ADMIN dalla sezione Acquisti. Massimo acquisti per società: a limite completato niente nuovi interessi, partecipazioni ad aste o acquisti.</p>
@@ -64,7 +64,7 @@
                 <button class="btn btn-primary" type="submit">Salva limite</button>
               </div>
               <p class="form-hint" id="admin-purchase-limit-state">Limite attuale: 5 acquisti completati per società. Le modifiche vengono registrate; abbassarlo rimuove interessi residui delle società già al limite.</p>
-              <p class="form-hint"><a href="acquisti.html?v=36">Vai alla sezione Acquisti</a> per contatori, riservati, completati e revoca acquisti diretti.</p>
+              <p class="form-hint"><a href="acquisti.html?v=37">Vai alla sezione Acquisti</a> per contatori, riservati, completati e revoca acquisti diretti.</p>
             </form>
             <div class="button-row">
               <button id="market-open-button" class="btn btn-primary" type="button">Apri mercato</button>
@@ -222,7 +222,7 @@
       </section>
     </main>
     <footer class="app-footer">
-      <img class="footer-logo" src="assets/portale-interattivo.svg?v=36" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
+      <img class="footer-logo" src="assets/portale-interattivo.svg?v=37" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
       <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
     </footer>
   </div>
@@ -283,6 +283,6 @@
   <script src="supabase.js?v=4"></script>
   <script src="trade-model.js?v=7"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="script.js?v=36"></script>
+  <script src="script.js?v=37"></script>
 </body>
 </html>

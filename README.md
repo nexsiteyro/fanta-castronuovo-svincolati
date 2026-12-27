@@ -4,12 +4,12 @@ Portale privato delle squadre FANTA CASTRONUOVO: Home organizzata per aree,
 mercato svincolati, aste indipendenti, sezione Acquisti con limite massimo per società, link esterno al valutatore scambi FantaGOAT, Comparatore rosa/svincolati e Analisi avanzata squadra con importazione guidata Fantametric. URL e repository restano invariati.
 Manifestare interesse **non** significa acquistare o assegnarsi un giocatore.
 Gli interessi possono essere espressi prima dell’apertura acquisti; acquisti
-diretti e aste partono dal **01/01/2027**. Con un solo interesse la società
+diretti partono dal **01/01/2027**; le aste partono da **martedì 12/01/2027 alle 21:00** (spostate di una settimana da ste il 27/12/2026 perché nella settimana precedente si gioca). Con un solo interesse la società
 interessata può acquistare direttamente a **1 credito dal terzo giorno (dopo 2 giorni)** dal
 01/01/2027 o da quando l’interesse è diventato unico. Con almeno due
 interessi il sistema programma automaticamente l’asta martedì/giovedì alle
 21:00 Europe/Rome e il portale mostra già giorno, data e ora previsti
-(es. martedì 5 gennaio 2027 alle 21:00), aggiornati in base agli interessi.
+(es. martedì 12 gennaio 2027 alle 21:00), aggiornati in base agli interessi.
 Una società interessata/partecipante può proporre un’altra data: lo
 spostamento è immediato, solo martedì/mercoledì/giovedì 21:00–22:50, e
 tutti vedono chi l’ha proposto. Ogni società può completare al massimo **5 acquisti**:
@@ -23,7 +23,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=36 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=37 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -61,6 +61,7 @@ fanta-castronuovo-svincolati/
     ├── v30-probabili-recency-proposta-data-aste.sql
     ├── comparatore.sql
     ├── v36-acquisto-diretto-terzo-giorno.sql
+    ├── v37-aste-dal-12-gennaio.sql
     └── functions/
         └── admin-teams/
             └── index.ts
@@ -129,8 +130,9 @@ Per self-hostare i font in futuro (opzionale):
 ## Mercato, Sezione Aste e Sezione Acquisti (massimo 5)
 
 Gli interessi possono essere manifestati o ritirati prima del 01/01/2027,
-ma nessun acquisto diretto e nessuna asta automatica parte prima delle
-00:00 Europe/Rome del 01/01/2027. Il portale e gli interessi non vengono
+ma nessun acquisto diretto parte prima delle 00:00 Europe/Rome del
+01/01/2027 e nessuna asta (automatica, manuale o proposta) si svolge
+prima di martedì 12/01/2027 alle 21:00 Europe/Rome. Il portale e gli interessi non vengono
 chiusi in attesa dell’apertura acquisti.
 
 Con **esattamente un interesse**, la sola società interessata vede data/ora
@@ -155,7 +157,7 @@ ripristinati automaticamente.
 
 ### Limite massimo: 5 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=36`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=37`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
 (es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
@@ -188,15 +190,15 @@ lato server in acquisto diretto, join, offerta, validazione e cambio limite;
 il SUPER ADMIN non può validare un sesto acquisto salvo modifica del limite.
 Crediti e rose non vengono modificati automaticamente.
 
-Con **almeno due interessi**, dal 01/01/2027 il sistema programma
+Con **almeno due interessi**, da martedì 12/01/2027 alle 21:00 il sistema programma
 automaticamente le aste **martedì e giovedì alle 21:00 Europe/Rome**, una
 ogni 10 minuti, massimo **12 per sera** (21:00-22:50), con overflow alla
 sessione successiva. Non vengono usati venerdì, sabato, domenica o lunedì.
 L’ordine è deterministico: più interessi prima, poi data in cui il giocatore
 ha raggiunto due interessi, poi nome. Le nuove programmazioni automatiche
 hanno almeno due ore di preavviso. Un cron Supabase ogni 5 minuti esegue
-l’automazione anche se nessuno apre il portale; prima del 01/01/2027 è no-op.
-Già prima del 01/01/2027 la sezione Aste mostra **Prossime aste automatiche
+l’automazione anche se nessuno apre il portale; prima del 12/01/2027 è no-op.
+Già prima del 12/01/2027 la sezione Aste mostra **Prossime aste automatiche
 previste**, distinta dalle aste già programmate: per ogni giocatore con almeno
 due interessi eleggibili compaiono società interessate e **giorno, data e ora
 precisi Europe/Rome**. La stessa data prevista è mostrata in Svincolati,
@@ -219,7 +221,7 @@ SUPER ADMIN — può scegliere una data e, facoltativamente, uno slot
 slot libero dalle 21:00. La RPC atomica `auction_propose_date` crea subito
 l’asta se era solo prevista oppure sposta quella esistente, senza
 approvazione. Sono ammessi solo martedì, mercoledì e giovedì Europe/Rome
-dal 01/01/2027, con preavviso minimo di 2 ore, massimo 12 aste per sera e
+dal 12/01/2027, con preavviso minimo di 2 ore, massimo 12 aste per sera e
 nessun conflitto entro 10 minuti; venerdì-lunedì, date passate, aste già
 iniziate/concluse, giocatori acquistati e società non interessate vengono
 rifiutati server-side. Nuova data precisa, società proponente e data della
@@ -373,7 +375,10 @@ In Supabase → SQL Editor:
 12. Esegui tutto `supabase/v36-acquisto-diretto-terzo-giorno.sql`
    (acquisto diretto dal terzo giorno, dopo 2 giorni; interessi già
    unici a dicembre acquistabili dal 03/01/2027).
-13. Esegui tutto `supabase/comparatore.sql` (tabella leggera
+13. Esegui tutto `supabase/v37-aste-dal-12-gennaio.sql`
+   (aste spostate alla settimana successiva: prima sessione martedì
+   12/01/2027 alle 21:00 Europe/Rome; acquisti diretti invariati).
+14. Esegui tutto `supabase/comparatore.sql` (tabella leggera
    `free_agent_stats`, ultimo stato per svincolato, RLS lettura account
    attivi/scrittura solo Super Admin, Realtime e RPC atomica
    `import_assisted_stats` per aggiornare insieme rose e svincolati).
@@ -491,8 +496,8 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=36`
-  (coerente con `script.js?v=36`) per evitare che la cache del browser mostri
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=37`
+  (coerente con `script.js?v=37`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema
   “Sistema operativo funzionante” in verde con pallino quando i dati sono
@@ -550,7 +555,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   non qualità. Categoria di stato titolarità solo per la propria rosa o SUPER ADMIN,
   mai per le rose altrui e mai nel verdetto. Nessun iframe/scraping:
   il Comparatore originale Fantacalcio.it è solo linkato.
-- Analisi avanzata squadra (`analisi-squadra.html?v=36`): unica sezione che
+- Analisi avanzata squadra (`analisi-squadra.html?v=37`): unica sezione che
   sostituisce le precedenti pagine interne Probabili e Formazione
   consigliata, ora rimossi dall’interfaccia; i vecchi URL
   `probabili.html` e `formazione.html` reindirizzano alla nuova pagina.

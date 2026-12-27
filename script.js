@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=36: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=37: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=36";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=36", ranking: "classifica.html?v=36", auctions: "aste.html?v=36", purchases: "acquisti.html?v=36", comparator: "comparatore.html?v=36", analysis: "analisi-squadra.html?v=36", admin: "admin.html?v=36" };
+const HOME_URL = "dashboard.html?v=37";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=37", ranking: "classifica.html?v=37", auctions: "aste.html?v=37", purchases: "acquisti.html?v=37", comparator: "comparatore.html?v=37", analysis: "analisi-squadra.html?v=37", admin: "admin.html?v=37" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -106,10 +106,10 @@ function auctionProposalHtml(playerId, context) {
   }
   return '<div class="auction-proposal" data-proposal-key="' + escapeHtml(key) + '">' +
     '<strong>Proponi data asta</strong>' +
-    '<p class="form-hint">Solo martedì, mercoledì o giovedì dal 01/01/2027, fascia 21:00–22:50. ' +
+    '<p class="form-hint">Solo martedì, mercoledì o giovedì dal 12/01/2027, fascia 21:00–22:50. ' +
     'Confermando, l’asta si sposta subito alla data indicata, senza approvazione, e tutti vedranno chi l’ha proposta.</p>' +
     '<div class="auction-proposal-row">' +
-    '<label>Data<input type="date" min="2027-01-01" data-proposal-date aria-label="Data proposta asta"></label>' +
+    '<label>Data<input type="date" min="2027-01-12" data-proposal-date aria-label="Data proposta asta"></label>' +
     '<label>Ora<select data-proposal-time aria-label="Ora proposta asta">' + times.join("") + '</select></label>' +
     '<button class="btn btn-secondary" type="button" data-auction-action="propose-date" ' +
     'data-player-id="' + escapeHtml(playerId) + '" ' + (state.auctionBusy ? 'disabled' : '') +
@@ -525,7 +525,7 @@ function renderPurchaseLimitBanner() {
       '<div class="purchase-limit-banner is-info"><strong>Limite acquisti: massimo ' +
       limit + ' per società.</strong> A ' + limit + '/' + limit +
       ' completati una società non può più manifestare interessi, partecipare ad aste o acquistare. ' +
-      '<a href="acquisti.html?v=36">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=37">Vai ad Acquisti</a></div>';
     return;
   }
   const counts = myPurchaseCounts();
@@ -537,23 +537,23 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=36">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=37">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=36">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=37">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=36">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=37">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = '<div class="purchase-limit-banner is-info">' +
       '<strong>' + escapeHtml(purchaseCountsText(counts)) + '.</strong> ' +
       'Massimo ' + counts.limit + ' acquisti completati per società. ' +
-      '<a href="acquisti.html?v=36">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=37">Vai ad Acquisti</a></div>';
   }
 }
 function renderHeader() {
@@ -1046,7 +1046,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=36");
+  window.location.replace("index.html?v=37");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -4666,7 +4666,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=36&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=37&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -4896,7 +4896,7 @@ async function handleAutoAuctionsToggle() {
   if (!await confirmDialog(
     next ? 'Riattivare la programmazione automatica?' : 'Disattivare la programmazione automatica?',
     next
-      ? 'Dal 01/01/2027 il sistema programmerà automaticamente i giocatori con almeno due interessi martedì/giovedì alle 21:00 e gestirà i recuperi. Le date previste precise torneranno visibili in Aste, Svincolati e Classifica interessi.'
+      ? 'Da martedì 12/01/2027 alle 21:00 il sistema programmerà automaticamente i giocatori con almeno due interessi martedì/giovedì alle 21:00 e gestirà i recuperi. Le date previste precise torneranno visibili in Aste, Svincolati e Classifica interessi.'
       : 'Non verranno create nuove aste automatiche né recuperi automatici. Le aste già programmate e quelle manuali non verranno annullate.',
     next ? 'Riattiva' : 'Disattiva')) return;
   state.auctionBusy = true;
@@ -4967,7 +4967,7 @@ function renderPredictedAuctions() {
     note.textContent = !autoAuctionsEnabled()
       ? 'Automazione disattivata dal SUPER ADMIN: queste date non vengono generate e le aste restano manuali.'
       : items.length
-        ? 'Queste sono previsioni precise in base agli interessi attuali, non aste già create. Le aste automatiche vengono programmate dal sistema dal 01/01/2027; le date possono cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio o se il SUPER ADMIN sposta/annulla.'
+        ? 'Queste sono previsioni precise in base agli interessi attuali, non aste già create. Le aste automatiche vengono programmate dal sistema da martedì 12/01/2027 alle 21:00; le date possono cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio o se il SUPER ADMIN sposta/annulla.'
         : 'Quando un giocatore avrà almeno due interessi eleggibili, qui compariranno giorno, data e ora previsti.';
   }
 }
@@ -5469,7 +5469,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=36");
+      window.location.replace("index.html?v=37");
     }
   } catch (error) {
     console.warn(error);
@@ -5479,7 +5479,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=36"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=37"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");

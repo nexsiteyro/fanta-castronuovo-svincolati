@@ -419,7 +419,7 @@ begin
 
   select * into v_settings from public.market_settings where id = 1;
   if coalesce(v_settings.auto_auctions_enabled, false)
-     and now() >= public.market_purchases_open_at() then
+     and now() >= public.market_auctions_open_at() then
     perform public.market_slot_lock();
   end if;
   perform public.auction_lock_player(v_player_id);
@@ -430,7 +430,7 @@ begin
   v_state := public.market_recalculate_player_state(v_player_id, now(), false, false);
   if v_state.interest_count < 2 then
     perform public.market_cancel_auto_auction_if_below_two(v_player_id, now());
-  elsif now() >= public.market_purchases_open_at() then
+  elsif now() >= public.market_auctions_open_at() then
     perform public.market_schedule_auto_auction_internal(v_player_id, now());
   end if;
   return coalesce(new, old);
@@ -449,7 +449,7 @@ begin
     perform public.market_purchase_limit_lock();
     select * into v_settings from public.market_settings where id = 1;
     if coalesce(v_settings.auto_auctions_enabled, false)
-       and now() >= public.market_purchases_open_at() then
+       and now() >= public.market_auctions_open_at() then
       perform public.market_slot_lock();
     end if;
     for v_player_id in
@@ -458,7 +458,7 @@ begin
       perform public.auction_lock_player(v_player_id);
       perform public.market_recalculate_player_state(v_player_id, now(), false, false);
       perform public.market_cancel_auto_auction_if_below_two(v_player_id, now());
-      if now() >= public.market_purchases_open_at() then
+      if now() >= public.market_auctions_open_at() then
         perform public.market_schedule_auto_auction_internal(v_player_id, now());
       end if;
     end loop;
@@ -487,7 +487,7 @@ begin
   perform public.market_purchase_limit_lock();
   select * into v_settings from public.market_settings where id = 1;
   if not coalesce(v_settings.auto_auctions_enabled, false)
-     or p_now < public.market_purchases_open_at() then
+     or p_now < public.market_auctions_open_at() then
     return null;
   end if;
 
@@ -522,7 +522,7 @@ begin
   end if;
 
   v_slot := public.market_find_auction_slot(
-    greatest(p_now + interval '2 hours', public.market_purchases_open_at()),
+    greatest(p_now + interval '2 hours', public.market_auctions_open_at()),
     null, null);
 
   insert into public.auctions(
@@ -621,7 +621,7 @@ begin
   perform public.market_purchase_limit_lock();
   v_limit_cleanup := public.market_purchase_limit_enforce_all(p_now);
   select * into v_settings from public.market_settings where id = 1;
-  if p_now < public.market_purchases_open_at() then
+  if p_now < public.market_auctions_open_at() then
     return jsonb_build_object('server_now', p_now, 'status', 'before_opening',
       'scheduled', 0, 'recovered', 0, 'cancelled', 0,
       'purchase_limit_cleanup', v_limit_cleanup);
@@ -675,7 +675,7 @@ begin
     end if;
 
     v_slot := public.market_find_auction_slot(
-      greatest(p_now + interval '2 hours', public.market_purchases_open_at()),
+      greatest(p_now + interval '2 hours', public.market_auctions_open_at()),
       v_auction.id,
       (v_auction.scheduled_at at time zone 'Europe/Rome')::date);
 
@@ -1036,8 +1036,8 @@ declare
 begin
   perform public.market_purchase_limit_lock();
   if p_scheduled_at is null then raise exception 'Scegli data e ora dell’asta.'; end if;
-  if p_scheduled_at < public.market_purchases_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 01/01/2027.';
+  if p_scheduled_at < public.market_auctions_open_at() then
+    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
   end if;
   perform public.auction_lock_player(p_player_id);
   select * into v_player from public.players where id = p_player_id for update;
@@ -1102,8 +1102,8 @@ declare
 begin
   perform public.market_purchase_limit_lock();
   if p_scheduled_at is null then raise exception 'Scegli la nuova data e ora.'; end if;
-  if p_scheduled_at < public.market_purchases_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 01/01/2027.';
+  if p_scheduled_at < public.market_auctions_open_at() then
+    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
   end if;
   select player_id into v_auction.player_id from public.auctions where id = p_auction_id;
   perform public.auction_lock_player(v_auction.player_id);
@@ -1209,8 +1209,8 @@ declare
   v_blocked text;
 begin
   perform public.market_purchase_limit_lock();
-  if now() < public.market_purchases_open_at() then
-    raise exception 'Le aste aprono il 01/01/2027.';
+  if now() < public.market_auctions_open_at() then
+    raise exception 'Le aste aprono martedì 12/01/2027 alle 21:00.';
   end if;
   select player_id into v_auction.player_id
     from public.auctions where id = p_auction_id;
@@ -1672,8 +1672,8 @@ declare
 begin
   perform public.market_purchase_limit_lock();
   if p_scheduled_at is null then raise exception 'Scegli data e ora della nuova asta.'; end if;
-  if p_scheduled_at < public.market_purchases_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 01/01/2027.';
+  if p_scheduled_at < public.market_auctions_open_at() then
+    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
   end if;
   select player_id into v_old.player_id from public.auctions where id = p_auction_id;
   perform public.auction_lock_player(v_old.player_id);

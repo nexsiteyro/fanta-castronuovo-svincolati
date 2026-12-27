@@ -3,7 +3,7 @@
 --
 -- Regole:
 -- * interessi esprimibili prima dell'apertura acquisti;
--- * acquisti/aste dal 01/01/2027 00:00 Europe/Rome;
+-- * acquisti diretti dal 01/01/2027 00:00 Europe/Rome; aste da martedì 12/01/2027 21:00;
 -- * un solo interesse: acquisto diretto a 1 credito dal terzo giorno (dopo 2 giorni) dal
 --   momento in cui il giocatore è diventato a interesse singolo (mai prima
 --   dell'03/01/2027 per gli interessi già presenti a dicembre);
@@ -170,6 +170,18 @@ as $$
     (select purchases_open_at from public.market_settings where id = 1),
     '2027-01-01 00:00:00 Europe/Rome'::timestamptz
   );
+$$;
+
+-- Apertura aste separata dagli acquisti diretti: prima sessione
+-- martedì 12/01/2027 alle 21:00 Europe/Rome (spostata di una settimana
+-- da ste il 27/12/2026 perché nella settimana precedente si gioca).
+-- Restituisce le 00:00 del 12/01 così l'automazione del mattino crea
+-- già le aste della sera; gli slot restano 21:00-22:50 mar/gio.
+create or replace function public.market_auctions_open_at()
+returns timestamptz
+language sql stable security definer set search_path = public
+as $$
+  select '2027-01-12 00:00:00 Europe/Rome'::timestamptz;
 $$;
 
 create or replace function public.market_direct_eligible_at(
@@ -356,7 +368,7 @@ as $$
 declare
   v_floor timestamptz := greatest(
     coalesce(p_not_before, now()),
-    public.market_purchases_open_at()
+    public.market_auctions_open_at()
   );
   v_start_date date := (v_floor at time zone 'Europe/Rome')::date;
   v_dates date[] := '{}'::date[];
@@ -434,7 +446,7 @@ declare
 begin
   select * into v_settings from public.market_settings where id = 1;
   if not coalesce(v_settings.auto_auctions_enabled, false)
-     or p_now < public.market_purchases_open_at() then
+     or p_now < public.market_auctions_open_at() then
     return null;
   end if;
 
@@ -462,9 +474,9 @@ begin
   end if;
 
   -- Almeno due ore di preavviso per le nuove programmazioni automatiche;
-  -- il backlog presente al 01/01 viene comunque messo nella prima sessione.
+  -- il backlog presente al 12/01 viene comunque messo nella prima sessione.
   v_slot := public.market_find_auction_slot(
-    greatest(p_now + interval '2 hours', public.market_purchases_open_at()),
+    greatest(p_now + interval '2 hours', public.market_auctions_open_at()),
     null, null);
 
   insert into public.auctions(
@@ -548,7 +560,7 @@ declare
   v_local_date date := (p_now at time zone 'Europe/Rome')::date;
 begin
   select * into v_settings from public.market_settings where id = 1;
-  if p_now < public.market_purchases_open_at() then
+  if p_now < public.market_auctions_open_at() then
     return jsonb_build_object('server_now', p_now, 'status', 'before_opening',
       'scheduled', 0, 'recovered', 0, 'cancelled', 0);
   end if;
@@ -594,7 +606,7 @@ begin
     end if;
 
     v_slot := public.market_find_auction_slot(
-      greatest(p_now + interval '2 hours', public.market_purchases_open_at()),
+      greatest(p_now + interval '2 hours', public.market_auctions_open_at()),
       v_auction.id,
       (v_auction.scheduled_at at time zone 'Europe/Rome')::date);
 
@@ -671,7 +683,7 @@ declare
 begin
   select * into v_settings from public.market_settings where id = 1;
   if coalesce(v_settings.auto_auctions_enabled, false)
-     and now() >= public.market_purchases_open_at() then
+     and now() >= public.market_auctions_open_at() then
     perform public.market_slot_lock();
   end if;
   perform public.auction_lock_player(v_player_id);
@@ -684,7 +696,7 @@ begin
   v_state := public.market_recalculate_player_state(v_player_id, now(), false, false);
   if v_state.interest_count < 2 then
     perform public.market_cancel_auto_auction_if_below_two(v_player_id, now());
-  elsif now() >= public.market_purchases_open_at() then
+  elsif now() >= public.market_auctions_open_at() then
     perform public.market_schedule_auto_auction_internal(v_player_id, now());
   end if;
   return coalesce(new, old);
@@ -731,7 +743,7 @@ begin
   if old.active is distinct from new.active or old.role is distinct from new.role then
     select * into v_settings from public.market_settings where id = 1;
     if coalesce(v_settings.auto_auctions_enabled, false)
-       and now() >= public.market_purchases_open_at() then
+       and now() >= public.market_auctions_open_at() then
       perform public.market_slot_lock();
     end if;
     for v_player_id in
@@ -740,7 +752,7 @@ begin
       perform public.auction_lock_player(v_player_id);
       perform public.market_recalculate_player_state(v_player_id, now(), false, false);
       perform public.market_cancel_auto_auction_if_below_two(v_player_id, now());
-      if now() >= public.market_purchases_open_at() then
+      if now() >= public.market_auctions_open_at() then
         perform public.market_schedule_auto_auction_internal(v_player_id, now());
       end if;
     end loop;
@@ -1006,7 +1018,7 @@ end;
 $$;
 
 -- --------------------------------------------- override RPC aste esistenti
--- Programmazione manuale: solo date dal 01/01/2027 e giocatore disponibile.
+-- Programmazione manuale: solo date dal 12/01/2027 e giocatore disponibile.
 create or replace function public.auction_schedule(
   p_player_id uuid, p_scheduled_at timestamptz
 ) returns jsonb
@@ -1019,8 +1031,8 @@ declare
   v_count integer;
 begin
   if p_scheduled_at is null then raise exception 'Scegli data e ora dell’asta.'; end if;
-  if p_scheduled_at < public.market_purchases_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 01/01/2027.';
+  if p_scheduled_at < public.market_auctions_open_at() then
+    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
   end if;
   perform public.auction_lock_player(p_player_id);
   select * into v_player from public.players where id = p_player_id for update;
@@ -1073,8 +1085,8 @@ declare
   v_auction public.auctions;
 begin
   if p_scheduled_at is null then raise exception 'Scegli la nuova data e ora.'; end if;
-  if p_scheduled_at < public.market_purchases_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 01/01/2027.';
+  if p_scheduled_at < public.market_auctions_open_at() then
+    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
   end if;
   select player_id into v_auction.player_id from public.auctions where id = p_auction_id;
   perform public.auction_lock_player(v_auction.player_id);
@@ -1178,8 +1190,8 @@ declare
   v_active integer;
   v_present integer;
 begin
-  if now() < public.market_purchases_open_at() then
-    raise exception 'Le aste aprono il 01/01/2027.';
+  if now() < public.market_auctions_open_at() then
+    raise exception 'Le aste aprono martedì 12/01/2027 alle 21:00.';
   end if;
   select player_id into v_auction.player_id
     from public.auctions where id = p_auction_id;
@@ -1366,8 +1378,8 @@ declare
   v_count integer;
 begin
   if p_scheduled_at is null then raise exception 'Scegli data e ora della nuova asta.'; end if;
-  if p_scheduled_at < public.market_purchases_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 01/01/2027.';
+  if p_scheduled_at < public.market_auctions_open_at() then
+    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
   end if;
   select player_id into v_old.player_id from public.auctions where id = p_auction_id;
   perform public.auction_lock_player(v_old.player_id);
@@ -1421,7 +1433,7 @@ end;
 $$;
 
 -- ------------------------------------------------------------- permessi RPC
-revoke all on function public.market_purchases_open_at() from public, anon;
+revoke all on function public.market_auctions_open_at() from public, anon;
 revoke all on function public.market_direct_eligible_at(public.player_market_state)
   from public, anon, authenticated;
 revoke all on function public.market_slot_lock() from public, anon, authenticated;
@@ -1453,7 +1465,7 @@ revoke all on function public.direct_purchase_revoke_internal(uuid, uuid, timest
 revoke all on function public.direct_purchase_player(uuid, uuid) from public, anon;
 revoke all on function public.direct_purchase_admin_revoke(uuid) from public, anon;
 revoke all on function public.market_set_auto_auctions_enabled(boolean) from public, anon;
-grant execute on function public.market_purchases_open_at() to authenticated;
+grant execute on function public.market_auctions_open_at() to authenticated;
 grant execute on function public.direct_purchase_player(uuid, uuid) to authenticated;
 grant execute on function public.direct_purchase_admin_revoke(uuid) to authenticated;
 grant execute on function public.market_set_auto_auctions_enabled(boolean) to authenticated;
@@ -1474,7 +1486,7 @@ begin
 end;
 $$;
 
--- Automazione reale lato server ogni 5 minuti. Prima del 01/01/2027 è no-op.
+-- Automazione reale lato server ogni 5 minuti. Prima del 12/01/2027 è no-op.
 do $$
 begin
   if exists (select 1 from cron.job where jobname = 'fanta-market-auction-automation') then

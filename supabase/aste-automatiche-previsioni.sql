@@ -5,7 +5,7 @@
 -- dell'apertura acquisti. Replica l'algoritmo reale di automazione:
 -- * sessioni martedi'/giovedi' 21:00 Europe/Rome, slot ogni 10 minuti;
 -- * massimo 12 aste aperte per sera e nessun conflitto entro 10 minuti;
--- * almeno due ore di preavviso e mai prima del 01/01/2027;
+-- * almeno due ore di preavviso e mai prima di martedì 12/01/2027 21:00;
 -- * ordine: piu' interessi, data raggiungimento due interessi, nome;
 -- * aste gia' programmate/manuali e recuperi dovuti occupano gli slot;
 -- * servono almeno due societa' interessate con un posto acquisti libero;
@@ -58,7 +58,7 @@ as $$
 declare
   v_floor timestamptz := greatest(
     coalesce(p_not_before, now()),
-    public.market_purchases_open_at()
+    public.market_auctions_open_at()
   );
   v_start_date date := (v_floor at time zone 'Europe/Rome')::date;
   v_dates date[] := '{}'::date[];
@@ -137,7 +137,7 @@ begin
   select * into v_settings from public.market_settings where id = 1;
   v_floor := greatest(
     p_now + interval '2 hours',
-    public.market_purchases_open_at()
+    public.market_auctions_open_at()
   );
 
   -- Aste aperte non scadute: occupano gia' data/ora e conteggio serale.
@@ -292,12 +292,13 @@ begin
   return jsonb_build_object(
     'server_now', p_now,
     'purchases_open_at', public.market_purchases_open_at(),
+    'auctions_open_at', public.market_auctions_open_at(),
     'auto_auctions_enabled',
       coalesce(v_settings.auto_auctions_enabled, false),
     'status', case
       when not coalesce(v_settings.auto_auctions_enabled, false)
         then 'disabled'
-      when p_now < public.market_purchases_open_at()
+      when p_now < public.market_auctions_open_at()
         then 'before_opening'
       else 'ok'
     end,

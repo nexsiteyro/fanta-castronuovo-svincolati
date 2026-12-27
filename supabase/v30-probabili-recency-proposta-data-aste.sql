@@ -200,8 +200,8 @@ begin
   if p_scheduled_at is null then
     raise exception 'Scegli la data dell’asta.';
   end if;
-  if p_scheduled_at < public.market_purchases_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 01/01/2027.';
+  if p_scheduled_at < public.market_auctions_open_at() then
+    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
   end if;
   if p_scheduled_at < now() + interval '2 hours' then
     raise exception 'Serve un preavviso minimo di 2 ore per spostare un’asta.';
