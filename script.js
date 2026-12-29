@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=43: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=44: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=43";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=43", ranking: "classifica.html?v=43", auctions: "aste.html?v=43", purchases: "acquisti.html?v=43", comparator: "comparatore.html?v=43", analysis: "analisi-squadra.html?v=43", notifications: "notifiche.html?v=43", admin: "admin.html?v=43" };
+const HOME_URL = "dashboard.html?v=44";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=44", ranking: "classifica.html?v=44", auctions: "aste.html?v=44", purchases: "acquisti.html?v=44", comparator: "comparatore.html?v=44", analysis: "analisi-squadra.html?v=44", notifications: "notifiche.html?v=44", admin: "admin.html?v=44" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -540,18 +540,18 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=43">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=44">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=43">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=44">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=43">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=44">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = "";
   }
@@ -1002,6 +1002,7 @@ async function enterApp(logLogin) {
   showView(PAGE);
   if (PAGE === "notifications") initNotificationsPage();
   syncPushSubscriptionIfGranted();
+  maybeShowNotificationPrompt();
   if (PAGE === "auctions") startAuctionLoops();
   if (PAGE === "purchases") {
     if (state.purchaseClockTimer) clearInterval(state.purchaseClockTimer);
@@ -1057,7 +1058,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=43");
+  window.location.replace("index.html?v=44");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -4671,7 +4672,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=43&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=44&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -5397,7 +5398,7 @@ function openInstallHelp() {
         "Apri questa pagina in <strong>Safari</strong>.",
         "Tocca <strong>Condividi</strong> nella barra di Safari.",
         "Scegli <strong>Aggiungi alla schermata Home</strong>.",
-        "Tocca <strong>Aggiungi</strong>, poi apri <strong>FANTA</strong> dalla Home e attiva le notifiche."
+        "Tocca <strong>Aggiungi</strong>, poi apri <strong>Portale Interattivo FANTA CASTRONUOVO</strong> dalla Home e attiva le notifiche."
       ]
     : [
         "Apri il menu del browser (<strong>⋮</strong>).",
@@ -5420,7 +5421,7 @@ window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = null;
   renderInstallAppButtons();
   renderNotificationsPage();
-  toast("App FANTA installata su questo dispositivo.", "success");
+  toast("App Portale Interattivo FANTA CASTRONUOVO installata su questo dispositivo.", "success");
 });
 async function promptInstallApp() {
   if (isStandaloneApp()) {
@@ -5702,6 +5703,102 @@ async function initNotificationsPage() {
   await renderNotificationsPage();
 }
 
+/* Proposta notifiche al primo accesso in Home: mai richiesta permesso
+   automatica (iOS richiede un tocco), "Più tardi" vale solo per questa
+   sessione e la proposta torna al prossimo accesso finché non attive. */
+let notificationPromptShown = false;
+function notificationPromptDismissedKey() {
+  return "fanta-notif-prompt-later-" + (state.profile ? state.profile.id : "guest");
+}
+function closeNotificationPrompt(later) {
+  const modal = $("#notif-prompt-modal");
+  if (modal) modal.hidden = true;
+  if (later) {
+    try { sessionStorage.setItem(notificationPromptDismissedKey(), "1"); } catch (_) {}
+  }
+}
+async function maybeShowNotificationPrompt() {
+  if (PAGE !== "dashboard" || !state.profile || notificationPromptShown) return;
+  try {
+    if (sessionStorage.getItem(notificationPromptDismissedKey()) === "1") return;
+  } catch (_) {}
+  const iosNeedsInstall = isIosDevice() && !isStandaloneApp();
+  if (!iosNeedsInstall) {
+    if (!vapidPublicKey() || !pushSupported()) return;
+    const subscription = await currentPushSubscription();
+    if (subscription && Notification.permission === "granted") return;
+  }
+  notificationPromptShown = true;
+  let modal = $("#notif-prompt-modal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "notif-prompt-modal";
+    modal.className = "install-help-backdrop notif-prompt-backdrop";
+    modal.innerHTML = `
+      <section class="install-help-card notif-prompt-card" role="dialog" aria-modal="true"
+        aria-labelledby="notif-prompt-title">
+        <p class="eyebrow">🔔 Non perdere le aste</p>
+        <h3 id="notif-prompt-title">Attiva le notifiche</h3>
+        <div id="notif-prompt-body"></div>
+        <button class="btn btn-primary notif-prompt-main" type="button"
+          id="notif-prompt-main-button">Attiva notifiche</button>
+        <button class="notif-prompt-later" type="button"
+          id="notif-prompt-later-button">Più tardi</button>
+      </section>`;
+    document.body.appendChild(modal);
+    modal.querySelector("#notif-prompt-later-button")
+      .addEventListener("click", () => closeNotificationPrompt(true));
+  }
+  const body = modal.querySelector("#notif-prompt-body");
+  const mainButton = modal.querySelector("#notif-prompt-main-button");
+  const permission = pushSupported() ? Notification.permission : "unsupported";
+  if (iosNeedsInstall) {
+    body.innerHTML = `<p>Su iPhone le notifiche arrivano solo dall’app installata:
+      installala nella schermata Home e aprila da lì, poi attiva le notifiche
+      per ricevere l’avviso <strong>10 minuti prima dell’asta</strong>,
+      i rilanci che ti superano e gli acquisti diretti disponibili.</p>`;
+    mainButton.textContent = "Installa app";
+    mainButton.onclick = async () => {
+      closeNotificationPrompt(true);
+      await promptInstallApp();
+    };
+  } else if (permission === "denied") {
+    body.innerHTML = `<p>Le notifiche risultano <strong>bloccate</strong> per
+      questa app. Per riattivarle: apri <strong>Impostazioni → Notifiche →
+      Portale Interattivo FANTA CASTRONUOVO</strong> e consenti le notifiche,
+      poi riapri l’app e tocca Attiva notifiche.</p>
+      <p>Ti avvisano 10 minuti prima dell’asta, se qualcuno ti supera e
+      quando un acquisto diretto è disponibile per te.</p>`;
+    mainButton.textContent = "Ho capito";
+    mainButton.onclick = () => closeNotificationPrompt(true);
+  } else {
+    body.innerHTML = `<p>Con le notifiche attive ricevi subito:</p>
+      <ul class="notif-prompt-reasons">
+        <li>⏰ avviso <strong>10 minuti prima dell’asta</strong>;</li>
+        <li>🔥 avviso se qualcuno <strong>ti supera con un rilancio</strong>;</li>
+        <li>👀 nuovi interessi sui giocatori che segui;</li>
+        <li>💰 <strong>acquisto diretto disponibile</strong> per la tua società.</li>
+      </ul>`;
+    mainButton.textContent = "Attiva notifiche";
+    mainButton.onclick = async () => {
+      mainButton.disabled = true;
+      try {
+        await enablePushNotifications();
+        const subscription = await currentPushSubscription();
+        if (subscription && Notification.permission === "granted") {
+          closeNotificationPrompt(false);
+        } else if (Notification.permission === "denied") {
+          notificationPromptShown = false;
+          modal.hidden = true;
+          await maybeShowNotificationPrompt();
+        }
+      } finally { mainButton.disabled = false; }
+    };
+  }
+  modal.hidden = false;
+  mainButton.focus();
+}
+
 function bindEvents() {
   on("#notif-enable-button", "click", enablePushNotifications);
   on("#notif-disable-button", "click", disablePushNotifications);
@@ -5917,7 +6014,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=43");
+      window.location.replace("index.html?v=44");
     }
   } catch (error) {
     console.warn(error);
@@ -5927,7 +6024,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=43"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=44"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");
