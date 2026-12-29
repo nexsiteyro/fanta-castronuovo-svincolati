@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=45: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=46: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=45";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=45", ranking: "classifica.html?v=45", auctions: "aste.html?v=45", purchases: "acquisti.html?v=45", comparator: "comparatore.html?v=45", analysis: "analisi-squadra.html?v=45", notifications: "notifiche.html?v=45", admin: "admin.html?v=45" };
+const HOME_URL = "dashboard.html?v=46";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=46", ranking: "classifica.html?v=46", auctions: "aste.html?v=46", purchases: "acquisti.html?v=46", comparator: "comparatore.html?v=46", analysis: "analisi-squadra.html?v=46", notifications: "notifiche.html?v=46", admin: "admin.html?v=46" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -271,9 +271,43 @@ function formatCountdownUntil(date) {
   if (hours > 0) return "tra " + hours + "h" + (mins ? " " + mins + "m" : "");
   return "tra " + mins + " minuti";
 }
+const AUTO_AUCTIONS_FIRST_AT = new Date("2027-01-08T21:00:00+01:00");
 function autoAuctionPreviewItems() {
-  return state.autoAuctionPreview && Array.isArray(state.autoAuctionPreview.items)
+  const items = state.autoAuctionPreview && Array.isArray(state.autoAuctionPreview.items)
     ? state.autoAuctionPreview.items : [];
+  if (!items.some((item) => new Date(item.predicted_at) < AUTO_AUCTIONS_FIRST_AT)) return items;
+  // Difesa v46: nessuna previsione automatica prima di venerdì 08/01/2027
+  // 21:00, anche se una preview backend vecchia restituisce il 01/01.
+  // Le proposte già programmate restano occupate e non vengono spostate.
+  const occupied = new Set(state.auctions
+    .filter((auction) => ["scheduled","waiting","live","paused","awaiting_validation"].includes(auction.status))
+    .map((auction) => new Date(auction.scheduled_at).getTime()));
+  items.filter((item) => new Date(item.predicted_at) >= AUTO_AUCTIONS_FIRST_AT)
+    .forEach((item) => occupied.add(new Date(item.predicted_at).getTime()));
+  const days = AUCTION_ALLOWED_DAYS.filter((day) => day >= "2027-01-08");
+  let dayIndex = 0;
+  let slotIndex = 0;
+  const nextSlot = () => {
+    while (dayIndex < days.length) {
+      while (slotIndex < 12) {
+        const minutes = 21 * 60 + slotIndex * 10;
+        const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+        const mm = String(minutes % 60).padStart(2, "0");
+        const slot = new Date(days[dayIndex] + "T" + hh + ":" + mm + ":00+01:00");
+        slotIndex += 1;
+        if (!occupied.has(slot.getTime())) {
+          occupied.add(slot.getTime());
+          return slot;
+        }
+      }
+      dayIndex += 1;
+      slotIndex = 0;
+    }
+    return AUTO_AUCTIONS_FIRST_AT;
+  };
+  return items.map((item) => new Date(item.predicted_at) < AUTO_AUCTIONS_FIRST_AT
+    ? { ...item, predicted_at: nextSlot().toISOString() }
+    : item).sort((a, b) => new Date(a.predicted_at) - new Date(b.predicted_at));
 }
 function autoAuctionPreviewForPlayer(playerId) {
   return autoAuctionPreviewItems().find((row) => row.player_id === playerId) || null;
@@ -540,18 +574,18 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=45">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=46">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=45">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=46">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=45">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=46">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = "";
   }
@@ -1058,7 +1092,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=45");
+  window.location.replace("index.html?v=46");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -4672,7 +4706,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=45&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=46&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -6014,7 +6048,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=45");
+      window.location.replace("index.html?v=46");
     }
   } catch (error) {
     console.warn(error);
@@ -6024,7 +6058,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=45"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=46"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");
