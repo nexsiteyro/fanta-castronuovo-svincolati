@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=42: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=43: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=42";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=42", ranking: "classifica.html?v=42", auctions: "aste.html?v=42", purchases: "acquisti.html?v=42", comparator: "comparatore.html?v=42", analysis: "analisi-squadra.html?v=42", notifications: "notifiche.html?v=42", admin: "admin.html?v=42" };
+const HOME_URL = "dashboard.html?v=43";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=43", ranking: "classifica.html?v=43", auctions: "aste.html?v=43", purchases: "acquisti.html?v=43", comparator: "comparatore.html?v=43", analysis: "analisi-squadra.html?v=43", notifications: "notifiche.html?v=43", admin: "admin.html?v=43" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -540,18 +540,18 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=42">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=43">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=42">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=43">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=42">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=43">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = "";
   }
@@ -1057,7 +1057,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=42");
+  window.location.replace("index.html?v=43");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -4671,7 +4671,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=42&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=43&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -5273,8 +5273,8 @@ async function handleAuctionAction(actionEl) {
 /* ---------- PWA v41: service worker, installazione, notifiche push ----------
    Backend (altro agente): tabelle push_subscriptions e
    notification_preferences (categorie interessi, aste, promemoria, live,
-   acquisti, annunci), RPC push_subscribe(endpoint, p256dh, auth, user_agent)
-   e push_unsubscribe(endpoint), Edge Function push-sender (action "test").
+   acquisti, annunci), RPC push_subscribe(p_endpoint, p_p256dh, p_auth, p_user_agent)
+   e push_unsubscribe(p_endpoint), Edge Function push-sender (action "test").
    La chiave pubblica VAPID arriva da config.js
    (window.FANTA_CONFIG.vapidPublicKey).
    Promemoria asta: un solo avviso 10 minuti prima dell'asta. */
@@ -5462,10 +5462,10 @@ async function savePushSubscription(subscription) {
   const json = subscription.toJSON();
   const keys = json.keys || {};
   const { error } = await sb.rpc("push_subscribe", {
-    endpoint: subscription.endpoint,
-    p256dh: keys.p256dh,
-    auth: keys.auth,
-    user_agent: navigator.userAgent
+    p_endpoint: subscription.endpoint,
+    p_p256dh: keys.p256dh,
+    p_auth: keys.auth,
+    p_user_agent: navigator.userAgent
   });
   if (error) throw error;
 }
@@ -5534,7 +5534,7 @@ async function disablePushNotifications() {
     const subscription = await currentPushSubscription();
     if (subscription) {
       if (sb) {
-        const { error } = await sb.rpc("push_unsubscribe", { endpoint: subscription.endpoint });
+        const { error } = await sb.rpc("push_unsubscribe", { p_endpoint: subscription.endpoint });
         if (error) console.warn("push_unsubscribe non registrato", error);
       }
       await subscription.unsubscribe();
@@ -5917,7 +5917,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=42");
+      window.location.replace("index.html?v=43");
     }
   } catch (error) {
     console.warn(error);
@@ -5927,7 +5927,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=42"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=43"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");

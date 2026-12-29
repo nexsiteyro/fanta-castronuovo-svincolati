@@ -3,13 +3,13 @@
    Regole di cache:
    - solo shell statica essenziale, versionata (v41);
    - pagine HTML: network-first, copia in cache solo come fallback offline;
-   - asset statici versionati (?v=42): cache-first;
+   - asset statici versionati (?v=43): cache-first;
    - config.js: network-first (la chiave VAPID può cambiare senza bump);
    - MAI in cache: richieste non-GET, origini esterne (Supabase API/Auth/
      Realtime/Edge Functions, CDN) e dati privati. Le richieste cross-origin
      non vengono nemmeno intercettate. */
 
-const CACHE_NAME = "fanta-portale-v42";
+const CACHE_NAME = "fanta-portale-v43";
 const SHELL = [
   "./",
   "index.html",
@@ -22,15 +22,15 @@ const SHELL = [
   "analisi-squadra.html",
   "notifiche.html",
   "admin.html",
-  "style.css?v=42",
-  "script.js?v=42",
-  "config.js?v=42",
+  "style.css?v=43",
+  "script.js?v=43",
+  "config.js?v=43",
   "supabase.js?v=4",
   "trade-model.js?v=7",
   "manifest.webmanifest",
   "../FANTA-CASTRONUOVO/assets/img/logo.png",
-  "assets/portale-interattivo-icon.svg?v=42",
-  "assets/portale-interattivo.svg?v=42"
+  "assets/portale-interattivo-icon.svg?v=43",
+  "assets/portale-interattivo.svg?v=43"
 ];
 
 self.addEventListener("install", (event) => {
@@ -105,7 +105,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.pathname.endsWith("/config.js")) {
-    event.respondWith(networkFirst(request, "config.js?v=42"));
+    event.respondWith(networkFirst(request, "config.js?v=43"));
     return;
   }
   event.respondWith(cacheFirst(request));
@@ -125,7 +125,7 @@ self.addEventListener("push", (event) => {
     badge: payload.badge || "../FANTA-CASTRONUOVO/assets/img/logo.png",
     tag: payload.tag || "fanta-portale",
     renotify: Boolean(payload.tag),
-    data: { url: (payload.data && payload.data.url) || payload.url || "dashboard.html?v=42" }
+    data: { url: (payload.data && payload.data.url) || payload.url || "dashboard.html?v=43" }
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
@@ -133,7 +133,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const target = new URL(
-    (event.notification.data && event.notification.data.url) || "dashboard.html?v=42",
+    (event.notification.data && event.notification.data.url) || "dashboard.html?v=43",
     self.registration.scope
   ).href;
   event.waitUntil(
