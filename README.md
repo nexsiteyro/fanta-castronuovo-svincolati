@@ -18,6 +18,8 @@ data: lo spostamento è immediato, solo nei giorni senza Serie A
 tutti vedono chi l’ha proposto. Ogni società può completare al massimo **5 acquisti**:
 a 5/5 non può più manifestare interessi, partecipare ad aste o acquistare.
 
+Interfaccia v40 (29/12/2026): app web professionale, Home organizzata con società, prossimo appuntamento, contatori personali e accessi rapidi; nessuno stato sistema in grande e nessuna data di aggiornamento dati nelle superfici principali (solo indicatore discreto Online/errore).
+
 Stack: HTML5, CSS3, JavaScript Vanilla ES6+, Supabase Auth, PostgreSQL,
 Realtime, Row Level Security ed Edge Functions. Nessun framework pesante.
 Pubblicabile su GitHub Pages.
@@ -26,7 +28,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=38 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=40 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -508,7 +510,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=38`
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=40`
   (coerente con `script.js?v=38`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema

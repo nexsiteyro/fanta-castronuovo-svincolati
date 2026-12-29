@@ -657,3 +657,68 @@ details.card summary{cursor:pointer;font-weight:800;color:var(--royal-d)}
   .toasts{bottom:5.5rem}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* ===== v40 app professionale: home organizzata, superfici pulite ===== */
+:root{--radius:20px;--app-shadow:0 2px 10px rgba(4,25,58,.05),0 12px 32px rgba(4,25,58,.07)}
+body{background:#eef2f8}
+.container{width:min(1120px,calc(100% - 40px))}
+.card{border-color:#e2e9f4;box-shadow:var(--app-shadow)}
+.site-header{box-shadow:0 1px 0 rgba(255,255,255,.08)}
+.header-content{min-height:60px;padding-block:.45rem}
+.header-title{font-size:19px;letter-spacing:.04em}
+.header-eyebrow{font-size:10px}
+.brand-logo,.brand img{width:38px;height:38px;border-radius:11px}
+.system-status-badge{padding:.28rem .6rem;font-size:.72rem;font-weight:700;background:transparent;border-color:rgba(255,255,255,.28)}
+.system-status-badge .system-status-dot{width:8px;height:8px;box-shadow:none}
+.system-status-badge.is-ok{background:transparent;color:#bbf7d0;border-color:rgba(74,222,128,.45)}
+.system-status-badge.is-error{background:rgba(206,43,55,.35);color:#fff}
+.nav-shell{top:60px;background:rgba(10,42,92,.97);backdrop-filter:blur(10px)}
+.main-nav{padding-block:.45rem}
+.main-nav .nav-item{padding:8px 13px;font-size:13.5px}
+.page{padding:1.25rem 0 3rem}
+.section-heading h2{font-size:clamp(1.55rem,4vw,2rem);text-transform:none;font-family:var(--body);font-weight:800;letter-spacing:-.02em}
+.home-hero{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin:.25rem 0 1rem}
+.home-hero h2{font-family:var(--body);text-transform:none;font-weight:850;letter-spacing:-.03em;font-size:clamp(1.7rem,5vw,2.4rem);margin:.1rem 0 .25rem;color:var(--ink);overflow-wrap:anywhere}
+.home-hero p{margin:0;color:var(--muted)}
+.home-hero .eyebrow{margin:0;color:var(--royal-d)}
+.home-market-pill{display:grid;gap:1px;background:#fff;border:1px solid #e2e9f4;border-radius:16px;padding:.7rem 1rem;box-shadow:var(--app-shadow);min-width:170px}
+.home-market-label{font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.home-market-pill strong{font-size:1.05rem;color:#116b35;letter-spacing:.04em}
+.home-market-pill small{color:var(--muted)}
+.next-steps{border-radius:22px;padding:1.15rem 1.25rem;background:linear-gradient(120deg,#04193a,#0f4fb8 75%,#1f6fe5);box-shadow:0 16px 36px rgba(4,25,58,.22)}
+.next-steps h3{font-family:var(--body);text-transform:none;font-weight:800;letter-spacing:-.01em;font-size:1.35rem}
+.home-stats-grid{grid-template-columns:repeat(4,1fr)}
+.stat-card{padding:1rem 1.05rem}
+.stat-value{font-family:var(--body);font-weight:850;letter-spacing:-.03em;font-size:2rem;margin:.25rem 0 .1rem}
+.stat-value-date{font-size:1.55rem;text-transform:capitalize}
+.stat-label{font-size:.7rem}
+.stat-note{font-size:.85rem}
+.home-area{margin:1.5rem 0 0}
+.home-area-heading{margin-bottom:.65rem}
+.home-area-heading h3{font-family:var(--body);text-transform:none;font-weight:800;letter-spacing:-.01em;font-size:1.15rem}
+.home-action-grid{gap:.75rem}
+.home-action-card{min-height:112px;border-top:0;padding:1rem;border-radius:18px;position:relative}
+.home-action-card::after{content:"›";position:absolute;top:.75rem;right:1rem;font-size:1.35rem;color:#9db4d4;font-weight:700}
+.home-action-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:var(--tint);color:var(--royal-d);font-size:1.1rem;font-weight:800}
+.home-action-card strong{font-family:var(--body);text-transform:none;font-weight:800;letter-spacing:-.01em;font-size:1.02rem;margin-top:.55rem}
+.home-action-card span:last-child{font-size:.9rem;color:var(--muted)}
+.app-footer{padding:1.2rem 1rem 2rem;font-size:.88rem}
+.footer-logo{width:64px;border-radius:14px;margin-bottom:.6rem}
+.btn{font-weight:750}
+@media(max-width:760px){
+  .container{width:calc(100% - 28px)}
+  .header-content{gap:.55rem}
+  .header-team{display:none}
+  .home-hero{align-items:flex-start}
+  .home-market-pill{min-width:0;width:100%;grid-template-columns:auto auto 1fr;align-items:center;column-gap:.6rem}
+  .home-stats-grid{grid-template-columns:1fr 1fr}
+  .home-action-grid{grid-template-columns:1fr 1fr}
+  .home-action-card{min-height:118px}
+  .next-steps .button-row{flex-direction:row}
+  .next-steps .btn{flex:1}
+  .page{padding-bottom:6.5rem}
+}
+@media(max-width:420px){
+  .home-action-grid{grid-template-columns:1fr}
+  .home-action-card{min-height:0}
+}
