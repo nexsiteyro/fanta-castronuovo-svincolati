@@ -4,19 +4,18 @@ Portale privato delle squadre FANTA CASTRONUOVO: Home organizzata per aree,
 mercato svincolati, aste indipendenti, sezione Acquisti con limite massimo per società, link esterno al valutatore scambi FantaGOAT, Comparatore rosa/svincolati e Analisi avanzata squadra con importazione guidata Fantametric. URL e repository restano invariati.
 Manifestare interesse **non** significa acquistare o assegnarsi un giocatore.
 Gli interessi possono essere espressi prima dell’apertura acquisti; acquisti
-diretti e aste partono dal **01/01/2027** (aste alle **21:00 nei giorni
-senza Serie A**: 1, 4, 8, 12, 13, 14, 19, 20, 21, 26, 27 e 28 gennaio, 2 e 3 febbraio 2027; dopo il 3 febbraio martedì, mercoledì o giovedì —
+diretti dal **01/01/2027**; aste automatiche da **venerdì 08/01/2027 alle 21:00** (manuali/proposte nei giorni senza Serie A dal 01/01/2027: 1, 4, 8, 12, 13, 14, 19, 20, 21, 26, 27 e 28 gennaio, 2 e 3 febbraio 2027; dopo il 3 febbraio martedì, mercoledì o giovedì —
 decisione ste 29/12/2026). Con un solo interesse la società interessata può
 acquistare direttamente a **1 credito dal 01/01/2027** (interessi già unici
 a dicembre) o dopo 2 giorni da quando l’interesse è diventato unico. Con
 almeno due interessi il sistema programma automaticamente l’asta nei giorni
 senza Serie A alle 21:00 Europe/Rome e il portale mostra già giorno, data e
-ora previsti (es. venerdì 1 gennaio 2027 alle 21:00), aggiornati in base
+ora previsti (es. venerdì 8 gennaio 2027 alle 21:00), aggiornati in base
 agli interessi. Una società interessata/partecipante può proporre un’altra
 data: lo spostamento è immediato, solo nei giorni senza Serie A
 21:00–22:50, e
-tutti vedono chi l’ha proposto. Ogni società può completare al massimo **5 acquisti**:
-a 5/5 non può più manifestare interessi, partecipare ad aste o acquistare.
+tutti vedono chi l’ha proposto. Ogni società può completare al massimo **6 acquisti**:
+a 6/6 non può più manifestare interessi, partecipare ad aste o acquistare.
 
 Interfaccia v41 (29/12/2026): PWA installabile con notifiche push (pagina Notifiche, preferenze per categoria, promemoria asta solo 10 minuti prima; backend in supabase/v41-pwa-notifiche-push.sql + Edge Function push-sender, istruzioni in supabase/v41-ISTRUZIONI.md; chiave pubblica VAPID impostata in config.js; pulsante Installa app nell'header). Precedente v40: app web professionale, Home organizzata con società, prossimo appuntamento, contatori personali e accessi rapidi; nessuno stato sistema in grande e nessuna data di aggiornamento dati nelle superfici principali (solo indicatore discreto Online/errore).
 
@@ -28,7 +27,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=44 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=45 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -61,6 +60,7 @@ fanta-castronuovo-svincolati/
     ├── aste.sql
     ├── mercato-aste-2027.sql
     ├── acquisti-limite-5.sql
+    ├── v45-limite-6-aste-automatiche-8-gennaio.sql
     ├── aste-automatiche-previsioni.sql
     ├── probabili-categorie.sql
     ├── v30-probabili-recency-proposta-data-aste.sql
@@ -133,12 +133,11 @@ Per self-hostare i font in futuro (opzionale):
    }
    ```
 
-## Mercato, Sezione Aste e Sezione Acquisti (massimo 5)
+## Mercato, Sezione Aste e Sezione Acquisti (massimo 6)
 
 Gli interessi possono essere manifestati o ritirati prima del 01/01/2027,
 ma nessun acquisto diretto parte prima delle 00:00 Europe/Rome del
-01/01/2027 e nessuna asta (automatica, manuale o proposta) si svolge
-prima di venerdì 01/01/2027 alle 21:00 Europe/Rome, e solo nei giorni
+01/01/2027 e nessuna asta manuale/proposta si svolge prima di venerdì 01/01/2027 alle 21:00 e nessuna asta automatica prima di venerdì 08/01/2027 alle 21:00 Europe/Rome, e solo nei giorni
 senza Serie A. Il portale e gli interessi non vengono
 chiusi in attesa dell’apertura acquisti.
 
@@ -161,23 +160,23 @@ il countdown riparte per 2 giorni dalla revoca e si libera un posto acquisti.
 Gli altri interessi rimossi al raggiungimento del limite non vengono
 ripristinati automaticamente.
 
-### Limite massimo: 5 acquisti per società
+### Limite massimo: 6 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=38`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=45`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
-(es. **Acquisti 0/5**), posti completati/riservati/restanti con indicatori
+(es. **Acquisti 0/6**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
 attesa/riservati, acquisti completati con filtri semplici per società/tipo e
 riepilogo di tutte le società. Il SUPER ADMIN può selezionare la società e
-modificare il limite globale (default **5**) da Acquisti o dal Pannello Super
+modificare il limite globale (default **6**) da Acquisti o dal Pannello Super
 Admin; ogni modifica viene registrata.
 
 Contano come completati gli acquisti diretti validi e le aste vinte validate.
 Un’asta vinta in attesa di validazione e un’asta in corso in cui la società è
 in testa **riservano un posto**. Con completati+riservati uguali al limite non
 sono possibili acquisto diretto, aggiunta a nuove aste/programmate non iniziate
-né offerte. A **5/5 completati** sono bloccati anche i nuovi interessi e le
-partecipazioni ad aste, lato UI e server-side. Dopo il quinto acquisto
+né offerte. A **6/6 completati** sono bloccati anche i nuovi interessi e le
+partecipazioni ad aste, lato UI e server-side. Dopo il sesto acquisto
 completato gli interessi residui vengono rimossi, le partecipazioni ad aste non
 iniziate vengono chiuse e i giocatori coinvolti vengono ricalcolati: se tornano
 a un solo interesse l’asta non iniziata viene annullata/invisibile e riparte il
@@ -188,17 +187,17 @@ rimossi non vengono ripristinati automaticamente.
 
 Prima di occupare l’ultimo posto disponibile — acquisto diretto oppure offerta
 che renderebbe la società leader — compare un **avviso grande e chiaro**:
-procedendo la società completerà 5/5 acquisti, oppure occuperà l’ultimo posto
+procedendo la società completerà 6/6 acquisti, oppure occuperà l’ultimo posto
 riservato, e a limite completato non potrà più manifestare interessi,
 partecipare ad aste o acquistare altri giocatori. Nella stessa asta l’avviso
 non viene ripetuto inutilmente dopo la prima conferma. I controlli sono atomici
 lato server in acquisto diretto, join, offerta, validazione e cambio limite;
-il SUPER ADMIN non può validare un sesto acquisto salvo modifica del limite.
+il SUPER ADMIN non può validare un settimo acquisto salvo modifica del limite.
 Crediti e rose non vengono modificati automaticamente.
 
-Con **almeno due interessi**, dal 01/01/2027 alle 21:00 il sistema programma
+Con **almeno due interessi**, da venerdì 08/01/2027 alle 21:00 il sistema programma
 automaticamente le aste **nei giorni senza Serie A alle 21:00 Europe/Rome**
-(1, 4, 8, 12, 13, 14, 19, 20, 21, 26, 27 e 28 gennaio, 2 e 3 febbraio 2027; dopo il 3 febbraio 2027 martedì, mercoledì o giovedì finché il
+(8, 12, 13, 14, 19, 20, 21, 26, 27 e 28 gennaio, 2 e 3 febbraio 2027; dopo il 3 febbraio 2027 martedì, mercoledì o giovedì finché il
 calendario non viene aggiornato in `market_auction_day_allowed`), una ogni
 10 minuti, massimo **12 per sera** (21:00-22:50), con overflow alla prossima
 serata consentita. Le aste già programmate il 12/01/2027 restano valide e
@@ -206,8 +205,8 @@ non vengono spostate.
 L’ordine è deterministico: più interessi prima, poi data in cui il giocatore
 ha raggiunto due interessi, poi nome. Le nuove programmazioni automatiche
 hanno almeno due ore di preavviso. Un cron Supabase ogni 5 minuti esegue
-l’automazione anche se nessuno apre il portale; prima del 01/01/2027 è no-op.
-Già prima del 01/01/2027 la sezione Aste mostra **Prossime aste automatiche
+l’automazione anche se nessuno apre il portale; prima dell’08/01/2027 non crea nuove aste automatiche (recuperi di manuali/proposte dal 01/01/2027).
+Già prima dell’08/01/2027 la sezione Aste mostra **Prossime aste automatiche
 previste**, distinta dalle aste già programmate: per ogni giocatore con almeno
 due interessi eleggibili compaiono società interessate e **giorno, data e ora
 precisi Europe/Rome**. La stessa data prevista è mostrata in Svincolati,
@@ -242,7 +241,7 @@ occupato e non la duplica. Se non viene avviata entro le 23:59 del giorno
 scelto, vale il recupero automatico nella prossima serata consentita
 (giorno senza Serie A). Anche
 programmazione, spostamento e ripetizione SUPER ADMIN rispettano gli
-stessi giorni/fascia/slot. Limite 5 e acquisto diretto non cambiano.
+stessi giorni/fascia/slot. Limite 6; acquisto diretto dal 01/01/2027 invariato.
 
 Il SUPER ADMIN può disattivare/riattivare la programmazione automatica da
 Aste o dal Pannello Super Admin senza annullare aste già programmate/manuali,
@@ -392,7 +391,10 @@ In Supabase → SQL Editor:
    dopo il 3 febbraio martedì/mercoledì/giovedì; acquisti diretti dal
    01/01/2027 per gli interessi di dicembre, altrimenti dopo 2 giorni
    da unico; aste già programmate il 12/01/2027 invariate).
-15. Esegui tutto `supabase/comparatore.sql` (tabella leggera
+15. Esegui tutto `supabase/v45-limite-6-aste-automatiche-8-gennaio.sql`
+   (limite massimo 6 acquisti; aste automatiche da venerdì 08/01/2027
+   21:00; diretti e manuali/proposte dal 01/01/2027 invariati).
+16. Esegui tutto `supabase/comparatore.sql` (tabella leggera
    `free_agent_stats`, ultimo stato per svincolato, RLS lettura account
    attivi/scrittura solo Super Admin, Realtime e RPC atomica
    `import_assisted_stats` per aggiornare insieme rose e svincolati).
@@ -510,7 +512,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=44`
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=45`
   (coerente con `script.js?v=38`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema

@@ -27,27 +27,27 @@ for (const page of pages) {
     continue;
   }
   if (page === "probabili.html" || page === "formazione.html") {
-    check(page + " redirects to analisi squadra", html.includes('content="0; url=analisi-squadra.html?v=44"') &&
-      html.includes('window.location.replace("analisi-squadra.html?v=44")') &&
-      html.includes('href="analisi-squadra.html?v=44"'));
+    check(page + " redirects to analisi squadra", html.includes('content="0; url=analisi-squadra.html?v=45"') &&
+      html.includes('window.location.replace("analisi-squadra.html?v=45")') &&
+      html.includes('href="analisi-squadra.html?v=45"'));
     check(page + " no old internal content or script", !html.includes('id="lineup-groups"') &&
       !html.includes('id="formation-best"') && !html.includes("script.js"));
     continue;
   }
-  check(page + " cache busting", html.includes("style.css?v=44") && html.includes("script.js?v=44"));
-  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=44"'));
+  check(page + " cache busting", html.includes("style.css?v=45") && html.includes("script.js?v=45"));
+  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=45"'));
   check(page + " no official-site image", !html.includes("raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO"));
   if (page === "index.html") {
-    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=44"'));
+    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=45"'));
   } else {
-    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=44"'));
-    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=44"'));
+    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=45"'));
+    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=45"'));
   }
   if (page !== "index.html") {
     check(page + " header portal name", html.includes("PORTALE INTERATTIVO") && html.includes("FANTA CASTRONUOVO"));
     check(page + " system badge", html.includes('id="system-status-badge"') && html.includes("Connessione"));
     check(page + " no prominent market badge", !html.includes('id="market-badge"') && !html.includes("Mercato: APERTO"));
-    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=44"') &&
+    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=45"') &&
       !html.includes('href="dashboard.html"'));
     for (const label of ["Home", "Svincolati", "Classifica interessi", "Aste", "Valutatore scambi ↗",
       "Acquisti", "Comparatore", "Analisi avanzata squadra", "Notifiche", "Pannello Super Admin"]) {
@@ -84,7 +84,7 @@ check("comparatore no iframe", !/<iframe/i.test(comparatore));
 check("comparator nav after trades", home.indexOf('aria-label="Valutatore scambi ↗"') <
   home.indexOf('aria-label="Comparatore"') && home.indexOf('aria-label="Comparatore"') <
   home.indexOf('aria-label="Analisi avanzata squadra"'));
-check("home comparator card", home.includes('href="comparatore.html?v=44">') && home.includes("<strong>Comparatore</strong>"));
+check("home comparator card", home.includes('href="comparatore.html?v=45">') && home.includes("<strong>Comparatore</strong>"));
 check("home trades card external FantaGOAT", home.includes('href="https://app.fantagoat.it/scambi" target="_blank" rel="noopener noreferrer">') && home.includes("<strong>Valutatore scambi ↗</strong>") &&
   home.includes("Servizio esterno FantaGOAT") && !home.includes("Confronta giocatori e crediti"));
 for (const page of pages.filter((name) => !["index.html", "scambi.html", "probabili.html", "formazione.html"].includes(name))) {
@@ -94,10 +94,10 @@ for (const page of pages.filter((name) => !["index.html", "scambi.html", "probab
 }
 check("script no internal trades page file", !read("script.js").includes('trades: "scambi.html'));
 const formazione = read("formazione.html");
-check("formazione redirects only", formazione.includes("analisi-squadra.html?v=44") &&
+check("formazione redirects only", formazione.includes("analisi-squadra.html?v=45") &&
   !formazione.includes('id="formation-best"'));
 const script = read("script.js");
-check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=44"') &&
+check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=45"') &&
   script.includes("dashboard: HOME_URL"));
 check("login/admin redirects cache-busted",
   (script.match(/window\.location\.replace\(HOME_URL\)/g) || []).length === 2 &&
@@ -138,8 +138,8 @@ const aste = read("aste.html");
 for (const text of ["<h2>Aste</h2>", "Vai ad Acquisti",
   "Programmazione aste", 'id="auction-room"', 'id="auction-open-list"',
   'id="auction-auto-toggle"', 'id="purchase-limit-banner"', "01/01/2027",
-  "massimo <strong>5 acquisti</strong>", "a 5/5 non potrà più manifestare interessi",
-  "nei giorni senza Serie A alle 21:00", "Recupero", "23:59",
+  "massimo <strong>6 acquisti</strong>", "a 6/6 non potrà più manifestare interessi",
+  "da venerdì 08/01/2027 alle 21:00 nei giorni senza Serie A", "Recupero", "23:59",
   "Prossime aste automatiche previste", 'id="auction-predicted-list"',
   'id="auction-predicted-empty"', "giorno, data e ora precisi"]) {
   check("aste contains " + text, aste.includes(text));
@@ -156,14 +156,14 @@ for (const text of ["<h2>Acquisti</h2>", 'data-page="purchases"',
   'id="completed-team-filter"', 'id="completed-type-filter"',
   "Opportunità acquisto diretto", "In attesa / riservati",
   "Acquisti completati", "Riepilogo tutte le società",
-  "massimo <strong id=\"purchase-limit-label\">5 acquisti</strong>",
+  "massimo <strong id=\"purchase-limit-label\">6 acquisti</strong>",
   "non potrà più manifestare interessi, partecipare ad aste o acquistare"]) {
   check("acquisti contains " + text, acquisti.includes(text));
 }
 check("acquisti nav after aste before trades", home.indexOf('aria-label="Aste"') <
   home.indexOf('aria-label="Acquisti"') && home.indexOf('aria-label="Acquisti"') <
   home.indexOf('aria-label="Valutatore scambi ↗"'));
-check("home purchases card next to auctions", home.includes('href="acquisti.html?v=44">') && home.includes("<strong>Acquisti</strong>") &&
+check("home purchases card next to auctions", home.includes('href="acquisti.html?v=45">') && home.includes("<strong>Acquisti</strong>") &&
   home.indexOf("<strong>Aste</strong>") < home.indexOf("<strong>Acquisti</strong>") && home.indexOf("<strong>Acquisti</strong>") <
   home.indexOf("Immagine interessi"));
 for (const text of ["function purchaseCountsFor", "function renderPurchases()",
@@ -196,15 +196,15 @@ check("purchase sql does not update credits or rosters",
   !/update public\.(team_credits|roster_players)/i.test(purchaseSql));
 check("admin purchase limit control", admin.includes('id="purchase-limit-form"') &&
   admin.includes('id="admin-purchase-limit"') &&
-  admin.includes('href="acquisti.html?v=44"'));
+  admin.includes('href="acquisti.html?v=45"'));
 check("readme purchase limit rules", readme.includes("acquisti-limite-5.sql") &&
-  readme.includes("massimo **5 acquisti**") &&
+  readme.includes("massimo **6 acquisti**") &&
   readme.includes("avviso grande e chiaro") &&
   readme.includes("Acquisti completati"));
 check("auction nav after ranking", home.indexOf('aria-label="Classifica interessi"') <
   home.indexOf('aria-label="Aste"') && home.indexOf('aria-label="Aste"') <
   home.indexOf('aria-label="Valutatore scambi ↗"'));
-check("home auction card", home.includes('href="aste.html?v=44">') && home.includes("<strong>Aste</strong>"));
+check("home auction card", home.includes('href="aste.html?v=45">') && home.includes("<strong>Aste</strong>"));
 for (const text of ["function renderAuctions()", "auction_schedule", "auction_join", "auction_heartbeat",
   "auction_bid", "auction_leave", "auction_admin_validate", "Lascia giocatore",
   "Offerta personalizzata (totale)", "Rimandata / in attesa",
@@ -281,9 +281,9 @@ for (const page of pages) {
     !/href="(?:index|dashboard|svincolati|classifica|aste|acquisti|scambi|comparatore|analisi-squadra|probabili|formazione|admin)\.html(?:#|")/.test(html));
 }
 check("script/readme no stale cache version", !script.includes("?v=" + "25") && !script.includes("?v=" + "26") && !script.includes("?v=" + "27") && !script.includes("?v=" + "28") && !readme.includes("?v=" + "25") && !readme.includes("?v=" + "26") && !readme.includes("?v=" + "27") && !readme.includes("?v=" + "28") && !readme.includes("?v=" + "29") && !script.includes("?v=" + "30") && !readme.includes("?v=" + "30") && !script.includes("?v=" + "31") && !readme.includes("?v=" + "31") && !script.includes("?v=" + "32") && !readme.includes("?v=" + "32") && !script.includes("?v=" + "33") && !readme.includes("?v=" + "33") && !script.includes("?v=" + "34") && !readme.includes("?v=" + "34") && !script.includes("?v=" + "35") && !readme.includes("?v=" + "35") && !script.includes("?v=" + "36") && !readme.includes("?v=" + "36") && !script.includes("?v=" + "37") && !readme.includes("?v=" + "37"));
-check("all page redirects v38", ["svincolati.html?v=44", "classifica.html?v=44", "aste.html?v=44",
-  "acquisti.html?v=44", "comparatore.html?v=44", "analisi-squadra.html?v=44", "admin.html?v=44",
-  "index.html?v=44"].every((url) => script.includes(url)));
+check("all page redirects v38", ["svincolati.html?v=45", "classifica.html?v=45", "aste.html?v=45",
+  "acquisti.html?v=45", "comparatore.html?v=45", "analisi-squadra.html?v=45", "admin.html?v=45",
+  "index.html?v=45"].every((url) => script.includes(url)));
 check("home next auction precise date slot", home.includes('id="home-next-auction"') &&
   script.includes("stat-next-auction") && script.includes("formatAuctionDateTime(nextAt)"));
 for (const text of ["function formatAuctionDateTime", "market_auto_auction_preview",
@@ -517,9 +517,9 @@ check("v40 css app", read("style.css").includes("v40 app professionale") && read
   check("v42 local generated png icons", ["assets/apple-touch-icon.png","assets/icon-192.png","assets/icon-512.png","assets/icon-maskable-512.png"].every((icon)=>fs.statSync(path.join(root,icon)).size>1000));
   const sw = read("sw.js");
   check("v42 sw official logo icon", sw.includes('"../FANTA-CASTRONUOVO/assets/img/logo.png"') && !sw.includes("portale-interattivo-icon.jpg"));
-  check("v42 sw versioned shell", sw.includes('const CACHE_NAME = "fanta-portale-v44"') &&
+  check("v42 sw versioned shell", sw.includes('const CACHE_NAME = "fanta-portale-v45"') &&
     sw.includes('"notifiche.html"') && sw.includes('"manifest.webmanifest"') &&
-    sw.includes('"style.css?v=44"') && sw.includes('"script.js?v=44"'));
+    sw.includes('"style.css?v=45"') && sw.includes('"script.js?v=45"'));
   check("v42 sw network-first pages", sw.includes('request.mode === "navigate"') &&
     sw.includes("networkFirst(request, \"dashboard.html\")"));
   check("v42 sw never caches api/private", sw.includes("url.origin !== self.location.origin") &&
@@ -550,14 +550,14 @@ check("v40 css app", read("style.css").includes("v40 app professionale") && read
   check("v42 install guides", notifiche.includes("Aggiungi alla schermata Home") &&
     notifiche.includes("iOS 16.4") && notifiche.includes("Condividi") &&
     notifiche.includes("Installa app") && notifiche.includes('id="notif-install-button"'));
-  check("v42 home notifiche card", home.includes('href="notifiche.html?v=44">') &&
+  check("v42 home notifiche card", home.includes('href="notifiche.html?v=45">') &&
     home.includes("<strong>Notifiche</strong>"));
   check("v42 script pwa wiring", script.includes('navigator.serviceWorker.register("sw.js"') &&
     script.includes('sb.rpc("push_subscribe"') && script.includes('sb.rpc("push_unsubscribe"') &&
     script.includes('sb.functions.invoke("push-sender", { body: { action: "test" } })') &&
     script.includes('"beforeinstallprompt"') && script.includes("window.FANTA_CONFIG") &&
     script.includes("vapidPublicKey") && script.includes('"notification_preferences"') &&
-    script.includes('notifications: "notifiche.html?v=44"') &&
+    script.includes('notifications: "notifiche.html?v=45"') &&
     script.includes("initNotificationsPage()") && script.includes("userVisibleOnly: true"));
   check("v43 push rpc parameter names", script.includes('sb.rpc("push_subscribe", {\n    p_endpoint: subscription.endpoint,\n    p_p256dh: keys.p256dh,\n    p_auth: keys.auth,\n    p_user_agent: navigator.userAgent\n  })') &&
     script.includes('sb.rpc("push_unsubscribe", { p_endpoint: subscription.endpoint })') &&
@@ -626,9 +626,27 @@ for (const page of ["svincolati.html","classifica.html","aste.html","acquisti.ht
   check(page + " rules in closed details", read(page).includes('<details class="rules-details"><summary>Come funziona</summary>'));
 }
 check("home next appointment 1 january", home.includes("Venerdì 1 gennaio 2027") &&
-  home.includes("Acquisti diretti aperti") && home.includes("Prime aste alle 21:00"));
+  home.includes("Acquisti diretti aperti") && home.includes("Aste automatiche da venerdì 8 gennaio alle 21:00"));
 check("analisi guides closed by default", !analisi.includes('<details class="fantametric-guide" open>'));
 check("no v40 cache residue", !pages.some((page) => read(page).includes("?v=40")) && !script.includes("?v=40") && !read("style.css").includes("?v=40"));
+
+// v45 limite 6 e aste automatiche dall'8 gennaio
+{
+  const v45Sql = read("supabase/v45-limite-6-aste-automatiche-8-gennaio.sql");
+  check("v45 sql limit 6", v45Sql.includes("set max_purchases_per_team = 6") &&
+    v45Sql.includes("alter column max_purchases_per_team set default 6"));
+  check("v45 sql auto open jan 8", v45Sql.includes("market_auto_auctions_open_at") &&
+    v45Sql.includes("'2027-01-08 00:00:00 Europe/Rome'") &&
+    v45Sql.includes("market_schedule_auto_auction_internal") &&
+    v45Sql.includes("market_auto_auction_preview_internal"));
+  check("v45 frontend limit 6 auto jan 8", script.includes("? 6 : raw") &&
+    script.includes("Aste automatiche 8 gennaio, 21:00") &&
+    aste.includes("da venerdì 08/01/2027 alle 21:00") &&
+    acquisti.includes("6/6 completati") &&
+    !aste.includes("5/5") && !acquisti.includes("5/5"));
+  check("v45 manual proposal jan 1 kept", script.includes('min="2027-01-01" data-proposal-date') &&
+    aste.includes('min="2027-01-01T21:00"'));
+}
 {
   const start = script.indexOf("function fantametricRosterRows(roster, factors)");
   const end = script.indexOf("function fantametricTeamId(prefix)", start);
@@ -666,4 +684,5 @@ check("no v40 cache residue", !pages.some((page) => read(page).includes("?v=40")
     console.log("\n" + passed + " static checks passed");
   });
 }
+
 
