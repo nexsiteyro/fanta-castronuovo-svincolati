@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=38: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=39: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=38";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=38", ranking: "classifica.html?v=38", auctions: "aste.html?v=38", purchases: "acquisti.html?v=38", comparator: "comparatore.html?v=38", analysis: "analisi-squadra.html?v=38", admin: "admin.html?v=38" };
+const HOME_URL = "dashboard.html?v=39";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=39", ranking: "classifica.html?v=39", auctions: "aste.html?v=39", purchases: "acquisti.html?v=39", comparator: "comparatore.html?v=39", analysis: "analisi-squadra.html?v=39", admin: "admin.html?v=39" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -538,7 +538,7 @@ function renderPurchaseLimitBanner() {
       '<div class="purchase-limit-banner is-info"><strong>Limite acquisti: massimo ' +
       limit + ' per società.</strong> A ' + limit + '/' + limit +
       ' completati una società non può più manifestare interessi, partecipare ad aste o acquistare. ' +
-      '<a href="acquisti.html?v=38">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=39">Vai ad Acquisti</a></div>';
     return;
   }
   const counts = myPurchaseCounts();
@@ -550,23 +550,23 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=38">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=39">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=38">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=39">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=38">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=39">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = '<div class="purchase-limit-banner is-info">' +
       '<strong>' + escapeHtml(purchaseCountsText(counts)) + '.</strong> ' +
       'Massimo ' + counts.limit + ' acquisti completati per società. ' +
-      '<a href="acquisti.html?v=38">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=39">Vai ad Acquisti</a></div>';
   }
 }
 function renderHeader() {
@@ -1059,7 +1059,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=38");
+  window.location.replace("index.html?v=39");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -4679,7 +4679,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=38&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=39&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -5481,7 +5481,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=38");
+      window.location.replace("index.html?v=39");
     }
   } catch (error) {
     console.warn(error);
@@ -5491,7 +5491,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=38"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=39"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");
