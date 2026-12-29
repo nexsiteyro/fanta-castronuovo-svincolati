@@ -10,10 +10,14 @@ function check(label, condition) {
   console.log("ok - " + label);
 }
 const pages = ["index.html", "dashboard.html", "svincolati.html", "classifica.html",
-  "aste.html", "acquisti.html", "scambi.html", "comparatore.html", "analisi-squadra.html", "probabili.html", "formazione.html", "admin.html"];
+  "aste.html", "acquisti.html", "scambi.html", "comparatore.html", "analisi-squadra.html", "probabili.html", "formazione.html", "admin.html", "notifiche.html"];
 for (const page of pages) {
   const html = read(page);
   check(page + " title portal name", html.includes("<title>PORTALE INTERATTIVO FANTA CASTRONUOVO |"));
+  check(page + " pwa head", html.includes('<link rel="manifest" href="manifest.webmanifest">') &&
+    html.includes('<meta name="theme-color" content="#04193a">') &&
+    html.includes('<link rel="apple-touch-icon" href="assets/portale-interattivo-icon.jpg">') &&
+    html.includes('<meta name="apple-mobile-web-app-capable" content="yes">'));
   if (page === "scambi.html") {
     check(page + " redirects to FantaGOAT", html.includes('content="0; url=https://app.fantagoat.it/scambi"') &&
       html.includes('window.location.replace("https://app.fantagoat.it/scambi")') &&
@@ -23,30 +27,30 @@ for (const page of pages) {
     continue;
   }
   if (page === "probabili.html" || page === "formazione.html") {
-    check(page + " redirects to analisi squadra", html.includes('content="0; url=analisi-squadra.html?v=40"') &&
-      html.includes('window.location.replace("analisi-squadra.html?v=40")') &&
-      html.includes('href="analisi-squadra.html?v=40"'));
+    check(page + " redirects to analisi squadra", html.includes('content="0; url=analisi-squadra.html?v=41"') &&
+      html.includes('window.location.replace("analisi-squadra.html?v=41")') &&
+      html.includes('href="analisi-squadra.html?v=41"'));
     check(page + " no old internal content or script", !html.includes('id="lineup-groups"') &&
       !html.includes('id="formation-best"') && !html.includes("script.js"));
     continue;
   }
-  check(page + " cache busting", html.includes("style.css?v=40") && html.includes("script.js?v=40"));
-  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=40"'));
+  check(page + " cache busting", html.includes("style.css?v=41") && html.includes("script.js?v=41"));
+  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=41"'));
   check(page + " no official-site image", !html.includes("raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO"));
   if (page === "index.html") {
-    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=40"'));
+    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=41"'));
   } else {
-    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=40"'));
-    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=40"'));
+    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=41"'));
+    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=41"'));
   }
   if (page !== "index.html") {
     check(page + " header portal name", html.includes("PORTALE INTERATTIVO") && html.includes("FANTA CASTRONUOVO"));
     check(page + " system badge", html.includes('id="system-status-badge"') && html.includes("Connessione"));
     check(page + " no prominent market badge", !html.includes('id="market-badge"') && !html.includes("Mercato: APERTO"));
-    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=40"') &&
+    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=41"') &&
       !html.includes('href="dashboard.html"'));
     for (const label of ["Home", "Svincolati", "Classifica interessi", "Aste", "Valutatore scambi ↗",
-      "Acquisti", "Comparatore", "Analisi avanzata squadra", "Pannello Super Admin"]) {
+      "Acquisti", "Comparatore", "Analisi avanzata squadra", "Notifiche", "Pannello Super Admin"]) {
       check(page + " nav " + label, html.includes('aria-label="' + label + '"'));
     }
   }
@@ -80,7 +84,7 @@ check("comparatore no iframe", !/<iframe/i.test(comparatore));
 check("comparator nav after trades", home.indexOf('aria-label="Valutatore scambi ↗"') <
   home.indexOf('aria-label="Comparatore"') && home.indexOf('aria-label="Comparatore"') <
   home.indexOf('aria-label="Analisi avanzata squadra"'));
-check("home comparator card", home.includes('href="comparatore.html?v=40">') && home.includes("<strong>Comparatore</strong>"));
+check("home comparator card", home.includes('href="comparatore.html?v=41">') && home.includes("<strong>Comparatore</strong>"));
 check("home trades card external FantaGOAT", home.includes('href="https://app.fantagoat.it/scambi" target="_blank" rel="noopener noreferrer">') && home.includes("<strong>Valutatore scambi ↗</strong>") &&
   home.includes("Servizio esterno FantaGOAT") && !home.includes("Confronta giocatori e crediti"));
 for (const page of pages.filter((name) => !["index.html", "scambi.html", "probabili.html", "formazione.html"].includes(name))) {
@@ -90,10 +94,10 @@ for (const page of pages.filter((name) => !["index.html", "scambi.html", "probab
 }
 check("script no internal trades page file", !read("script.js").includes('trades: "scambi.html'));
 const formazione = read("formazione.html");
-check("formazione redirects only", formazione.includes("analisi-squadra.html?v=40") &&
+check("formazione redirects only", formazione.includes("analisi-squadra.html?v=41") &&
   !formazione.includes('id="formation-best"'));
 const script = read("script.js");
-check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=40"') &&
+check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=41"') &&
   script.includes("dashboard: HOME_URL"));
 check("login/admin redirects cache-busted",
   (script.match(/window\.location\.replace\(HOME_URL\)/g) || []).length === 2 &&
@@ -159,7 +163,7 @@ for (const text of ["<h2>Acquisti</h2>", 'data-page="purchases"',
 check("acquisti nav after aste before trades", home.indexOf('aria-label="Aste"') <
   home.indexOf('aria-label="Acquisti"') && home.indexOf('aria-label="Acquisti"') <
   home.indexOf('aria-label="Valutatore scambi ↗"'));
-check("home purchases card next to auctions", home.includes('href="acquisti.html?v=40">') && home.includes("<strong>Acquisti</strong>") &&
+check("home purchases card next to auctions", home.includes('href="acquisti.html?v=41">') && home.includes("<strong>Acquisti</strong>") &&
   home.indexOf("<strong>Aste</strong>") < home.indexOf("<strong>Acquisti</strong>") && home.indexOf("<strong>Acquisti</strong>") <
   home.indexOf("Immagine interessi"));
 for (const text of ["function purchaseCountsFor", "function renderPurchases()",
@@ -192,7 +196,7 @@ check("purchase sql does not update credits or rosters",
   !/update public\.(team_credits|roster_players)/i.test(purchaseSql));
 check("admin purchase limit control", admin.includes('id="purchase-limit-form"') &&
   admin.includes('id="admin-purchase-limit"') &&
-  admin.includes('href="acquisti.html?v=40"'));
+  admin.includes('href="acquisti.html?v=41"'));
 check("readme purchase limit rules", readme.includes("acquisti-limite-5.sql") &&
   readme.includes("massimo **5 acquisti**") &&
   readme.includes("avviso grande e chiaro") &&
@@ -200,7 +204,7 @@ check("readme purchase limit rules", readme.includes("acquisti-limite-5.sql") &&
 check("auction nav after ranking", home.indexOf('aria-label="Classifica interessi"') <
   home.indexOf('aria-label="Aste"') && home.indexOf('aria-label="Aste"') <
   home.indexOf('aria-label="Valutatore scambi ↗"'));
-check("home auction card", home.includes('href="aste.html?v=40">') && home.includes("<strong>Aste</strong>"));
+check("home auction card", home.includes('href="aste.html?v=41">') && home.includes("<strong>Aste</strong>"));
 for (const text of ["function renderAuctions()", "auction_schedule", "auction_join", "auction_heartbeat",
   "auction_bid", "auction_leave", "auction_admin_validate", "Lascia giocatore",
   "Offerta personalizzata (totale)", "Rimandata / in attesa",
@@ -277,9 +281,9 @@ for (const page of pages) {
     !/href="(?:index|dashboard|svincolati|classifica|aste|acquisti|scambi|comparatore|analisi-squadra|probabili|formazione|admin)\.html(?:#|")/.test(html));
 }
 check("script/readme no stale cache version", !script.includes("?v=" + "25") && !script.includes("?v=" + "26") && !script.includes("?v=" + "27") && !script.includes("?v=" + "28") && !readme.includes("?v=" + "25") && !readme.includes("?v=" + "26") && !readme.includes("?v=" + "27") && !readme.includes("?v=" + "28") && !readme.includes("?v=" + "29") && !script.includes("?v=" + "30") && !readme.includes("?v=" + "30") && !script.includes("?v=" + "31") && !readme.includes("?v=" + "31") && !script.includes("?v=" + "32") && !readme.includes("?v=" + "32") && !script.includes("?v=" + "33") && !readme.includes("?v=" + "33") && !script.includes("?v=" + "34") && !readme.includes("?v=" + "34") && !script.includes("?v=" + "35") && !readme.includes("?v=" + "35") && !script.includes("?v=" + "36") && !readme.includes("?v=" + "36") && !script.includes("?v=" + "37") && !readme.includes("?v=" + "37"));
-check("all page redirects v38", ["svincolati.html?v=40", "classifica.html?v=40", "aste.html?v=40",
-  "acquisti.html?v=40", "comparatore.html?v=40", "analisi-squadra.html?v=40", "admin.html?v=40",
-  "index.html?v=40"].every((url) => script.includes(url)));
+check("all page redirects v38", ["svincolati.html?v=41", "classifica.html?v=41", "aste.html?v=41",
+  "acquisti.html?v=41", "comparatore.html?v=41", "analisi-squadra.html?v=41", "admin.html?v=41",
+  "index.html?v=41"].every((url) => script.includes(url)));
 check("home next auction precise date slot", home.includes('id="home-next-auction"') &&
   script.includes("stat-next-auction") && script.includes("formatAuctionDateTime(nextAt)"));
 for (const text of ["function formatAuctionDateTime", "market_auto_auction_preview",
@@ -497,12 +501,106 @@ check("v40 no big system block", !home.includes("home-system-status") && !home.i
 check("v40 home greeting and counters", home.includes('id="home-greeting"') && home.includes('id="stat-my-purchases"') && home.includes('id="stat-next-auction"'));
 check("v40 script no data update dates main", !script.includes("fattori aggiornati il") && !script.includes("Dati fattori aggiornati il") && !script.includes("Fonti e date"));
 check("v40 css app", read("style.css").includes("v40 app professionale") && read("style.css").includes(".home-hero"));
+// v41 PWA e notifiche push
+{
+  const manifest = JSON.parse(read("manifest.webmanifest"));
+  check("v41 manifest identity", manifest.name === "Portale Interattivo FANTA CASTRONUOVO" &&
+    manifest.short_name === "FANTA" && manifest.start_url === "dashboard.html" &&
+    manifest.display === "standalone" && manifest.theme_color === "#04193a" &&
+    manifest.background_color === "#04193a" && manifest.lang === "it");
+  check("v41 manifest icons", ["192x192", "512x512"].every((size) =>
+    manifest.icons.some((icon) => icon.sizes === size && icon.purpose === "any")) &&
+    manifest.icons.some((icon) => icon.sizes === "512x512" && icon.purpose === "maskable"));
+  for (const icon of ["assets/portale-interattivo-icon.jpg", "assets/portale-interattivo-icon.jpg",
+    "assets/portale-interattivo-icon.jpg", "assets/portale-interattivo-icon.jpg"]) {
+    check("v41 icon file " + icon, fs.statSync(path.join(root, icon)).size > 1000);
+  }
+  const sw = read("sw.js");
+  check("v41 sw versioned shell", sw.includes('const CACHE_NAME = "fanta-portale-v41"') &&
+    sw.includes('"notifiche.html"') && sw.includes('"manifest.webmanifest"') &&
+    sw.includes('"style.css?v=41"') && sw.includes('"script.js?v=41"'));
+  check("v41 sw network-first pages", sw.includes('request.mode === "navigate"') &&
+    sw.includes("networkFirst(request, \"dashboard.html\")"));
+  check("v41 sw never caches api/private", sw.includes("url.origin !== self.location.origin") &&
+    sw.includes("rest|auth|realtime|functions|storage") && !sw.includes("supabase.co") &&
+    sw.includes('request.method !== "GET"'));
+  check("v41 sw push and click", sw.includes('addEventListener("push"') &&
+    sw.includes("showNotification") && sw.includes('addEventListener("notificationclick"') &&
+    sw.includes("openWindow") && sw.includes("client.focus()") &&
+    sw.includes("payload.data && payload.data.url"));
+  check("v41 sw controlled activation", sw.includes("self.skipWaiting()") &&
+    sw.includes("self.clients.claim()") && sw.includes("caches.delete(key)"));
+  const notifiche = read("notifiche.html");
+  check("v41 notifiche page", notifiche.includes('data-page="notifications"') &&
+    notifiche.includes('id="notif-enable-button"') && notifiche.includes("Attiva notifiche") &&
+    notifiche.includes("Disattiva su questo dispositivo") &&
+    notifiche.includes('id="notif-test-button"') && notifiche.includes("Invia notifica di prova") &&
+    notifiche.includes('id="notif-permission-status"') &&
+    notifiche.includes("Notifiche in attivazione"));
+  for (const category of ["interessi", "aste", "promemoria", "live", "acquisti", "annunci"]) {
+    check("v41 notifiche pref " + category,
+      notifiche.includes('data-notif-pref="' + category + '"') &&
+      script.includes('"' + category + '"'));
+  }
+  check("v41 promemoria solo 10 minuti", notifiche.includes("avviso 10 minuti prima dell’asta") &&
+    script.includes("10 minuti prima dell’asta") &&
+    !notifiche.includes("15 minuti") && !notifiche.includes("1 ora prima") &&
+    !script.includes("15 minuti prima") && !script.includes("1 ora prima"));
+  check("v41 install guides", notifiche.includes("Aggiungi alla schermata Home") &&
+    notifiche.includes("iOS 16.4") && notifiche.includes("Condividi") &&
+    notifiche.includes("Installa app") && notifiche.includes('id="notif-install-button"'));
+  check("v41 home notifiche card", home.includes('href="notifiche.html?v=41">') &&
+    home.includes("<strong>Notifiche</strong>"));
+  check("v41 script pwa wiring", script.includes('navigator.serviceWorker.register("sw.js"') &&
+    script.includes('sb.rpc("push_subscribe"') && script.includes('sb.rpc("push_unsubscribe"') &&
+    script.includes('sb.functions.invoke("push-sender", { body: { action: "test" } })') &&
+    script.includes('"beforeinstallprompt"') && script.includes("window.FANTA_CONFIG") &&
+    script.includes("vapidPublicKey") && script.includes('"notification_preferences"') &&
+    script.includes('notifications: "notifiche.html?v=41"') &&
+    script.includes("initNotificationsPage()") && script.includes("userVisibleOnly: true"));
+  check("v41 config vapid public key", read("config.js").includes(
+    'vapidPublicKey: "BK2P5gUtFbjpkBHdY87BrirNxcM2VZgGAXvbv9yKk4218J9fCq17DSR7q2o7CwZ_tjcjBQVZAiMxvLzdTBgHmiM"'));
+  for (const page of ["dashboard.html", "svincolati.html", "classifica.html",
+    "aste.html", "acquisti.html", "comparatore.html", "analisi-squadra.html",
+    "notifiche.html", "admin.html"]) {
+    const html = read(page);
+    const titleAt = html.indexOf('<p class="header-title">FANTA CASTRONUOVO</p>');
+    const installAt = html.indexOf('data-install-app');
+    const actionsAt = html.indexOf('<div class="header-actions">');
+    check(page + " header install button beside portal title",
+      titleAt >= 0 && installAt > titleAt && actionsAt > installAt &&
+      html.includes('class="header-install-button"') &&
+      html.includes('aria-label="Installa app sulla schermata Home"') &&
+      html.includes('data-install-label>Installa app</span>') &&
+      html.includes('data-install-label-short aria-hidden="true">Installa</span>'));
+  }
+  check("login install button", read("index.html").includes(
+    'class="header-install-button login-install-button"') &&
+    read("index.html").includes("data-install-app"));
+  check("v41 header install behavior", script.includes("function renderInstallAppButtons()") &&
+    script.includes('$$("[data-install-app]")') &&
+    script.includes('button.addEventListener("click", promptInstallApp)') &&
+    script.includes('installed ? "App installata" : "Installa app"') &&
+    script.includes('installed ? "Installata" : "Installa"') &&
+    script.includes("await promptEvent.prompt()") &&
+    script.includes("await promptEvent.userChoice") &&
+    script.includes("function openInstallHelp()") &&
+    script.includes("Aggiungi alla schermata Home") &&
+    script.includes("Tocca <strong>Condividi</strong>") &&
+    script.includes('window.addEventListener("appinstalled"'));
+  check("v41 header install css", read("style.css").includes(".header-install-button") &&
+    read("style.css").includes(".header-install-label-short") &&
+    read("style.css").includes(".install-help-backdrop") &&
+    read("style.css").includes("@media(max-width:760px)"));
+  check("v41 css notifiche", read("style.css").includes("v41 PWA e notifiche") &&
+    read("style.css").includes(".notif-switch"));
+}
 // v39 restyling: semplice, mobile-first, dettagli chiusi
 const css = read("style.css");
 for (const text of ["v39 restyling", ".bottom-nav", ".rules-details", ".next-steps", ".nav-icon"]) {
   check("css v39 " + text, css.includes(text));
 }
-for (const page of ["dashboard.html","svincolati.html","classifica.html","aste.html","acquisti.html","comparatore.html","analisi-squadra.html"]) {
+for (const page of ["dashboard.html","svincolati.html","classifica.html","aste.html","acquisti.html","comparatore.html","analisi-squadra.html","notifiche.html"]) {
   const html = read(page);
   check(page + " bottom nav", html.includes('class="bottom-nav"') && html.includes("Navigazione rapida"));
   check(page + " nav icons", html.includes('class="nav-icon"'));
@@ -513,7 +611,7 @@ for (const page of ["svincolati.html","classifica.html","aste.html","acquisti.ht
 check("home next appointment 1 january", home.includes("Venerdì 1 gennaio 2027") &&
   home.includes("Acquisti diretti aperti") && home.includes("Prime aste alle 21:00"));
 check("analisi guides closed by default", !analisi.includes('<details class="fantametric-guide" open>'));
-check("no v39 cache residue", !pages.some((page) => read(page).includes("?v=39")) && !script.includes("?v=39"));
+check("no v40 cache residue", !pages.some((page) => read(page).includes("?v=40")) && !script.includes("?v=40") && !read("style.css").includes("?v=40"));
 {
   const start = script.indexOf("function fantametricRosterRows(roster, factors)");
   const end = script.indexOf("function fantametricTeamId(prefix)", start);

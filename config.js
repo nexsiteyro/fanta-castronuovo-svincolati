@@ -10,5 +10,10 @@ window.FANTA_CONFIG = {
   // Esempio: "MESSI MALEN FC" -> "messi.malen.fc@teams.fantacastronuovo.it"
   // Deve restare identico in supabase/functions/admin-teams/index.ts
   // (variabile TEAM_EMAIL_DOMAIN) e nelle istruzioni del README.
-  TEAM_EMAIL_DOMAIN: "teams.fantacastronuovo.it"
+  TEAM_EMAIL_DOMAIN: "teams.fantacastronuovo.it",
+
+  // Chiave PUBBLICA VAPID per le notifiche push (PWA v41).
+  // È pubblica e può stare nel frontend. La chiave PRIVATA va solo nei
+  // secret della Edge Function push-sender, mai in questo file.
+  vapidPublicKey: "BK2P5gUtFbjpkBHdY87BrirNxcM2VZgGAXvbv9yKk4218J9fCq17DSR7q2o7CwZ_tjcjBQVZAiMxvLzdTBgHmiM"
 };

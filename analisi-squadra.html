@@ -3,22 +3,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#04193a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/portale-interattivo-icon.jpg">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FANTA">
   <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Analisi avanzata squadra">
   <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Analisi avanzata squadra</title>
   <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
-  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=40">
-  <link rel="stylesheet" href="style.css?v=40">
+  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=41">
+  <link rel="stylesheet" href="style.css?v=41">
 </head>
 <body data-page="analysis">
   <div id="app-view" hidden>
     <header class="app-header site-header">
       <div class="header-inner header-content container">
         <div class="header-brand brand">
-          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=40" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
-          <div>
+          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=41" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
+          <div class="header-brand-text">
             <p class="header-eyebrow">PORTALE INTERATTIVO</p>
             <p class="header-title">FANTA CASTRONUOVO</p>
           </div>
+          <button class="header-install-button" type="button" data-install-app aria-label="Installa app sulla schermata Home" title="Installa app sulla schermata Home">
+            <svg class="header-install-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+            <span class="header-install-label" data-install-label>Installa app</span>
+            <span class="header-install-label-short" data-install-label-short aria-hidden="true">Installa</span>
+          </button>
         </div>
         <div class="header-actions">
           <span id="system-status-badge" class="system-status-badge is-loading" role="status" aria-live="polite"><span class="system-status-dot" aria-hidden="true"></span><span id="system-status-text">Connessione…</span></span>
@@ -33,15 +45,16 @@
     </header>
     <div class="nav-shell">
       <nav class="main-nav container" aria-label="Navigazione principale">
-        <a class="nav-item" href="dashboard.html?v=40" data-view="dashboard" aria-label="Home"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Home</span></a>
-        <a class="nav-item" href="svincolati.html?v=40" data-view="players" aria-label="Svincolati"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Svincolati</span></a>
-        <a class="nav-item" href="classifica.html?v=40" data-view="ranking" aria-label="Classifica interessi"><span class="nav-icon" aria-hidden="true">≡</span><span class="nav-label">Classifica</span></a>
-        <a class="nav-item" href="aste.html?v=40" data-view="auctions" aria-label="Aste"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">Aste</span></a>
-        <a class="nav-item" href="acquisti.html?v=40" data-view="purchases" aria-label="Acquisti"><span class="nav-icon" aria-hidden="true">✓</span><span class="nav-label">Acquisti</span></a>
+        <a class="nav-item" href="dashboard.html?v=41" data-view="dashboard" aria-label="Home"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Home</span></a>
+        <a class="nav-item" href="svincolati.html?v=41" data-view="players" aria-label="Svincolati"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Svincolati</span></a>
+        <a class="nav-item" href="classifica.html?v=41" data-view="ranking" aria-label="Classifica interessi"><span class="nav-icon" aria-hidden="true">≡</span><span class="nav-label">Classifica</span></a>
+        <a class="nav-item" href="aste.html?v=41" data-view="auctions" aria-label="Aste"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">Aste</span></a>
+        <a class="nav-item" href="acquisti.html?v=41" data-view="purchases" aria-label="Acquisti"><span class="nav-icon" aria-hidden="true">✓</span><span class="nav-label">Acquisti</span></a>
         <a class="nav-item" href="https://app.fantagoat.it/scambi" target="_blank" rel="noopener noreferrer" aria-label="Valutatore scambi ↗"><span class="nav-icon" aria-hidden="true">⇄</span><span class="nav-label">Scambi ↗</span></a>
-        <a class="nav-item" href="comparatore.html?v=40" data-view="comparator" aria-label="Comparatore"><span class="nav-icon" aria-hidden="true">⚖</span><span class="nav-label">Comparatore</span></a>
-        <a class="nav-item is-active" href="analisi-squadra.html?v=40" data-view="analysis" aria-current="page" aria-label="Analisi avanzata squadra"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Analisi</span></a>
-        <a id="nav-admin" class="nav-item" href="admin.html?v=40" data-view="admin" hidden aria-label="Pannello Super Admin"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin</span></a>
+        <a class="nav-item" href="comparatore.html?v=41" data-view="comparator" aria-label="Comparatore"><span class="nav-icon" aria-hidden="true">⚖</span><span class="nav-label">Comparatore</span></a>
+        <a class="nav-item is-active" href="analisi-squadra.html?v=41" data-view="analysis" aria-current="page" aria-label="Analisi avanzata squadra"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Analisi</span></a>
+        <a class="nav-item" href="notifiche.html?v=41" data-view="notifications" aria-label="Notifiche"><span class="nav-icon" aria-hidden="true">🔔</span><span class="nav-label">Notifiche</span></a>
+        <a id="nav-admin" class="nav-item" href="admin.html?v=41" data-view="admin" hidden aria-label="Pannello Super Admin"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin</span></a>
       </nav>
     </div>
     <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -141,12 +154,12 @@
     </main>
 
     <footer class="app-footer">
-      <img class="footer-logo" src="assets/portale-interattivo.svg?v=40" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
+      <img class="footer-logo" src="assets/portale-interattivo.svg?v=41" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
       <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
     </footer>
   </div>
 
-  <nav class="bottom-nav" aria-label="Navigazione rapida"><a class="bottom-nav-item" href="dashboard.html?v=40"><span aria-hidden="true">⌂</span>Home</a><a class="bottom-nav-item" href="svincolati.html?v=40"><span aria-hidden="true">◎</span>Svincolati</a><a class="bottom-nav-item" href="classifica.html?v=40"><span aria-hidden="true">≡</span>Classifica</a><a class="bottom-nav-item" href="aste.html?v=40"><span aria-hidden="true">◷</span>Aste</a><a class="bottom-nav-item" href="acquisti.html?v=40"><span aria-hidden="true">✓</span>Acquisti</a></nav>
+  <nav class="bottom-nav" aria-label="Navigazione rapida"><a class="bottom-nav-item" href="dashboard.html?v=41"><span aria-hidden="true">⌂</span>Home</a><a class="bottom-nav-item" href="svincolati.html?v=41"><span aria-hidden="true">◎</span>Svincolati</a><a class="bottom-nav-item" href="classifica.html?v=41"><span aria-hidden="true">≡</span>Classifica</a><a class="bottom-nav-item" href="aste.html?v=41"><span aria-hidden="true">◷</span>Aste</a><a class="bottom-nav-item" href="acquisti.html?v=41"><span aria-hidden="true">✓</span>Acquisti</a></nav>
   <div id="loading" class="loading" hidden aria-live="polite">
     <div class="spinner" aria-hidden="true"></div>
     <p id="loading-text">Caricamento…</p>
@@ -154,9 +167,9 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="config.js?v=4"></script>
+  <script src="config.js?v=41"></script>
   <script src="supabase.js?v=4"></script>
   <script src="trade-model.js?v=7"></script>
-  <script src="script.js?v=40"></script>
+  <script src="script.js?v=41"></script>
 </body>
 </html>

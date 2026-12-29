@@ -722,3 +722,76 @@ body{background:#eef2f8}
   .home-action-grid{grid-template-columns:1fr}
   .home-action-card{min-height:0}
 }
+
+/* v41 PWA e notifiche: pagina Notifiche, toggle preferenze, guida installazione */
+.notif-card{margin-bottom:1rem}
+.notif-card h3{font-family:var(--body);text-transform:none;font-weight:800;letter-spacing:-.01em;font-size:1.15rem}
+.notif-card h4{font-family:var(--body);text-transform:none;font-weight:800;font-size:1rem;margin:.4rem 0 .3rem}
+.notif-status{display:flex;align-items:center;gap:.55rem;margin:.3rem 0 .2rem}
+.notif-status-dot{width:11px;height:11px;border-radius:50%;background:#c3cede;flex:none}
+.notif-status-dot.is-on{background:#1d9e57;box-shadow:0 0 0 4px rgba(29,158,87,.16)}
+.notif-status-dot.is-off{background:var(--it-red);box-shadow:0 0 0 4px rgba(206,43,55,.14)}
+.notif-status-dot.is-wait{background:var(--gold);box-shadow:0 0 0 4px rgba(201,162,74,.2)}
+.notif-actions{margin-top:.9rem}
+.notif-pref-list{display:grid;margin-top:.4rem}
+.notif-pref-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem 0;border-top:1px solid var(--line)}
+.notif-pref-row:first-child{border-top:0}
+.notif-pref-row strong{display:block;color:var(--ink)}
+.notif-pref-row span{display:block;font-size:.9rem;color:var(--muted)}
+.notif-switch{position:relative;flex:none;margin:0;cursor:pointer}
+.notif-switch input{position:absolute;opacity:0;width:52px;height:30px;margin:0;cursor:pointer}
+.notif-switch>span[aria-hidden]{display:block;width:52px;height:30px;border-radius:999px;background:#c3cede;transition:background .18s ease;position:relative}
+.notif-switch>span[aria-hidden]::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(4,25,58,.28);transition:transform .18s ease}
+.notif-switch input:checked+span[aria-hidden]{background:var(--royal)}
+.notif-switch input:checked+span[aria-hidden]::after{transform:translateX(22px)}
+.notif-switch input:focus-visible+span[aria-hidden]{outline:3px solid var(--sky);outline-offset:3px}
+.notif-switch input:disabled+span[aria-hidden]{opacity:.5}
+.notif-guide-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+.notif-steps{margin:.2rem 0 .4rem;padding-left:1.25rem;color:var(--text-2)}
+.notif-steps li{margin:.35rem 0}
+@media(max-width:760px){.notif-guide-grid{grid-template-columns:1fr}.notif-actions .btn{flex:1 1 auto}}
+
+/* v41 pulsante Installa app nell'header, affianco al nome del portale */
+.header-brand-text{min-width:0}
+.header-install-button{display:inline-flex;align-items:center;justify-content:center;gap:.38rem;flex:0 0 auto;min-height:36px;padding:.42rem .72rem;border-radius:999px;border:1px solid rgba(245,197,66,.9);background:linear-gradient(135deg,#f5c542,#d9a92f);color:#04193a;font-family:var(--body);font-size:.78rem;font-weight:850;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:0 5px 16px rgba(0,0,0,.18)}
+.header-install-button:hover{filter:brightness(1.06)}
+.header-install-button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.header-install-button:disabled{cursor:default;filter:none}
+.header-install-button.is-installed{background:rgba(34,197,94,.2);border-color:rgba(74,222,128,.75);color:#dcfce7;box-shadow:none}
+.header-install-icon{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.header-install-label-short{display:none}
+.login-install-button{display:flex;margin:.85rem auto .25rem}
+.login-install-button .header-install-label{display:inline}
+.login-install-button .header-install-label-short{display:none}
+.install-help-backdrop{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:1rem;background:rgba(2,12,30,.68);backdrop-filter:blur(3px)}
+.install-help-backdrop[hidden]{display:none}
+.install-help-card{width:min(440px,100%);background:#fff;color:var(--ink);border-radius:22px;padding:1.35rem;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.install-help-card h3{font-family:var(--body);text-transform:none;font-weight:850;letter-spacing:-.02em;font-size:1.35rem;margin:.15rem 0 .65rem}
+.install-help-card p{color:var(--text-2);margin:.45rem 0}
+.install-help-steps{margin:.75rem 0 1rem;padding-left:1.35rem;color:var(--text-2)}
+.install-help-steps li{margin:.5rem 0}
+.install-help-close{width:100%}
+@media(max-width:760px){
+  .container{width:calc(100% - 20px)}
+  .header-content{gap:.45rem;flex-wrap:nowrap}
+  .header-brand{gap:.45rem;flex:1 1 auto}
+  .brand-logo,.brand img{width:32px;height:32px;border-radius:9px}
+  .header-eyebrow{font-size:8px;letter-spacing:.12em;white-space:nowrap}
+  .header-title{font-size:14px;letter-spacing:.01em;white-space:nowrap}
+  .header-install-button{min-height:34px;padding:.38rem .55rem;font-size:.72rem;gap:.3rem}
+  .header-install-icon{width:14px;height:14px}
+  .header-install-label{display:none}
+  .header-install-label-short{display:inline}
+  .header-actions{gap:.35rem;flex:0 0 auto;flex-wrap:nowrap}
+  .system-status-badge{padding:.26rem .5rem;font-size:.68rem;gap:.35rem}
+  #logout-button{min-height:34px;padding:.38rem .58rem;font-size:.78rem}
+  .install-help-backdrop{place-items:end center;padding:.75rem}
+  .install-help-card{border-radius:22px 22px 18px 18px}
+}
+@media(max-width:420px){
+  .header-title{font-size:13.5px}
+  .header-eyebrow{font-size:7.5px}
+  .header-install-button{padding-inline:.5rem}
+  .system-status-badge{padding-inline:.45rem}
+  #logout-button{padding-inline:.52rem}
+}

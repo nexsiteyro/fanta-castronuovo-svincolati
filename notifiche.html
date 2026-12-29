@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#04193a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/portale-interattivo-icon.jpg">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FANTA">
+  <meta name="description" content="PORTALE INTERATTIVO FANTA CASTRONUOVO - Notifiche">
+  <title>PORTALE INTERATTIVO FANTA CASTRONUOVO | Notifiche</title>
+  <!-- Font: nessun caricamento Google Fonts. Stack con fallback di sistema in style.css. -->
+  <link rel="icon" type="image/svg+xml" href="assets/portale-interattivo-icon.svg?v=41">
+  <link rel="stylesheet" href="style.css?v=41">
+</head>
+<body data-page="notifications">
+  <div id="app-view" hidden>
+    <header class="app-header site-header">
+      <div class="header-inner header-content container">
+        <div class="header-brand brand">
+          <img class="brand-logo" src="assets/portale-interattivo-icon.svg?v=41" alt="Stemma e titolo del Portale Interattivo Fanta Castronuovo" width="512" height="512">
+          <div class="header-brand-text">
+            <p class="header-eyebrow">PORTALE INTERATTIVO</p>
+            <p class="header-title">FANTA CASTRONUOVO</p>
+          </div>
+          <button class="header-install-button" type="button" data-install-app aria-label="Installa app sulla schermata Home" title="Installa app sulla schermata Home">
+            <svg class="header-install-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+            <span class="header-install-label" data-install-label>Installa app</span>
+            <span class="header-install-label-short" data-install-label-short aria-hidden="true">Installa</span>
+          </button>
+        </div>
+        <div class="header-actions">
+          <span id="system-status-badge" class="system-status-badge is-loading" role="status" aria-live="polite"><span class="system-status-dot" aria-hidden="true"></span><span id="system-status-text">Connessione…</span></span>
+          <span id="connection-badge" class="connection-badge" title="Stato aggiornamenti in tempo reale">Realtime: …</span>
+          <div class="header-team">
+            <span id="current-team">—</span>
+            <small id="current-role">—</small>
+          </div>
+          <button id="logout-button" class="btn btn-outline-light" type="button">Esci</button>
+        </div>
+      </div>
+    </header>
+    <div class="nav-shell">
+      <nav class="main-nav container" aria-label="Navigazione principale">
+        <a class="nav-item" href="dashboard.html?v=41" data-view="dashboard" aria-label="Home"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Home</span></a>
+        <a class="nav-item" href="svincolati.html?v=41" data-view="players" aria-label="Svincolati"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Svincolati</span></a>
+        <a class="nav-item" href="classifica.html?v=41" data-view="ranking" aria-label="Classifica interessi"><span class="nav-icon" aria-hidden="true">≡</span><span class="nav-label">Classifica</span></a>
+        <a class="nav-item" href="aste.html?v=41" data-view="auctions" aria-label="Aste"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">Aste</span></a>
+        <a class="nav-item" href="acquisti.html?v=41" data-view="purchases" aria-label="Acquisti"><span class="nav-icon" aria-hidden="true">✓</span><span class="nav-label">Acquisti</span></a>
+        <a class="nav-item" href="https://app.fantagoat.it/scambi" target="_blank" rel="noopener noreferrer" aria-label="Valutatore scambi ↗"><span class="nav-icon" aria-hidden="true">⇄</span><span class="nav-label">Scambi ↗</span></a>
+        <a class="nav-item" href="comparatore.html?v=41" data-view="comparator" aria-label="Comparatore"><span class="nav-icon" aria-hidden="true">⚖</span><span class="nav-label">Comparatore</span></a>
+        <a class="nav-item" href="analisi-squadra.html?v=41" data-view="analysis" aria-label="Analisi avanzata squadra"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Analisi</span></a>
+        <a class="nav-item is-active" href="notifiche.html?v=41" data-view="notifications" aria-current="page" aria-label="Notifiche"><span class="nav-icon" aria-hidden="true">🔔</span><span class="nav-label">Notifiche</span></a>
+        <a id="nav-admin" class="nav-item" href="admin.html?v=41" data-view="admin" hidden aria-label="Pannello Super Admin"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin</span></a>
+      </nav>
+    </div>
+    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    <main class="page container">
+      <section id="view-notifications" class="view">
+        <div class="section-heading"><div><h2>Notifiche</h2><p class="page-lead">Avvisi sul telefono per interessi, aste e acquisti della tua società.</p></div></div>
+
+        <div id="notif-vapid-warning" class="alert alert-warning" role="status" hidden>
+          <strong>Notifiche in attivazione.</strong> Il servizio di invio non è ancora attivo: puoi già installare l’app e scegliere le preferenze, l’attivazione su questo dispositivo sarà possibile appena il Super Admin completa la configurazione.
+        </div>
+        <div id="notif-unsupported-warning" class="alert alert-warning" role="status" hidden>
+          <strong>Questo browser non supporta le notifiche push.</strong> Su iPhone installa prima l’app nella schermata Home (guida qui sotto) e poi aprila da lì; su Android usa Chrome aggiornato.
+        </div>
+
+        <section class="card notif-card" aria-labelledby="notif-device-title">
+          <h3 id="notif-device-title">Questo dispositivo</h3>
+          <p class="notif-status"><span id="notif-status-dot" class="notif-status-dot" aria-hidden="true"></span><strong id="notif-permission-status">Verifica in corso…</strong></p>
+          <p class="form-hint" id="notif-status-note">Le notifiche si attivano per singolo telefono/browser: se cambi dispositivo, attivarle di nuovo da qui.</p>
+          <div class="button-row notif-actions">
+            <button id="notif-enable-button" class="btn btn-primary" type="button">Attiva notifiche</button>
+            <button id="notif-disable-button" class="btn btn-secondary" type="button" hidden>Disattiva su questo dispositivo</button>
+            <button id="notif-test-button" class="btn btn-ghost" type="button" hidden>Invia notifica di prova</button>
+            <button id="notif-install-button" class="btn btn-secondary" type="button" hidden>Installa app</button>
+          </div>
+          <p class="form-hint" id="notif-install-note" hidden></p>
+        </section>
+
+        <section class="card notif-card" aria-labelledby="notif-prefs-title">
+          <h3 id="notif-prefs-title">Cosa vuoi ricevere</h3>
+          <p class="form-hint">Le preferenze valgono per la tua società su tutti i dispositivi attivati e si salvano subito.</p>
+          <div class="notif-pref-list">
+            <div class="notif-pref-row">
+              <div><strong>Interessi</strong><span>Nuovi interessi sui giocatori che segui e cambiamenti che ti riguardano.</span></div>
+              <label class="notif-switch"><input type="checkbox" data-notif-pref="interessi" checked><span aria-hidden="true"></span><span class="sr-only">Notifiche interessi</span></label>
+            </div>
+            <div class="notif-pref-row">
+              <div><strong>Aste programmate</strong><span>Quando viene fissata o spostata un’asta a cui partecipi, con giorno, data e ora.</span></div>
+              <label class="notif-switch"><input type="checkbox" data-notif-pref="aste" checked><span aria-hidden="true"></span><span class="sr-only">Notifiche aste programmate</span></label>
+            </div>
+            <div class="notif-pref-row">
+              <div><strong>Promemoria asta</strong><span>Un solo avviso 10 minuti prima dell’asta a cui partecipi.</span></div>
+              <label class="notif-switch"><input type="checkbox" data-notif-pref="promemoria" checked><span aria-hidden="true"></span><span class="sr-only">Promemoria 10 minuti prima dell’asta</span></label>
+            </div>
+            <div class="notif-pref-row">
+              <div><strong>Asta in diretta</strong><span>Avvio dell’asta, rilanci importanti e risultato in attesa di validazione.</span></div>
+              <label class="notif-switch"><input type="checkbox" data-notif-pref="live" checked><span aria-hidden="true"></span><span class="sr-only">Notifiche asta in diretta</span></label>
+            </div>
+            <div class="notif-pref-row">
+              <div><strong>Acquisti</strong><span>Acquisti diretti disponibili e acquisti completati o validati.</span></div>
+              <label class="notif-switch"><input type="checkbox" data-notif-pref="acquisti" checked><span aria-hidden="true"></span><span class="sr-only">Notifiche acquisti</span></label>
+            </div>
+            <div class="notif-pref-row">
+              <div><strong>Annunci della lega</strong><span>Comunicazioni ufficiali e novità importanti del portale.</span></div>
+              <label class="notif-switch"><input type="checkbox" data-notif-pref="annunci" checked><span aria-hidden="true"></span><span class="sr-only">Annunci della lega</span></label>
+            </div>
+          </div>
+          <p class="form-hint" id="notif-prefs-note" hidden></p>
+        </section>
+
+        <section class="card notif-card" aria-labelledby="notif-guide-title">
+          <h3 id="notif-guide-title">Installa l’app sul telefono</h3>
+          <div class="notif-guide-grid">
+            <div>
+              <h4>iPhone</h4>
+              <ol class="notif-steps">
+                <li>Apri il portale con <strong>Safari</strong> (serve iOS 16.4 o successivo).</li>
+                <li>Tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>.</li>
+                <li>Apri l’app <strong>FANTA</strong> dalla schermata Home, accedi e torna qui.</li>
+                <li>Tocca <strong>Attiva notifiche</strong> e consenti gli avvisi.</li>
+              </ol>
+            </div>
+            <div>
+              <h4>Android</h4>
+              <ol class="notif-steps">
+                <li>Apri il portale con <strong>Chrome</strong>.</li>
+                <li>Tocca <strong>Installa app</strong> qui sopra, oppure il menu ⋮ e poi <strong>Installa app</strong>.</li>
+                <li>Apri l’app <strong>FANTA</strong>, accedi e torna qui.</li>
+                <li>Tocca <strong>Attiva notifiche</strong> e consenti gli avvisi.</li>
+              </ol>
+            </div>
+          </div>
+          <p class="form-hint">Riceverai solo gli avvisi scelti qui sopra: interessi, aste programmate, un avviso 10 minuti prima dell’asta, diretta asta, acquisti e annunci della lega. Niente spam.</p>
+        </section>
+      </section>
+    </main>
+    <footer class="app-footer">
+      <img class="footer-logo" src="assets/portale-interattivo.svg?v=41" alt="Portale Interattivo Fanta Castronuovo: uomo con occhiali tecnologici al computer" width="900" height="1126" loading="lazy">
+      <p>PORTALE INTERATTIVO FANTA CASTRONUOVO. L'interesse manifestato non costituisce acquisto né assegnazione del giocatore.</p>
+    </footer>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Navigazione rapida"><a class="bottom-nav-item" href="dashboard.html?v=41"><span aria-hidden="true">⌂</span>Home</a><a class="bottom-nav-item" href="svincolati.html?v=41"><span aria-hidden="true">◎</span>Svincolati</a><a class="bottom-nav-item" href="classifica.html?v=41"><span aria-hidden="true">≡</span>Classifica</a><a class="bottom-nav-item" href="aste.html?v=41"><span aria-hidden="true">◷</span>Aste</a><a class="bottom-nav-item" href="acquisti.html?v=41"><span aria-hidden="true">✓</span>Acquisti</a></nav>
+  <div id="loading" class="loading" hidden aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loading-text">Caricamento…</p>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js?v=41"></script>
+  <script src="supabase.js?v=4"></script>
+  <script src="trade-model.js?v=7"></script>
+  <script src="script.js?v=41"></script>
+</body>
+</html>

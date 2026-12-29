@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=40: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=41: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=40";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=40", ranking: "classifica.html?v=40", auctions: "aste.html?v=40", purchases: "acquisti.html?v=40", comparator: "comparatore.html?v=40", analysis: "analisi-squadra.html?v=40", admin: "admin.html?v=40" };
+const HOME_URL = "dashboard.html?v=41";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=41", ranking: "classifica.html?v=41", auctions: "aste.html?v=41", purchases: "acquisti.html?v=41", comparator: "comparatore.html?v=41", analysis: "analisi-squadra.html?v=41", notifications: "notifiche.html?v=41", admin: "admin.html?v=41" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -540,18 +540,18 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=40">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=41">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=40">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=41">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=40">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=41">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = "";
   }
@@ -1000,6 +1000,8 @@ async function enterApp(logLogin) {
   await loadAll();
   subscribeRealtime();
   showView(PAGE);
+  if (PAGE === "notifications") initNotificationsPage();
+  syncPushSubscriptionIfGranted();
   if (PAGE === "auctions") startAuctionLoops();
   if (PAGE === "purchases") {
     if (state.purchaseClockTimer) clearInterval(state.purchaseClockTimer);
@@ -1055,7 +1057,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=40");
+  window.location.replace("index.html?v=41");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -4669,7 +4671,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=40&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=41&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -5268,7 +5270,448 @@ async function handleAuctionAction(actionEl) {
 
 
 /* ---------- Eventi ---------- */
+/* ---------- PWA v41: service worker, installazione, notifiche push ----------
+   Backend (altro agente): tabelle push_subscriptions e
+   notification_preferences (categorie interessi, aste, promemoria, live,
+   acquisti, annunci), RPC push_subscribe(endpoint, p256dh, auth, user_agent)
+   e push_unsubscribe(endpoint), Edge Function push-sender (action "test").
+   La chiave pubblica VAPID arriva da config.js
+   (window.FANTA_CONFIG.vapidPublicKey).
+   Promemoria asta: un solo avviso 10 minuti prima dell'asta. */
+const NOTIFICATION_CATEGORIES = ["interessi", "aste", "promemoria", "live", "acquisti", "annunci"];
+/* Gruppi UI -> colonne granulari notification_preferences (backend v41). */
+const NOTIFICATION_CATEGORY_COLUMNS = {
+  interessi: ["interessi_nuovo", "interessi_unico_perso"],
+  aste: ["aste_programmata", "aste_cambio_data", "aste_partecipante"],
+  promemoria: ["promemoria_10min"],
+  live: ["live_iniziata", "live_outbid", "live_conclusa", "live_validazione"],
+  acquisti: ["acquisti_diretto_disponibile", "acquisti_conferma", "acquisti_limite"],
+  annunci: ["annunci_mercato"]
+};
+let swRegistration = null;
+let deferredInstallPrompt = null;
+let notificationPrefsLoaded = false;
+let notificationPrefs = null;
+
+function vapidPublicKey() {
+  const cfg = window.FANTA_CONFIG || {};
+  return String(cfg.vapidPublicKey || "").trim();
+}
+function pushSupported() {
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+function isStandaloneApp() {
+  return window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+}
+function isIosDevice() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+async function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return null;
+  if (swRegistration) return swRegistration;
+  try {
+    swRegistration = await navigator.serviceWorker.register("sw.js", { scope: "./" });
+    return swRegistration;
+  } catch (error) {
+    console.warn("Service worker non registrato", error);
+    return null;
+  }
+}
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    if (event.data && event.data.type === "push-subscription-changed") {
+      syncPushSubscriptionIfGranted(true);
+    }
+  });
+}
+function renderInstallAppButtons() {
+  const installed = isStandaloneApp();
+  $$("[data-install-app]").forEach((button) => {
+    button.classList.toggle("is-installed", installed);
+    button.disabled = installed;
+    button.setAttribute("aria-label", installed
+      ? "App installata sulla schermata Home"
+      : "Installa app sulla schermata Home");
+    button.title = installed
+      ? "App installata sulla schermata Home"
+      : "Installa app sulla schermata Home";
+    const label = button.querySelector("[data-install-label]");
+    const shortLabel = button.querySelector("[data-install-label-short]");
+    if (label) label.textContent = installed ? "App installata" : "Installa app";
+    if (shortLabel) shortLabel.textContent = installed ? "Installata" : "Installa";
+    const icon = button.querySelector(".header-install-icon path");
+    if (icon) icon.setAttribute("d", installed
+      ? "M5 12.5 10 17.5 19 6.5"
+      : "M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3");
+  });
+  const pageButton = $("#notif-install-button");
+  if (pageButton) {
+    pageButton.hidden = installed;
+    pageButton.disabled = installed;
+    pageButton.textContent = installed ? "App installata" : "Installa app";
+  }
+}
+let installHelpReturnFocus = null;
+function closeInstallHelp() {
+  const modal = $("#install-help-modal");
+  if (modal) modal.hidden = true;
+  if (installHelpReturnFocus && document.contains(installHelpReturnFocus)) {
+    installHelpReturnFocus.focus();
+  }
+  installHelpReturnFocus = null;
+}
+function openInstallHelp() {
+  let modal = $("#install-help-modal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "install-help-modal";
+    modal.className = "install-help-backdrop";
+    modal.hidden = true;
+    modal.innerHTML = `
+      <section class="install-help-card" role="dialog" aria-modal="true"
+        aria-labelledby="install-help-title" aria-describedby="install-help-intro">
+        <p class="eyebrow">Web app FANTA</p>
+        <h3 id="install-help-title">Installa l’app sulla Home</h3>
+        <p id="install-help-intro"></p>
+        <ol class="install-help-steps" id="install-help-steps"></ol>
+        <button class="btn btn-primary install-help-close" type="button"
+          data-close-install-help>Ho capito</button>
+      </section>`;
+    document.body.appendChild(modal);
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal || event.target.closest("[data-close-install-help]")) {
+        closeInstallHelp();
+      }
+    });
+  }
+  const ios = isIosDevice();
+  const intro = modal.querySelector("#install-help-intro");
+  const steps = modal.querySelector("#install-help-steps");
+  intro.textContent = ios
+    ? "Su iPhone e iPad l’installazione si fa da Safari, in pochi tocchi:"
+    : "Se il browser non mostra subito la finestra di installazione, usa il suo menu:";
+  steps.innerHTML = (ios
+    ? [
+        "Apri questa pagina in <strong>Safari</strong>.",
+        "Tocca <strong>Condividi</strong> nella barra di Safari.",
+        "Scegli <strong>Aggiungi alla schermata Home</strong>.",
+        "Tocca <strong>Aggiungi</strong>, poi apri <strong>FANTA</strong> dalla Home e attiva le notifiche."
+      ]
+    : [
+        "Apri il menu del browser (<strong>⋮</strong>).",
+        "Scegli <strong>Installa app</strong> oppure <strong>Aggiungi a schermata Home</strong>.",
+        "Conferma con <strong>Installa</strong>.",
+        "Apri <strong>FANTA</strong> dalla Home e attiva le notifiche."
+      ]).map((step) => `<li>${step}</li>`).join("");
+  installHelpReturnFocus = document.activeElement;
+  modal.hidden = false;
+  const closeButton = modal.querySelector("[data-close-install-help]");
+  if (closeButton) closeButton.focus();
+}
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  renderInstallAppButtons();
+  renderNotificationsPage();
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  renderInstallAppButtons();
+  renderNotificationsPage();
+  toast("App FANTA installata su questo dispositivo.", "success");
+});
+async function promptInstallApp() {
+  if (isStandaloneApp()) {
+    renderInstallAppButtons();
+    toast("L’app è già installata su questo dispositivo.", "success");
+    return;
+  }
+  if (!deferredInstallPrompt) {
+    openInstallHelp();
+    return;
+  }
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  try {
+    await promptEvent.prompt();
+    await promptEvent.userChoice;
+  } catch (_) {
+    openInstallHelp();
+  }
+  renderInstallAppButtons();
+  renderNotificationsPage();
+}
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const output = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) output[i] = raw.charCodeAt(i);
+  return output;
+}
+async function currentPushSubscription() {
+  if (!pushSupported()) return null;
+  const registration = swRegistration || await registerServiceWorker();
+  if (!registration) return null;
+  try { return await registration.pushManager.getSubscription(); }
+  catch (_) { return null; }
+}
+async function savePushSubscription(subscription) {
+  const json = subscription.toJSON();
+  const keys = json.keys || {};
+  const { error } = await sb.rpc("push_subscribe", {
+    endpoint: subscription.endpoint,
+    p256dh: keys.p256dh,
+    auth: keys.auth,
+    user_agent: navigator.userAgent
+  });
+  if (error) throw error;
+}
+/* A ogni accesso, se permesso e iscrizione esistono già, riallinea il
+   backend: copre rotazione endpoint e cambio società sullo stesso telefono. */
+async function syncPushSubscriptionIfGranted(force) {
+  if (!sb || !state.profile || !vapidPublicKey() || !pushSupported()) return;
+  if (Notification.permission !== "granted") return;
+  try {
+    const subscription = await currentPushSubscription();
+    if (subscription) await savePushSubscription(subscription);
+    else if (force) renderNotificationsPage();
+  } catch (error) {
+    console.warn("Iscrizione push non risincronizzata", error);
+  }
+}
+async function enablePushNotifications() {
+  if (!vapidPublicKey()) {
+    toast("Notifiche in attivazione: il servizio di invio non è ancora attivo.", "info");
+    renderNotificationsPage();
+    return;
+  }
+  if (!pushSupported()) {
+    toast(isIosDevice() && !isStandaloneApp()
+      ? "Prima installa l’app: Safari, Condividi, Aggiungi alla schermata Home, poi aprila da lì."
+      : "Questo browser non supporta le notifiche push.", "error");
+    return;
+  }
+  const button = $("#notif-enable-button");
+  if (button) button.disabled = true;
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      toast("Permesso non concesso: puoi riattivarlo dalle impostazioni del browser/telefono.", "error");
+      return;
+    }
+    const registration = await navigator.serviceWorker.ready;
+    swRegistration = registration;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey())
+      });
+    }
+    try {
+      await savePushSubscription(subscription);
+    } catch (error) {
+      /* Niente iscrizioni orfane se il backend non è ancora pronto. */
+      try { await subscription.unsubscribe(); } catch (_) {}
+      throw error;
+    }
+    toast("Notifiche attive su questo dispositivo.", "success");
+  } catch (error) {
+    console.warn(error);
+    toast(friendlyError(error, "Attivazione notifiche non riuscita. Riprova."), "error");
+  } finally {
+    if (button) button.disabled = false;
+    renderNotificationsPage();
+  }
+}
+async function disablePushNotifications() {
+  const button = $("#notif-disable-button");
+  if (button) button.disabled = true;
+  try {
+    const subscription = await currentPushSubscription();
+    if (subscription) {
+      if (sb) {
+        const { error } = await sb.rpc("push_unsubscribe", { endpoint: subscription.endpoint });
+        if (error) console.warn("push_unsubscribe non registrato", error);
+      }
+      await subscription.unsubscribe();
+    }
+    toast("Notifiche disattivate su questo dispositivo.", "success");
+  } catch (error) {
+    console.warn(error);
+    toast(friendlyError(error, "Disattivazione non riuscita. Riprova."), "error");
+  } finally {
+    if (button) button.disabled = false;
+    renderNotificationsPage();
+  }
+}
+async function sendTestNotification() {
+  if (!vapidPublicKey()) {
+    toast("Notifiche in attivazione: la prova sarà possibile a configurazione completata.", "info");
+    return;
+  }
+  const subscription = await currentPushSubscription();
+  if (!subscription) {
+    toast("Attiva prima le notifiche su questo dispositivo.", "error");
+    renderNotificationsPage();
+    return;
+  }
+  const button = $("#notif-test-button");
+  if (button) button.disabled = true;
+  try {
+    const { data, error } = await sb.functions.invoke("push-sender", { body: { action: "test" } });
+    if (error) throw error;
+    if (data && data.ok === false) throw new Error(data.error || "Invio di prova non riuscito.");
+    toast("Notifica di prova inviata: controlla questo dispositivo.", "success");
+  } catch (error) {
+    console.warn(error);
+    toast(friendlyError(error, "Notifica di prova non riuscita. Riprova tra poco."), "error");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+function defaultNotificationPrefs() {
+  const prefs = {};
+  NOTIFICATION_CATEGORIES.forEach((key) => { prefs[key] = true; });
+  return prefs;
+}
+async function loadNotificationPreferences() {
+  notificationPrefs = defaultNotificationPrefs();
+  if (!sb || !state.profile) return notificationPrefs;
+  try {
+    const { data, error } = await sb.from("notification_preferences")
+      .select("*").eq("profile_id", state.profile.id).maybeSingle();
+    if (error) throw error;
+    if (data) {
+      NOTIFICATION_CATEGORIES.forEach((key) => {
+        const cols = NOTIFICATION_CATEGORY_COLUMNS[key] || [];
+        const vals = cols.map((c) => data[c]).filter((v) => typeof v === "boolean");
+        if (vals.length) notificationPrefs[key] = vals.some(Boolean);
+      });
+    }
+  } catch (error) {
+    console.warn("Preferenze notifiche non caricate", error);
+    const note = $("#notif-prefs-note");
+    if (note) {
+      note.textContent = "Preferenze non ancora disponibili dal server: valgono le impostazioni mostrate, riprova più tardi per modificarle.";
+      note.hidden = false;
+    }
+  }
+  notificationPrefsLoaded = true;
+  return notificationPrefs;
+}
+async function saveNotificationPreference(toggle) {
+  const key = toggle.dataset.notifPref;
+  if (!NOTIFICATION_CATEGORIES.includes(key) || !state.profile) return;
+  const value = toggle.checked;
+  const previous = notificationPrefs ? notificationPrefs[key] : !value;
+  toggle.disabled = true;
+  try {
+    const patch = {};
+    (NOTIFICATION_CATEGORY_COLUMNS[key] || []).forEach((c) => { patch[c] = value; });
+    const { error } = await sb.rpc("notification_preferences_update", { p_prefs: patch });
+    if (error) throw error;
+    if (!notificationPrefs) notificationPrefs = defaultNotificationPrefs();
+    notificationPrefs[key] = value;
+    toast("Preferenza salvata.", "success");
+  } catch (error) {
+    console.warn(error);
+    toggle.checked = previous;
+    toast(friendlyError(error, "Preferenza non salvata. Riprova."), "error");
+  } finally {
+    toggle.disabled = false;
+  }
+}
+async function renderNotificationsPage() {
+  renderInstallAppButtons();
+  if (PAGE !== "notifications") return;
+  const statusEl = $("#notif-permission-status");
+  if (!statusEl) return;
+  const dot = $("#notif-status-dot");
+  const note = $("#notif-status-note");
+  const enableBtn = $("#notif-enable-button");
+  const disableBtn = $("#notif-disable-button");
+  const testBtn = $("#notif-test-button");
+  const installBtn = $("#notif-install-button");
+  const installNote = $("#notif-install-note");
+  const vapidWarning = $("#notif-vapid-warning");
+  const unsupportedWarning = $("#notif-unsupported-warning");
+  const hasVapid = Boolean(vapidPublicKey());
+  const supported = pushSupported();
+  if (vapidWarning) vapidWarning.hidden = hasVapid;
+  if (unsupportedWarning) unsupportedWarning.hidden = supported;
+  if (installBtn) installBtn.hidden = isStandaloneApp();
+  if (installNote) {
+    if (isStandaloneApp()) {
+      installNote.textContent = "Stai usando l’app installata: perfetto per ricevere le notifiche.";
+      installNote.hidden = false;
+    } else if (isIosDevice()) {
+      installNote.textContent = "Su iPhone le notifiche funzionano solo dall’app aggiunta alla schermata Home (iOS 16.4+): segui la guida qui sotto.";
+      installNote.hidden = false;
+    } else installNote.hidden = true;
+  }
+  const subscription = supported ? await currentPushSubscription() : null;
+  const permission = supported ? Notification.permission : "unsupported";
+  let status = "";
+  let dotClass = "";
+  let noteText = "Le notifiche si attivano per singolo telefono/browser: se cambi dispositivo, attivarle di nuovo da qui.";
+  if (!hasVapid) {
+    status = "Notifiche in attivazione";
+    dotClass = "is-wait";
+    noteText = "Il servizio di invio non è ancora attivo. Installa l’app e scegli le preferenze: appena sarà pronto basterà toccare Attiva notifiche.";
+  } else if (!supported) {
+    status = "Non supportate su questo browser";
+    dotClass = "is-off";
+    noteText = isIosDevice()
+      ? "Installa l’app nella schermata Home e aprila da lì, poi torna in questa pagina."
+      : "Prova con Chrome aggiornato su Android o un browser desktop recente.";
+  } else if (subscription && permission === "granted") {
+    status = "Attive su questo dispositivo";
+    dotClass = "is-on";
+    noteText = "Riceverai gli avvisi scelti qui sotto, incluso l’avviso 10 minuti prima dell’asta.";
+  } else if (permission === "denied") {
+    status = "Bloccate nelle impostazioni";
+    dotClass = "is-off";
+    noteText = "Hai negato il permesso: riattivalo dalle impostazioni di notifiche del telefono/browser per questo sito/app, poi torna qui.";
+  } else {
+    status = "Non ancora attive su questo dispositivo";
+    dotClass = "is-wait";
+  }
+  statusEl.textContent = status;
+  if (dot) dot.className = "notif-status-dot" + (dotClass ? " " + dotClass : "");
+  if (note) note.textContent = noteText;
+  const isActive = Boolean(subscription && permission === "granted");
+  if (enableBtn) {
+    enableBtn.hidden = isActive;
+    enableBtn.disabled = !hasVapid || !supported || permission === "denied";
+    enableBtn.textContent = hasVapid ? "Attiva notifiche" : "Attiva notifiche (in attivazione)";
+  }
+  if (disableBtn) disableBtn.hidden = !isActive;
+  if (testBtn) testBtn.hidden = !isActive;
+  if (notificationPrefsLoaded && notificationPrefs) {
+    $$("[data-notif-pref]").forEach((toggle) => {
+      toggle.checked = notificationPrefs[toggle.dataset.notifPref] !== false;
+    });
+  }
+}
+async function initNotificationsPage() {
+  await loadNotificationPreferences();
+  await renderNotificationsPage();
+}
+
 function bindEvents() {
+  on("#notif-enable-button", "click", enablePushNotifications);
+  on("#notif-disable-button", "click", disablePushNotifications);
+  on("#notif-test-button", "click", sendTestNotification);
+  on("#notif-install-button", "click", promptInstallApp);
+  $$("[data-install-app]").forEach((button) =>
+    button.addEventListener("click", promptInstallApp));
+  renderInstallAppButtons();
+  $$("[data-notif-pref]").forEach((toggle) =>
+    toggle.addEventListener("change", () => saveNotificationPreference(toggle)));
   on("#login-form", "submit", handleLogin);
   on("#login-username", "input", clearLoginError);
   on("#login-password", "input", clearLoginError);
@@ -5324,6 +5767,8 @@ function bindEvents() {
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      const installHelp = $("#install-help-modal");
+      if (installHelp && !installHelp.hidden) closeInstallHelp();
       const pm = $("#player-modal"); if (pm) pm.hidden = true;
       const cm = $("#confirm-modal"); if (cm && !cm.hidden) closeConfirm(false);
       const prm = $("#prompt-modal"); if (prm && !prm.hidden) closePrompt(null);
@@ -5457,6 +5902,7 @@ function bindEvents() {
 
 /* ---------- Avvio ---------- */
 async function init() {
+  registerServiceWorker();
   bindEvents();
   clearLoginError();
   if (!window.FantaSupabase || !window.FantaSupabase.isConfigured() || !sb) {
@@ -5471,7 +5917,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=40");
+      window.location.replace("index.html?v=41");
     }
   } catch (error) {
     console.warn(error);
@@ -5481,7 +5927,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=40"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=41"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");
