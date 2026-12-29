@@ -4,7 +4,7 @@
 --    portale e nessuna copia integrale di testi: solo categoria, motivo
 --    breve, fonte e data per i 200 giocatori in rosa).
 -- 2) Proposta data asta da società interessata/partecipante o SUPER ADMIN:
---    spostamento immediato solo martedì/mercoledì/giovedì Europe/Rome,
+--    spostamento immediato solo nei giorni senza Serie A Europe/Rome,
 --    fascia 21:00-22:50, slot ogni 10 minuti, senza conflitti.
 -- Idempotente. Non modifica rose, crediti, account, Comparatore o limite 5.
 
@@ -194,22 +194,20 @@ language plpgsql security definer set search_path = public
 as $$
 declare
   v_local timestamp;
-  v_dow integer;
   v_evening_count integer;
 begin
   if p_scheduled_at is null then
     raise exception 'Scegli la data dell’asta.';
   end if;
   if p_scheduled_at < public.market_auctions_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
+    raise exception 'Le aste possono essere programmate solo dal 01/01/2027 (prima sessione venerdì 01/01/2027 alle 21:00, nei giorni senza Serie A).';
   end if;
   if p_scheduled_at < now() + interval '2 hours' then
     raise exception 'Serve un preavviso minimo di 2 ore per spostare un’asta.';
   end if;
   v_local := p_scheduled_at at time zone 'Europe/Rome';
-  v_dow := extract(isodow from v_local)::integer;
-  if v_dow not in (2,3,4) then
-    raise exception 'Data non consentita: le aste possono svolgersi solo martedì, mercoledì o giovedì.';
+  if not public.market_auction_day_allowed(v_local::date) then
+    raise exception 'Data non consentita: le aste si svolgono solo nei giorni senza Serie A (1, 4, 8, 12, 13, 14, 19, 20, 21, 26, 27 e 28 gennaio, 2 e 3 febbraio 2027; dopo il 3 febbraio martedì, mercoledì o giovedì).';
   end if;
   if extract(hour from v_local)::integer < 21
      or extract(hour from v_local)::integer > 22
@@ -218,7 +216,6 @@ begin
     raise exception 'Orario non consentito: scegli uno slot serale dalle 21:00 alle 22:50, ogni 10 minuti.';
   end if;
 
-  -- Serializza le proposte sullo stesso slot/sera oltre al lock mercato.
   perform pg_advisory_xact_lock(
     hashtextextended('fanta-auction-slot:' || to_char(v_local, 'YYYY-MM-DD'), 0)
   );
@@ -230,7 +227,7 @@ begin
        and a.scheduled_at > p_scheduled_at - interval '10 minutes'
        and a.scheduled_at < p_scheduled_at + interval '10 minutes'
   ) then
-    raise exception 'Slot già occupato da un’altra asta: scegli un altro orario serale o un’altra data martedì/mercoledì/giovedì.';
+    raise exception 'Slot già occupato da un’altra asta: scegli un altro orario serale o un altro giorno senza Serie A.';
   end if;
 
   select count(*) into v_evening_count
@@ -239,7 +236,7 @@ begin
      and (p_exclude_auction_id is null or a.id <> p_exclude_auction_id)
      and (a.scheduled_at at time zone 'Europe/Rome')::date = v_local::date;
   if v_evening_count >= 12 then
-    raise exception 'Serata completa: massimo 12 aste. Scegli un’altra data martedì, mercoledì o giovedì.';
+    raise exception 'Serata completa: massimo 12 aste. Scegli un altro giorno senza Serie A.';
   end if;
 end;
 $$;
@@ -267,8 +264,8 @@ begin
   if p_player_id is null or p_date is null then
     raise exception 'Scegli giocatore e data dell’asta.';
   end if;
-  if extract(isodow from p_date)::integer not in (2,3,4) then
-    raise exception 'Data non consentita: puoi proporre solo martedì, mercoledì o giovedì.';
+  if not public.market_auction_day_allowed(p_date) then
+    raise exception 'Data non consentita: le aste si svolgono solo nei giorni senza Serie A (1, 4, 8, 12, 13, 14, 19, 20, 21, 26, 27 e 28 gennaio, 2 e 3 febbraio 2027; dopo il 3 febbraio martedì, mercoledì o giovedì).';
   end if;
   if p_time is not null and (
        p_time < time '21:00' or p_time > time '22:50'
@@ -314,7 +311,7 @@ begin
    where i.player_id = p_player_id and p.active = true and p.role = 'admin';
 
   if v_count < 2 then
-    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto dal terzo giorno (dopo 2 giorni).';
+    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto a 1 credito dal 01/01/2027 (interessi di dicembre) o dopo 2 giorni da quando l’interesse è diventato unico.';
   end if;
   if v_eligible < 2 then
     raise exception 'Asta non programmabile: servono almeno due società interessate con un posto acquisti libero.';
@@ -438,7 +435,7 @@ end;
 $$;
 
 -- Programmazione/spostamento/ripetizione SUPER ADMIN: stesse regole
--- martedì/mercoledì/giovedì e fascia serale, nessun bypass ven-lun.
+-- giorni senza Serie A e fascia serale, nessun bypass.
 create or replace function public.auction_schedule(
   p_player_id uuid, p_scheduled_at timestamptz
 ) returns jsonb
@@ -470,7 +467,7 @@ begin
     join public.profiles p on p.id = i.admin_id
    where i.player_id = p_player_id and p.active = true and p.role = 'admin';
   if v_count < 2 then
-    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto dal terzo giorno (dopo 2 giorni).';
+    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto a 1 credito dal 01/01/2027 (interessi di dicembre) o dopo 2 giorni da quando l’interesse è diventato unico.';
   end if;
   if v_eligible < 2 then
     raise exception 'Asta non programmabile: servono almeno due società interessate con un posto acquisti libero.';

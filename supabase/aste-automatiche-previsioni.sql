@@ -3,9 +3,9 @@
 --
 -- La previsione e' una simulazione in sola lettura: non crea aste prima
 -- dell'apertura acquisti. Replica l'algoritmo reale di automazione:
--- * sessioni martedi'/giovedi' 21:00 Europe/Rome, slot ogni 10 minuti;
+-- * sessioni nei giorni senza Serie A 21:00 Europe/Rome, slot ogni 10 minuti;
 -- * massimo 12 aste aperte per sera e nessun conflitto entro 10 minuti;
--- * almeno due ore di preavviso e mai prima di martedì 12/01/2027 21:00;
+-- * almeno due ore di preavviso e mai prima di venerdì 01/01/2027 21:00;
 -- * ordine: piu' interessi, data raggiungimento due interessi, nome;
 -- * aste gia' programmate/manuali e recuperi dovuti occupano gli slot;
 -- * servono almeno due societa' interessate con un posto acquisti libero;
@@ -61,56 +61,30 @@ declare
     public.market_auctions_open_at()
   );
   v_start_date date := (v_floor at time zone 'Europe/Rome')::date;
-  v_dates date[] := '{}'::date[];
   v_date date;
   v_slot timestamptz;
   v_i integer;
   v_offset integer;
 begin
-  if p_recovery_from is not null then
-    v_date := case extract(isodow from p_recovery_from)::integer
-      when 2 then p_recovery_from + 1       -- martedi' -> mercoledi'
-      when 3 then p_recovery_from + 1       -- mercoledi' -> giovedi'
-      when 4 then p_recovery_from + 5       -- giovedi' -> martedi'
-      when 5 then p_recovery_from + 4       -- venerdi' -> martedi'
-      when 6 then p_recovery_from + 3       -- sabato -> martedi'
-      when 7 then p_recovery_from + 2       -- domenica -> martedi'
-      else p_recovery_from + 1              -- lunedi' -> martedi'
-    end;
-    if v_date < v_start_date then v_date := v_start_date; end if;
-    v_dates := array_append(v_dates, v_date);
-    if extract(isodow from v_date)::integer = 2 then
-      v_dates := array_append(v_dates, v_date + 1);
-    end if;
-    v_offset := 0;
-    while cardinality(v_dates) < 80 loop
-      v_date := v_start_date + v_offset;
-      if extract(isodow from v_date)::integer in (2,4)
-         and not (v_dates @> array[v_date]) then
-        v_dates := array_append(v_dates, v_date);
-      end if;
-      v_offset := v_offset + 1;
-    end loop;
-  else
-    v_offset := 0;
-    while cardinality(v_dates) < 80 loop
-      v_date := v_start_date + v_offset;
-      if extract(isodow from v_date)::integer in (2,4) then
-        v_dates := array_append(v_dates, v_date);
-      end if;
-      v_offset := v_offset + 1;
-    end loop;
+  if p_recovery_from is not null
+     and v_start_date <= p_recovery_from then
+    v_start_date := p_recovery_from + 1;
   end if;
-
-  foreach v_date in array v_dates loop
-    for v_i in 0..11 loop
-      v_slot := ((v_date::timestamp + time '21:00') at time zone 'Europe/Rome')
-        + (v_i * interval '10 minutes');
-      if v_slot >= v_floor
-         and public.market_preview_slot_available(v_slot, p_occupied) then
-        return v_slot;
-      end if;
-    end loop;
+  v_offset := 0;
+  while v_offset < 400 loop
+    v_date := v_start_date + v_offset;
+    if public.market_auction_day_allowed(v_date) then
+      for v_i in 0..11 loop
+        v_slot := ((v_date::timestamp + time '21:00')
+                     at time zone 'Europe/Rome')
+          + (v_i * interval '10 minutes');
+        if v_slot >= v_floor
+           and public.market_preview_slot_available(v_slot, p_occupied) then
+          return v_slot;
+        end if;
+      end loop;
+    end if;
+    v_offset := v_offset + 1;
   end loop;
   raise exception 'Nessuno slot asta disponibile nel calendario consentito.';
 end;

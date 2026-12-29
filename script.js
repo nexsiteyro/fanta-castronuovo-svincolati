@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=37: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=38: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=37";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=37", ranking: "classifica.html?v=37", auctions: "aste.html?v=37", purchases: "acquisti.html?v=37", comparator: "comparatore.html?v=37", analysis: "analisi-squadra.html?v=37", admin: "admin.html?v=37" };
+const HOME_URL = "dashboard.html?v=38";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=38", ranking: "classifica.html?v=38", auctions: "aste.html?v=38", purchases: "acquisti.html?v=38", comparator: "comparatore.html?v=38", analysis: "analisi-squadra.html?v=38", admin: "admin.html?v=38" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -106,10 +106,10 @@ function auctionProposalHtml(playerId, context) {
   }
   return '<div class="auction-proposal" data-proposal-key="' + escapeHtml(key) + '">' +
     '<strong>Proponi data asta</strong>' +
-    '<p class="form-hint">Solo martedì, mercoledì o giovedì dal 12/01/2027, fascia 21:00–22:50. ' +
+    '<p class="form-hint">Solo nei giorni senza Serie A dal 01/01/2027 (1, 4, 8, 12, 13, 14, 19, 20, 21, 26, 27 e 28 gennaio, 2 e 3 febbraio 2027; dopo il 3 febbraio martedì, mercoledì o giovedì), fascia 21:00–22:50. ' +
     'Confermando, l’asta si sposta subito alla data indicata, senza approvazione, e tutti vedranno chi l’ha proposta.</p>' +
     '<div class="auction-proposal-row">' +
-    '<label>Data<input type="date" min="2027-01-12" data-proposal-date aria-label="Data proposta asta"></label>' +
+    '<label>Data<input type="date" min="2027-01-01" data-proposal-date aria-label="Data proposta asta"></label>' +
     '<label>Ora<select data-proposal-time aria-label="Ora proposta asta">' + times.join("") + '</select></label>' +
     '<button class="btn btn-secondary" type="button" data-auction-action="propose-date" ' +
     'data-player-id="' + escapeHtml(playerId) + '" ' + (state.auctionBusy ? 'disabled' : '') +
@@ -222,9 +222,22 @@ function directPurchaseForPlayer(playerId) {
 function directEligibleAt(playerId) {
   const marketState = playerMarketState(playerId);
   if (!marketState || marketState.interest_count !== 1 || !marketState.single_since) return null;
-  const starts = [purchasesOpenAt().getTime(), new Date(marketState.single_since).getTime()];
-  if (marketState.direct_reset_at) starts.push(new Date(marketState.direct_reset_at).getTime());
-  return new Date(Math.max(...starts) + 2 * 24 * 60 * 60 * 1000);
+  const open = purchasesOpenAt().getTime();
+  const singleSince = new Date(marketState.single_since).getTime();
+  // Interessi già unici a dicembre: acquistabili dal 01/01/2027.
+  // Chi diventa unico dopo l'apertura attende 2 giorni, come il reset.
+  const candidates = [open, singleSince < open ? open : singleSince + 2 * 24 * 60 * 60 * 1000];
+  if (marketState.direct_reset_at) {
+    candidates.push(new Date(marketState.direct_reset_at).getTime() + 2 * 24 * 60 * 60 * 1000);
+  }
+  return new Date(Math.max(...candidates));
+}
+const AUCTION_ALLOWED_DAYS = ["2027-01-01","2027-01-04","2027-01-08","2027-01-12","2027-01-13","2027-01-14","2027-01-19","2027-01-20","2027-01-21","2027-01-26","2027-01-27","2027-01-28","2027-02-02","2027-02-03"];
+function auctionDayAllowed(dateString) {
+  if (!dateString || dateString < "2027-01-01") return false;
+  if (dateString <= "2027-02-03") return AUCTION_ALLOWED_DAYS.includes(dateString);
+  const weekday = new Date(dateString + 'T12:00:00').getDay();
+  return [2,3,4].includes(weekday);
 }
 function directPurchaseInfo(player) {
   const interests = interestsForPlayer(player.id);
@@ -304,7 +317,7 @@ function autoAuctionStatusText(player) {
   if (preview) {
     return "Asta automatica prevista: " +
       formatAuctionDateTime(preview.predicted_at) +
-      ". Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio o se il SUPER ADMIN sposta/annulla.";
+      ". Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data in un giorno senza Serie A o se il SUPER ADMIN sposta/annulla.";
   }
   const blocked = autoAuctionBlockedForPlayer(player.id);
   if (blocked) return "Asta automatica: " + autoAuctionBlockedText(blocked);
@@ -354,7 +367,7 @@ function marketStatusHtml(player, compact = false) {
         ? 'programmazione automatica disattivata: il SUPER ADMIN programmerà l’asta manualmente.'
         : preview
           ? 'prevista <strong>' + escapeHtml(formatAuctionDateTime(preview.predicted_at)) +
-            '</strong>. <small>Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio o se il SUPER ADMIN sposta/annulla.</small>'
+            '</strong>. <small>Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data in un giorno senza Serie A o se il SUPER ADMIN sposta/annulla.</small>'
           : blocked
             ? escapeHtml(autoAuctionBlockedText(blocked))
             : 'data prevista in aggiornamento in base agli interessi attuali.';
@@ -525,7 +538,7 @@ function renderPurchaseLimitBanner() {
       '<div class="purchase-limit-banner is-info"><strong>Limite acquisti: massimo ' +
       limit + ' per società.</strong> A ' + limit + '/' + limit +
       ' completati una società non può più manifestare interessi, partecipare ad aste o acquistare. ' +
-      '<a href="acquisti.html?v=37">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=38">Vai ad Acquisti</a></div>';
     return;
   }
   const counts = myPurchaseCounts();
@@ -537,23 +550,23 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=37">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=38">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=37">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=38">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=37">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=38">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = '<div class="purchase-limit-banner is-info">' +
       '<strong>' + escapeHtml(purchaseCountsText(counts)) + '.</strong> ' +
       'Massimo ' + counts.limit + ' acquisti completati per società. ' +
-      '<a href="acquisti.html?v=37">Vai ad Acquisti</a></div>';
+      '<a href="acquisti.html?v=38">Vai ad Acquisti</a></div>';
   }
 }
 function renderHeader() {
@@ -568,7 +581,7 @@ function renderHeader() {
   const openBtn = $("#market-open-button"); if (openBtn) openBtn.disabled = marketOpen();
   const closeBtn = $("#market-close-button"); if (closeBtn) closeBtn.disabled = !marketOpen();
   const autoText = autoAuctionsEnabled()
-    ? "Programmazione automatica aste: ATTIVA · martedì/giovedì 21:00, recupero se non avviate entro le 23:59."
+    ? "Programmazione automatica aste: ATTIVA · giorni senza Serie A 21:00, recupero alla prossima serata consentita se non avviate entro le 23:59."
     : "Programmazione automatica aste: DISATTIVATA · restano possibili programmazioni manuali del SUPER ADMIN.";
   ["#admin-auto-auctions-state", "#auction-auto-status"].forEach((selector) => {
     const el = $(selector); if (el) el.textContent = autoText;
@@ -623,7 +636,7 @@ function renderDashboard() {
   $("#stat-players").textContent = availablePlayers().length;
   const marketNote = $("#stat-market-note");
   if (marketNote) marketNote.textContent = purchasesAreOpen()
-    ? "Acquisti aperti · massimo " + purchaseLimit() + " per società · singolo interesse dal terzo giorno (dopo 2 giorni), aste mar/gio 21:00"
+    ? "Acquisti aperti · massimo " + purchaseLimit() + " per società · singolo interesse acquisto diretto a 1 credito, aste nei giorni senza Serie A 21:00"
     : "Interessi aperti · acquisti dal 01/01/2027 · massimo " + purchaseLimit() + " per società";
   $("#stat-my-interests").textContent = state.profile
     ? state.interests.filter((i) => i.admin_id === state.profile.id).length : 0;
@@ -648,13 +661,13 @@ function renderDashboard() {
       ? "Prossima asta programmata: " + nextScheduled.player_name + ", " +
         formatAuctionDateTime(nextScheduled.scheduled_at) + ". " +
         (auctionProposerText(nextScheduled) ? auctionProposerText(nextScheduled) + " " : "") +
-        "Ci si può aggiungere fino all’avvio; una società interessata può proporre un’altra data mar/mer/gio in Aste."
+        "Ci si può aggiungere fino all’avvio; una società interessata può proporre un’altra data in un giorno senza Serie A in Aste."
       : !autoAuctionsEnabled()
         ? "Programmazione automatica disattivata: le aste vengono programmate manualmente dal SUPER ADMIN."
         : nextPreview
           ? "Prossima asta automatica prevista: " + nextPreview.player_name + ", " +
             formatAuctionDateTime(nextPreview.predicted_at) +
-            ". Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio in Aste o se il SUPER ADMIN sposta/annulla."
+            ". Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data in un giorno senza Serie A in Aste o se il SUPER ADMIN sposta/annulla."
           : "Con almeno due interessi, qui vedrai giorno, data e ora precisi della prossima asta automatica prevista.";
   }
   const adminSection = $("#home-admin-section");
@@ -1046,7 +1059,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=37");
+  window.location.replace("index.html?v=38");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -1454,7 +1467,7 @@ function createInterestsImageCanvas(source, scaleOverride) {
   }
   const footerText = "Manifestare interesse è solo una preferenza non vincolante: " +
     "non è un acquisto, non è un’assegnazione e non comporta alcun impegno d’asta. " +
-    "Le date previste possono cambiare se cambiano gli interessi o se una società propone un’altra data mar/mer/gio. " +
+    "Le date previste possono cambiare se cambiano gli interessi o se una società propone un’altra data in un giorno senza Serie A. " +
     "Gli acquisti completati sono nella sezione Acquisti.";
   const footerLines = wrapText(footerText, CW - 64, "400 " + fs(26) + "px " + BODY);
   const footerHeight = Math.ceil((64 + footerLines.length * 34) * S);
@@ -1790,7 +1803,7 @@ function createAuctionsImageCanvas(source, scaleOverride) {
   }
   prepareAuctionImageCards(report.items, S, wrapText, fs);
   const footerText = "Le date previste possono cambiare se cambiano gli interessi, " +
-    "se una società interessata propone un’altra data martedì/mercoledì/giovedì o se il SUPER ADMIN sposta/annulla. " +
+    "se una società interessata propone un’altra data in un giorno senza Serie A o se il SUPER ADMIN sposta/annulla. " +
     "Gli acquisti completati sono nella sezione Acquisti.";
   const footerLines = wrapText(footerText, CW - 64, "400 " + fs(26) + "px " + BODY);
   const footerHeight = Math.ceil((64 + footerLines.length * 34) * S);
@@ -4375,8 +4388,8 @@ function renderAuctionScheduleForm() {
     ? 'Partecipanti iniziali con posto acquisti libero: ' +
       chosen.eligibleTeamNames.join(', ') +
       '. Le società senza posti liberi non vengono aggiunte. Altre società potranno aggiungersi manifestando interesse fino all’avvio; dopo l’avvio l’elenco sarà bloccato. ' +
-      autoAuctionStatusText(chosen.player) + ' Programmazione manuale consentita solo martedì/mercoledì/giovedì 21:00–22:50, slot ogni 10 minuti e senza conflitti.'
-    : 'Servono almeno due società interessate con un posto acquisti libero. Con un solo interesse vale l’acquisto diretto a 1 credito dal terzo giorno (dopo 2 giorni).';
+      autoAuctionStatusText(chosen.player) + ' Programmazione manuale consentita solo nei giorni senza Serie A 21:00–22:50, slot ogni 10 minuti e senza conflitti.'
+    : 'Servono almeno due società interessate con un posto acquisti libero. Con un solo interesse vale l’acquisto diretto a 1 credito dal 01/01/2027 (interessi di dicembre) o dopo 2 giorni da quando l’interesse è diventato unico.';
   const submit = $('#auction-schedule-form button[type="submit"]');
   if (submit) submit.disabled = !chosen || state.auctionBusy;
 }
@@ -4496,7 +4509,7 @@ function auctionRoomHtml(auction) {
       (['scheduled','waiting','awaiting_validation'].includes(auction.status)
         ? '<div class="auction-admin-date"><label for="auction-admin-datetime">' +
           (auction.status === 'awaiting_validation' ? 'Data e ora per ripeterla' : 'Nuova data e ora') +
-          '</label><p class="form-hint">Solo martedì, mercoledì o giovedì, fascia 21:00–22:50 ogni 10 minuti, senza conflitti.</p><div class="auction-custom-row"><input id="auction-admin-datetime" type="datetime-local">' +
+          '</label><p class="form-hint">Solo nei giorni senza Serie A, fascia 21:00–22:50 ogni 10 minuti, senza conflitti.</p><div class="auction-custom-row"><input id="auction-admin-datetime" type="datetime-local">' +
           (['scheduled','waiting'].includes(auction.status)
             ? '<button class="btn btn-secondary" type="button" data-auction-action="admin-reschedule" data-auction-id="' + auction.id + '">Riprogramma</button>' : '') +
           (auction.status === 'awaiting_validation'
@@ -4666,7 +4679,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=37&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=38&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -4896,7 +4909,7 @@ async function handleAutoAuctionsToggle() {
   if (!await confirmDialog(
     next ? 'Riattivare la programmazione automatica?' : 'Disattivare la programmazione automatica?',
     next
-      ? 'Da martedì 12/01/2027 alle 21:00 il sistema programmerà automaticamente i giocatori con almeno due interessi martedì/giovedì alle 21:00 e gestirà i recuperi. Le date previste precise torneranno visibili in Aste, Svincolati e Classifica interessi.'
+      ? 'Dal 01/01/2027 alle 21:00 il sistema programmerà automaticamente i giocatori con almeno due interessi nei giorni senza Serie A alle 21:00 e gestirà i recuperi. Le date previste precise torneranno visibili in Aste, Svincolati e Classifica interessi.'
       : 'Non verranno create nuove aste automatiche né recuperi automatici. Le aste già programmate e quelle manuali non verranno annullate.',
     next ? 'Riattiva' : 'Disattiva')) return;
   state.auctionBusy = true;
@@ -4937,7 +4950,7 @@ function predictedAuctionCardHtml(item) {
     escapeHtml(item.eligible_count) + ' società con posto acquisti libero' +
     (eligibleTeams.length ? ': ' + escapeHtml(eligibleTeams.join(', ')) : '') + '.</p>' +
     '<div class="chip-list">' + chips + '</div>' +
-    '<p class="form-hint">Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio o se il SUPER ADMIN sposta/annulla. Puoi aggiungerti manifestando interesse fino all’avvio effettivo.</p>' +
+    '<p class="form-hint">Data prevista in base agli interessi attuali; può cambiare se cambiano gli interessi, se una società interessata propone un’altra data in un giorno senza Serie A o se il SUPER ADMIN sposta/annulla. Puoi aggiungerti manifestando interesse fino all’avvio effettivo.</p>' +
     auctionProposalHtml(item.player_id, "predicted") +
     '</div></article>';
 }
@@ -4967,7 +4980,7 @@ function renderPredictedAuctions() {
     note.textContent = !autoAuctionsEnabled()
       ? 'Automazione disattivata dal SUPER ADMIN: queste date non vengono generate e le aste restano manuali.'
       : items.length
-        ? 'Queste sono previsioni precise in base agli interessi attuali, non aste già create. Le aste automatiche vengono programmate dal sistema da martedì 12/01/2027 alle 21:00; le date possono cambiare se cambiano gli interessi, se una società interessata propone un’altra data mar/mer/gio o se il SUPER ADMIN sposta/annulla.'
+        ? 'Queste sono previsioni precise in base agli interessi attuali, non aste già create. Le aste automatiche vengono programmate dal sistema dal 01/01/2027 alle 21:00 nei giorni senza Serie A; le date possono cambiare se cambiano gli interessi, se una società interessata propone un’altra data in un giorno senza Serie A o se il SUPER ADMIN sposta/annulla.'
         : 'Quando un giocatore avrà almeno due interessi eleggibili, qui compariranno giorno, data e ora previsti.';
   }
 }
@@ -5130,10 +5143,9 @@ async function handleAuctionAction(actionEl) {
     const box = actionEl.closest('.auction-proposal');
     const date = box ? box.querySelector('[data-proposal-date]').value : "";
     const time = box ? box.querySelector('[data-proposal-time]').value : "";
-    if (!player || !date) { toast('Scegli una data martedì, mercoledì o giovedì.', 'error'); return; }
-    const weekday = new Date(date + 'T12:00:00').getDay();
-    if (![2,3,4].includes(weekday)) {
-      toast('Data non consentita: puoi proporre solo martedì, mercoledì o giovedì.', 'error');
+    if (!player || !date) { toast('Scegli una data in un giorno senza Serie A.', 'error'); return; }
+    if (!auctionDayAllowed(date)) {
+      toast('Data non consentita: le aste si svolgono solo nei giorni senza Serie A (1, 4, 8, 12, 13, 14, 19, 20, 21, 26, 27 e 28 gennaio, 2 e 3 febbraio 2027; dopo il 3 febbraio martedì, mercoledì o giovedì).', 'error');
       return;
     }
     const current = auctionForPlayer(playerId);
@@ -5469,7 +5481,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=37");
+      window.location.replace("index.html?v=38");
     }
   } catch (error) {
     console.warn(error);
@@ -5479,7 +5491,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=37"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=38"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");

@@ -3,12 +3,14 @@
 --
 -- Regole:
 -- * interessi esprimibili prima dell'apertura acquisti;
--- * acquisti diretti dal 01/01/2027 00:00 Europe/Rome; aste da martedì 12/01/2027 21:00;
--- * un solo interesse: acquisto diretto a 1 credito dal terzo giorno (dopo 2 giorni) dal
---   momento in cui il giocatore è diventato a interesse singolo (mai prima
---   dell'03/01/2027 per gli interessi già presenti a dicembre);
--- * almeno due interessi: aste automatiche martedì/giovedì 21:00 Europe/Rome,
---   una ogni 10 minuti, massimo 12 per sera; mai venerdì-lunedì;
+-- * acquisti diretti e aste dal 01/01/2027 Europe/Rome (aste 21:00);
+-- * un solo interesse: acquisto diretto a 1 credito dal 01/01/2027 per
+--   gli interessi già unici a dicembre, altrimenti dopo 2 giorni da
+--   quando l'interesse è diventato unico;
+-- * almeno due interessi: aste automatiche nei giorni senza Serie A
+--   (1, 4, 8, 12, 13, 14, 19, 20, 21, 26, 27, 28 gennaio, 2, 3
+--   febbraio 2027; dopo il 3 febbraio martedì/mercoledì/giovedì)
+--   alle 21:00 Europe/Rome, una ogni 10 minuti, massimo 12 per sera;
 -- * asta non avviata entro le 23:59 Europe/Rome del giorno programmato:
 --   recupero automatico nella prima sessione utile consentita;
 -- * acquisto diretto revocabile solo dal SUPER ADMIN, con nuovo countdown
@@ -172,16 +174,35 @@ as $$
   );
 $$;
 
--- Apertura aste separata dagli acquisti diretti: prima sessione
--- martedì 12/01/2027 alle 21:00 Europe/Rome (spostata di una settimana
--- da ste il 27/12/2026 perché nella settimana precedente si gioca).
--- Restituisce le 00:00 del 12/01 così l'automazione del mattino crea
--- già le aste della sera; gli slot restano 21:00-22:50 mar/gio.
+-- Apertura aste: prima sessione venerdì 01/01/2027 alle 21:00
+-- Europe/Rome, nei giorni senza Serie A (decisione ste 2026-12-29).
+-- Restituisce le 00:00 del 01/01 così l'automazione del mattino crea
+-- già le aste della sera; slot 21:00-22:50 nei giorni consentiti.
 create or replace function public.market_auctions_open_at()
 returns timestamptz
 language sql stable security definer set search_path = public
 as $$
-  select '2027-01-12 00:00:00 Europe/Rome'::timestamptz;
+  select '2027-01-01 00:00:00 Europe/Rome'::timestamptz;
+$$;
+
+-- Giorni consentiti per le aste (data Europe/Rome): giorni senza
+-- Serie A fino al 03/02/2027, poi martedì/mercoledì/giovedì.
+create or replace function public.market_auction_day_allowed(p_date date)
+returns boolean
+language sql immutable security definer set search_path = public
+as $$
+  select case
+    when p_date is null then false
+    when p_date < date '2027-01-01' then false
+    when p_date <= date '2027-02-03' then p_date in (
+      date '2027-01-01', date '2027-01-04', date '2027-01-08',
+      date '2027-01-12', date '2027-01-13', date '2027-01-14',
+      date '2027-01-19', date '2027-01-20', date '2027-01-21',
+      date '2027-01-26', date '2027-01-27', date '2027-01-28',
+      date '2027-02-02', date '2027-02-03'
+    )
+    else extract(isodow from p_date)::integer in (2, 3, 4)
+  end;
 $$;
 
 create or replace function public.market_direct_eligible_at(
@@ -193,9 +214,14 @@ as $$
     when p_state.interest_count <> 1 or p_state.single_since is null then null
     else greatest(
       public.market_purchases_open_at(),
-      p_state.single_since,
+      (case
+         when p_state.single_since < public.market_purchases_open_at()
+           then public.market_purchases_open_at() - interval '2 days'
+         else p_state.single_since
+       end) + interval '2 days',
       coalesce(p_state.direct_reset_at, '-infinity'::timestamptz)
-    ) + interval '2 days'
+        + interval '2 days'
+    )
   end;
 $$;
 
@@ -334,8 +360,8 @@ update public.players p
    and p.market_status = 'available';
 
 -- ------------------------------------------------------- allocazione slot
--- Sessioni regolari: martedì (2) e giovedì (4), 21:00 Europe/Rome,
--- slot ogni 10 minuti, massimo 12 aste aperte per sera.
+-- Sessioni nei giorni senza Serie A (market_auction_day_allowed),
+-- 21:00 Europe/Rome, slot ogni 10 minuti, massimo 12 aste per sera.
 create or replace function public.market_auction_slot_available(
   p_slot timestamptz,
   p_exclude_auction_id uuid default null
@@ -371,60 +397,31 @@ declare
     public.market_auctions_open_at()
   );
   v_start_date date := (v_floor at time zone 'Europe/Rome')::date;
-  v_dates date[] := '{}'::date[];
   v_date date;
   v_slot timestamptz;
   v_i integer;
   v_offset integer;
 begin
-  if p_recovery_from is not null then
-    -- Prima data di recupero: mar->mer, gio->mar successivo, mer->gio.
-    -- Per date manuali ven-lun si va alla prima sessione consentita (mar).
-    v_date := case extract(isodow from p_recovery_from)::integer
-      when 2 then p_recovery_from + 1       -- martedì -> mercoledì
-      when 3 then p_recovery_from + 1       -- mercoledì -> giovedì
-      when 4 then p_recovery_from + 5       -- giovedì -> martedì
-      when 5 then p_recovery_from + 4       -- venerdì -> martedì
-      when 6 then p_recovery_from + 3       -- sabato -> martedì
-      when 7 then p_recovery_from + 2       -- domenica -> martedì
-      else p_recovery_from + 1              -- lunedì -> martedì
-    end;
-    if v_date < v_start_date then v_date := v_start_date; end if;
-    v_dates := array_append(v_dates, v_date);
-    -- Se il recupero cade di martedì ed è pieno, il mercoledì resta
-    -- utilizzabile come recupero straordinario prima del giovedì regolare.
-    if extract(isodow from v_date)::integer = 2 then
-      v_dates := array_append(v_dates, v_date + 1);
-    end if;
-    v_offset := 0;
-    while cardinality(v_dates) < 80 loop
-      v_date := v_start_date + v_offset;
-      if extract(isodow from v_date)::integer in (2,4)
-         and not (v_dates @> array[v_date]) then
-        v_dates := array_append(v_dates, v_date);
-      end if;
-      v_offset := v_offset + 1;
-    end loop;
-  else
-    v_offset := 0;
-    while cardinality(v_dates) < 80 loop
-      v_date := v_start_date + v_offset;
-      if extract(isodow from v_date)::integer in (2,4) then
-        v_dates := array_append(v_dates, v_date);
-      end if;
-      v_offset := v_offset + 1;
-    end loop;
+  if p_recovery_from is not null
+     and v_start_date <= p_recovery_from then
+    v_start_date := p_recovery_from + 1;
   end if;
-
-  foreach v_date in array v_dates loop
-    for v_i in 0..11 loop
-      v_slot := ((v_date::timestamp + time '21:00') at time zone 'Europe/Rome')
-        + (v_i * interval '10 minutes');
-      if v_slot >= v_floor
-         and public.market_auction_slot_available(v_slot, p_exclude_auction_id) then
-        return v_slot;
-      end if;
-    end loop;
+  v_offset := 0;
+  while v_offset < 400 loop
+    v_date := v_start_date + v_offset;
+    if public.market_auction_day_allowed(v_date) then
+      for v_i in 0..11 loop
+        v_slot := ((v_date::timestamp + time '21:00')
+                     at time zone 'Europe/Rome')
+          + (v_i * interval '10 minutes');
+        if v_slot >= v_floor
+           and public.market_auction_slot_available(
+                 v_slot, p_exclude_auction_id) then
+          return v_slot;
+        end if;
+      end loop;
+    end if;
+    v_offset := v_offset + 1;
   end loop;
   raise exception 'Nessuno slot asta disponibile nel calendario consentito.';
 end;
@@ -474,7 +471,7 @@ begin
   end if;
 
   -- Almeno due ore di preavviso per le nuove programmazioni automatiche;
-  -- il backlog presente al 12/01 viene comunque messo nella prima sessione.
+  -- il backlog presente al 01/01 viene comunque messo nella prima sessione.
   v_slot := public.market_find_auction_slot(
     greatest(p_now + interval '2 hours', public.market_auctions_open_at()),
     null, null);
@@ -1018,7 +1015,7 @@ end;
 $$;
 
 -- --------------------------------------------- override RPC aste esistenti
--- Programmazione manuale: solo date dal 12/01/2027 e giocatore disponibile.
+-- Programmazione manuale: solo giorni consentiti dal 01/01/2027.
 create or replace function public.auction_schedule(
   p_player_id uuid, p_scheduled_at timestamptz
 ) returns jsonb
@@ -1032,7 +1029,7 @@ declare
 begin
   if p_scheduled_at is null then raise exception 'Scegli data e ora dell’asta.'; end if;
   if p_scheduled_at < public.market_auctions_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
+    raise exception 'Le aste possono essere programmate solo dal 01/01/2027 (prima sessione venerdì 01/01/2027 alle 21:00, nei giorni senza Serie A).';
   end if;
   perform public.auction_lock_player(p_player_id);
   select * into v_player from public.players where id = p_player_id for update;
@@ -1045,7 +1042,7 @@ begin
     join public.profiles p on p.id = i.admin_id
    where i.player_id = p_player_id and p.active = true and p.role = 'admin';
   if v_count < 2 then
-    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto dal terzo giorno (dopo 2 giorni).';
+    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto a 1 credito dal 01/01/2027 (interessi di dicembre) o dopo 2 giorni da quando l’interesse è diventato unico.';
   end if;
   begin
     insert into public.auctions(
@@ -1086,7 +1083,7 @@ declare
 begin
   if p_scheduled_at is null then raise exception 'Scegli la nuova data e ora.'; end if;
   if p_scheduled_at < public.market_auctions_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
+    raise exception 'Le aste possono essere programmate solo dal 01/01/2027 (prima sessione venerdì 01/01/2027 alle 21:00, nei giorni senza Serie A).';
   end if;
   select player_id into v_auction.player_id from public.auctions where id = p_auction_id;
   perform public.auction_lock_player(v_auction.player_id);
@@ -1191,7 +1188,7 @@ declare
   v_present integer;
 begin
   if now() < public.market_auctions_open_at() then
-    raise exception 'Le aste aprono martedì 12/01/2027 alle 21:00.';
+    raise exception 'Le aste aprono venerdì 01/01/2027 alle 21:00, nei giorni senza Serie A.';
   end if;
   select player_id into v_auction.player_id
     from public.auctions where id = p_auction_id;
@@ -1379,7 +1376,7 @@ declare
 begin
   if p_scheduled_at is null then raise exception 'Scegli data e ora della nuova asta.'; end if;
   if p_scheduled_at < public.market_auctions_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
+    raise exception 'Le aste possono essere programmate solo dal 01/01/2027 (prima sessione venerdì 01/01/2027 alle 21:00, nei giorni senza Serie A).';
   end if;
   select player_id into v_old.player_id from public.auctions where id = p_auction_id;
   perform public.auction_lock_player(v_old.player_id);
@@ -1486,7 +1483,7 @@ begin
 end;
 $$;
 
--- Automazione reale lato server ogni 5 minuti. Prima del 12/01/2027 è no-op.
+-- Automazione reale lato server ogni 5 minuti. Prima del 01/01/2027 è no-op.
 do $$
 begin
   if exists (select 1 from cron.job where jobname = 'fanta-market-auction-automation') then

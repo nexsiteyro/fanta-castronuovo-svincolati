@@ -1037,7 +1037,7 @@ begin
   perform public.market_purchase_limit_lock();
   if p_scheduled_at is null then raise exception 'Scegli data e ora dell’asta.'; end if;
   if p_scheduled_at < public.market_auctions_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
+    raise exception 'Le aste possono essere programmate solo dal 01/01/2027 (prima sessione venerdì 01/01/2027 alle 21:00, nei giorni senza Serie A).';
   end if;
   perform public.auction_lock_player(p_player_id);
   select * into v_player from public.players where id = p_player_id for update;
@@ -1056,7 +1056,7 @@ begin
     join public.profiles p on p.id = i.admin_id
    where i.player_id = p_player_id and p.active = true and p.role = 'admin';
   if v_count < 2 then
-    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto dal terzo giorno (dopo 2 giorni).';
+    raise exception 'Asta non programmabile: servono almeno due società interessate. Con un solo interesse vale la regola dell’acquisto diretto a 1 credito dal 01/01/2027 (interessi di dicembre) o dopo 2 giorni da quando l’interesse è diventato unico.';
   end if;
   if v_eligible < 2 then
     raise exception 'Asta non programmabile: servono almeno due società interessate con un posto acquisti libero.';
@@ -1103,7 +1103,7 @@ begin
   perform public.market_purchase_limit_lock();
   if p_scheduled_at is null then raise exception 'Scegli la nuova data e ora.'; end if;
   if p_scheduled_at < public.market_auctions_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
+    raise exception 'Le aste possono essere programmate solo dal 01/01/2027 (prima sessione venerdì 01/01/2027 alle 21:00, nei giorni senza Serie A).';
   end if;
   select player_id into v_auction.player_id from public.auctions where id = p_auction_id;
   perform public.auction_lock_player(v_auction.player_id);
@@ -1210,7 +1210,7 @@ declare
 begin
   perform public.market_purchase_limit_lock();
   if now() < public.market_auctions_open_at() then
-    raise exception 'Le aste aprono martedì 12/01/2027 alle 21:00.';
+    raise exception 'Le aste aprono venerdì 01/01/2027 alle 21:00, nei giorni senza Serie A.';
   end if;
   select player_id into v_auction.player_id
     from public.auctions where id = p_auction_id;
@@ -1673,7 +1673,7 @@ begin
   perform public.market_purchase_limit_lock();
   if p_scheduled_at is null then raise exception 'Scegli data e ora della nuova asta.'; end if;
   if p_scheduled_at < public.market_auctions_open_at() then
-    raise exception 'Le aste possono essere programmate solo dal 12/01/2027 (prima sessione martedì 12/01/2027 alle 21:00).';
+    raise exception 'Le aste possono essere programmate solo dal 01/01/2027 (prima sessione venerdì 01/01/2027 alle 21:00, nei giorni senza Serie A).';
   end if;
   select player_id into v_old.player_id from public.auctions where id = p_auction_id;
   perform public.auction_lock_player(v_old.player_id);
