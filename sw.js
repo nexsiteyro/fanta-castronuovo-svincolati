@@ -3,13 +3,13 @@
    Regole di cache:
    - solo shell statica essenziale, versionata (v41);
    - pagine HTML: network-first, copia in cache solo come fallback offline;
-   - asset statici versionati (?v=41): cache-first;
+   - asset statici versionati (?v=42): cache-first;
    - config.js: network-first (la chiave VAPID può cambiare senza bump);
    - MAI in cache: richieste non-GET, origini esterne (Supabase API/Auth/
      Realtime/Edge Functions, CDN) e dati privati. Le richieste cross-origin
      non vengono nemmeno intercettate. */
 
-const CACHE_NAME = "fanta-portale-v41";
+const CACHE_NAME = "fanta-portale-v42";
 const SHELL = [
   "./",
   "index.html",
@@ -22,18 +22,15 @@ const SHELL = [
   "analisi-squadra.html",
   "notifiche.html",
   "admin.html",
-  "style.css?v=41",
-  "script.js?v=41",
-  "config.js?v=41",
+  "style.css?v=42",
+  "script.js?v=42",
+  "config.js?v=42",
   "supabase.js?v=4",
   "trade-model.js?v=7",
   "manifest.webmanifest",
-  "assets/portale-interattivo-icon.jpg",
-  "assets/portale-interattivo-icon.jpg",
-  "assets/portale-interattivo-icon.jpg",
-  "assets/portale-interattivo-icon.jpg",
-  "assets/portale-interattivo-icon.svg?v=41",
-  "assets/portale-interattivo.svg?v=41"
+  "../FANTA-CASTRONUOVO/assets/img/logo.png",
+  "assets/portale-interattivo-icon.svg?v=42",
+  "assets/portale-interattivo.svg?v=42"
 ];
 
 self.addEventListener("install", (event) => {
@@ -108,7 +105,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.pathname.endsWith("/config.js")) {
-    event.respondWith(networkFirst(request, "config.js?v=41"));
+    event.respondWith(networkFirst(request, "config.js?v=42"));
     return;
   }
   event.respondWith(cacheFirst(request));
@@ -124,11 +121,11 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "FANTA CASTRONUOVO";
   const options = {
     body: payload.body || "Novità dal Portale Interattivo.",
-    icon: payload.icon || "assets/portale-interattivo-icon.jpg",
-    badge: payload.badge || "assets/portale-interattivo-icon.jpg",
+    icon: payload.icon || "../FANTA-CASTRONUOVO/assets/img/logo.png",
+    badge: payload.badge || "../FANTA-CASTRONUOVO/assets/img/logo.png",
     tag: payload.tag || "fanta-portale",
     renotify: Boolean(payload.tag),
-    data: { url: (payload.data && payload.data.url) || payload.url || "dashboard.html?v=41" }
+    data: { url: (payload.data && payload.data.url) || payload.url || "dashboard.html?v=42" }
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
@@ -136,7 +133,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const target = new URL(
-    (event.notification.data && event.notification.data.url) || "dashboard.html?v=41",
+    (event.notification.data && event.notification.data.url) || "dashboard.html?v=42",
     self.registration.scope
   ).href;
   event.waitUntil(

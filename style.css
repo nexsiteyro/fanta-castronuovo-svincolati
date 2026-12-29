@@ -723,7 +723,7 @@ body{background:#eef2f8}
   .home-action-card{min-height:0}
 }
 
-/* v41 PWA e notifiche: pagina Notifiche, toggle preferenze, guida installazione */
+/* v42 PWA e notifiche: pagina Notifiche, toggle preferenze, guida installazione */
 .notif-card{margin-bottom:1rem}
 .notif-card h3{font-family:var(--body);text-transform:none;font-weight:800;letter-spacing:-.01em;font-size:1.15rem}
 .notif-card h4{font-family:var(--body);text-transform:none;font-weight:800;font-size:1rem;margin:.4rem 0 .3rem}
