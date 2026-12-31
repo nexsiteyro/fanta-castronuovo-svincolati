@@ -27,7 +27,7 @@ Pubblicabile su GitHub Pages.
 
 ```text
 fanta-castronuovo-svincolati/
-├── index.html            (login, redirect a dashboard.html?v=46 dopo accesso)
+├── index.html            (login, redirect a dashboard.html?v=47 dopo accesso)
 ├── dashboard.html        (Home)
 ├── svincolati.html
 ├── classifica.html
@@ -162,7 +162,7 @@ ripristinati automaticamente.
 
 ### Limite massimo: 6 acquisti per società
 
-La sezione separata **Acquisti** (`acquisti.html?v=46`, menu subito dopo
+La sezione separata **Acquisti** (`acquisti.html?v=47`, menu subito dopo
 Aste e card Home nell’area Mercato) mostra contatore della società loggata
 (es. **Acquisti 0/6**), posti completati/riservati/restanti con indicatori
 visuali, opportunità di acquisto diretto della propria società, posti in
@@ -512,7 +512,7 @@ caricare. Nessun repository è stato pubblicato automaticamente.
   anonimo nessun accesso. Il frontend interroga e sottoscrive il registro
   solo per il Super Admin.
 - Login privato per squadra, logout, sessione persistente. Redirect post-login,
-  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=46`
+  redirect da Admin non autorizzato e link Home usano `dashboard.html?v=47`
   (coerente con `script.js?v=38`) per evitare che la cache del browser mostri
   una Home precedente senza refresh manuale; URL base e file restano invariati.
 - Home (`dashboard.html`) organizzata per aree: stato sistema

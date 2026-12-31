@@ -802,3 +802,10 @@ body{background:#eef2f8}
 .notif-prompt-reasons li{margin:.45rem 0}
 .notif-prompt-main{width:100%;min-height:56px;font-size:1.08rem}
 .notif-prompt-later{display:block;margin:.7rem auto 0;padding:.45rem 1rem;border:0;background:none;color:var(--muted);font:inherit;font-weight:650;cursor:pointer}
+
+/* Avviso discreto aggiornamento listone in Home */
+.listone-update{display:flex;align-items:center;gap:.75rem;margin:0 0 1rem;padding:.7rem .9rem;border:1px solid #e5c84b;border-left:5px solid #e0aa00;border-radius:14px;background:#fff6c9;color:#4a3a00;box-shadow:0 4px 14px rgba(122,92,0,.10)}
+.listone-update-icon{display:grid;place-items:center;flex:0 0 auto;width:1.8rem;height:1.8rem;border-radius:50%;background:#f4c542;color:#4a3a00;font-weight:900}
+.listone-update p{flex:1;margin:0;font-size:.92rem;line-height:1.35}
+.listone-update a{flex:0 0 auto;color:#6b5200;font-weight:800;font-size:.88rem;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:560px){.listone-update{align-items:flex-start;padding:.65rem .75rem}.listone-update a{display:none}.listone-update p{font-size:.9rem}}
