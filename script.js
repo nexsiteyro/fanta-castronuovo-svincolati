@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=47: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=48: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=47";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=47", ranking: "classifica.html?v=47", auctions: "aste.html?v=47", purchases: "acquisti.html?v=47", comparator: "comparatore.html?v=47", analysis: "analisi-squadra.html?v=47", notifications: "notifiche.html?v=47", admin: "admin.html?v=47" };
+const HOME_URL = "dashboard.html?v=48";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=48", ranking: "classifica.html?v=48", auctions: "aste.html?v=48", purchases: "acquisti.html?v=48", comparator: "comparatore.html?v=48", analysis: "analisi-squadra.html?v=48", notifications: "notifiche.html?v=48", admin: "admin.html?v=48" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -574,18 +574,18 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=47">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=48">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=47">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=48">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=47">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=48">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = "";
   }
@@ -1092,7 +1092,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=47");
+  window.location.replace("index.html?v=48");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -4706,7 +4706,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=47&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=48&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -6048,7 +6048,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=47");
+      window.location.replace("index.html?v=48");
     }
   } catch (error) {
     console.warn(error);
@@ -6058,7 +6058,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=47"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=48"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");
