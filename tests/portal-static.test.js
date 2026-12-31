@@ -27,27 +27,27 @@ for (const page of pages) {
     continue;
   }
   if (page === "probabili.html" || page === "formazione.html") {
-    check(page + " redirects to analisi squadra", html.includes('content="0; url=analisi-squadra.html?v=48"') &&
-      html.includes('window.location.replace("analisi-squadra.html?v=48")') &&
-      html.includes('href="analisi-squadra.html?v=48"'));
+    check(page + " redirects to analisi squadra", html.includes('content="0; url=analisi-squadra.html?v=49"') &&
+      html.includes('window.location.replace("analisi-squadra.html?v=49")') &&
+      html.includes('href="analisi-squadra.html?v=49"'));
     check(page + " no old internal content or script", !html.includes('id="lineup-groups"') &&
       !html.includes('id="formation-best"') && !html.includes("script.js"));
     continue;
   }
-  check(page + " cache busting", html.includes("style.css?v=48") && html.includes("script.js?v=48"));
-  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=48"'));
+  check(page + " cache busting", html.includes("style.css?v=49") && html.includes("script.js?v=49"));
+  check(page + " portal favicon", html.includes('href="assets/portale-interattivo-icon.svg?v=49"'));
   check(page + " no official-site image", !html.includes("raw.githubusercontent.com/nexsiteyro/FANTA-CASTRONUOVO"));
   if (page === "index.html") {
-    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=48"'));
+    check(page + " full portal image", html.includes('class="login-logo" src="assets/portale-interattivo.svg?v=49"'));
   } else {
-    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=48"'));
-    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=48"'));
+    check(page + " header portal image", html.includes('class="brand-logo" src="assets/portale-interattivo-icon.svg?v=49"'));
+    check(page + " footer portal image", html.includes('class="footer-logo" src="assets/portale-interattivo.svg?v=49"'));
   }
   if (page !== "index.html") {
     check(page + " header portal name", html.includes("PORTALE INTERATTIVO") && html.includes("FANTA CASTRONUOVO"));
     check(page + " system badge", html.includes('id="system-status-badge"') && html.includes("Connessione"));
     check(page + " no prominent market badge", !html.includes('id="market-badge"') && !html.includes("Mercato: APERTO"));
-    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=48"') &&
+    check(page + " home link cache-busted", html.includes('href="dashboard.html?v=49"') &&
       !html.includes('href="dashboard.html"'));
     for (const label of ["Home", "Svincolati", "Classifica interessi", "Aste", "Valutatore scambi ↗",
       "Acquisti", "Comparatore", "Analisi avanzata squadra", "Notifiche", "Pannello Super Admin"]) {
@@ -85,7 +85,7 @@ check("comparator nav after trades", home.indexOf('aria-label="Valutatore scambi
   home.indexOf('aria-label="Comparatore"') && home.indexOf('aria-label="Comparatore"') <
   home.indexOf('aria-label="Analisi avanzata squadra"'));
 check("home listone update notice", home.includes("Nuovo nel listone") && home.includes("31/12/2026") && home.includes("Andrè") && home.includes("Napoli"));
-check("home comparator card", home.includes('href="comparatore.html?v=48">') && home.includes("<strong>Comparatore</strong>"));
+check("home comparator card", home.includes('href="comparatore.html?v=49">') && home.includes("<strong>Comparatore</strong>"));
 check("home trades card external FantaGOAT", home.includes('href="https://app.fantagoat.it/scambi" target="_blank" rel="noopener noreferrer">') && home.includes("<strong>Valutatore scambi ↗</strong>") &&
   home.includes("Servizio esterno FantaGOAT") && !home.includes("Confronta giocatori e crediti"));
 for (const page of pages.filter((name) => !["index.html", "scambi.html", "probabili.html", "formazione.html"].includes(name))) {
@@ -95,10 +95,10 @@ for (const page of pages.filter((name) => !["index.html", "scambi.html", "probab
 }
 check("script no internal trades page file", !read("script.js").includes('trades: "scambi.html'));
 const formazione = read("formazione.html");
-check("formazione redirects only", formazione.includes("analisi-squadra.html?v=48") &&
+check("formazione redirects only", formazione.includes("analisi-squadra.html?v=49") &&
   !formazione.includes('id="formation-best"'));
 const script = read("script.js");
-check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=48"') &&
+check("home url cache-busted", script.includes('const HOME_URL = "dashboard.html?v=49"') &&
   script.includes("dashboard: HOME_URL"));
 check("login/admin redirects cache-busted",
   (script.match(/window\.location\.replace\(HOME_URL\)/g) || []).length === 2 &&
@@ -164,7 +164,7 @@ for (const text of ["<h2>Acquisti</h2>", 'data-page="purchases"',
 check("acquisti nav after aste before trades", home.indexOf('aria-label="Aste"') <
   home.indexOf('aria-label="Acquisti"') && home.indexOf('aria-label="Acquisti"') <
   home.indexOf('aria-label="Valutatore scambi ↗"'));
-check("home purchases card next to auctions", home.includes('href="acquisti.html?v=48">') && home.includes("<strong>Acquisti</strong>") &&
+check("home purchases card next to auctions", home.includes('href="acquisti.html?v=49">') && home.includes("<strong>Acquisti</strong>") &&
   home.indexOf("<strong>Aste</strong>") < home.indexOf("<strong>Acquisti</strong>") && home.indexOf("<strong>Acquisti</strong>") <
   home.indexOf("Immagine interessi"));
 for (const text of ["function purchaseCountsFor", "function renderPurchases()",
@@ -197,7 +197,7 @@ check("purchase sql does not update credits or rosters",
   !/update public\.(team_credits|roster_players)/i.test(purchaseSql));
 check("admin purchase limit control", admin.includes('id="purchase-limit-form"') &&
   admin.includes('id="admin-purchase-limit"') &&
-  admin.includes('href="acquisti.html?v=48"'));
+  admin.includes('href="acquisti.html?v=49"'));
 check("readme purchase limit rules", readme.includes("acquisti-limite-5.sql") &&
   readme.includes("massimo **6 acquisti**") &&
   readme.includes("avviso grande e chiaro") &&
@@ -205,7 +205,7 @@ check("readme purchase limit rules", readme.includes("acquisti-limite-5.sql") &&
 check("auction nav after ranking", home.indexOf('aria-label="Classifica interessi"') <
   home.indexOf('aria-label="Aste"') && home.indexOf('aria-label="Aste"') <
   home.indexOf('aria-label="Valutatore scambi ↗"'));
-check("home auction card", home.includes('href="aste.html?v=48">') && home.includes("<strong>Aste</strong>"));
+check("home auction card", home.includes('href="aste.html?v=49">') && home.includes("<strong>Aste</strong>"));
 for (const text of ["function renderAuctions()", "auction_schedule", "auction_join", "auction_heartbeat",
   "auction_bid", "auction_leave", "auction_admin_validate", "Lascia giocatore",
   "Offerta personalizzata (totale)", "Rimandata / in attesa",
@@ -282,9 +282,9 @@ for (const page of pages) {
     !/href="(?:index|dashboard|svincolati|classifica|aste|acquisti|scambi|comparatore|analisi-squadra|probabili|formazione|admin)\.html(?:#|")/.test(html));
 }
 check("script/readme no stale cache version", !script.includes("?v=" + "25") && !script.includes("?v=" + "26") && !script.includes("?v=" + "27") && !script.includes("?v=" + "28") && !readme.includes("?v=" + "25") && !readme.includes("?v=" + "26") && !readme.includes("?v=" + "27") && !readme.includes("?v=" + "28") && !readme.includes("?v=" + "29") && !script.includes("?v=" + "30") && !readme.includes("?v=" + "30") && !script.includes("?v=" + "31") && !readme.includes("?v=" + "31") && !script.includes("?v=" + "32") && !readme.includes("?v=" + "32") && !script.includes("?v=" + "33") && !readme.includes("?v=" + "33") && !script.includes("?v=" + "34") && !readme.includes("?v=" + "34") && !script.includes("?v=" + "35") && !readme.includes("?v=" + "35") && !script.includes("?v=" + "36") && !readme.includes("?v=" + "36") && !script.includes("?v=" + "37") && !readme.includes("?v=" + "37"));
-check("all page redirects v38", ["svincolati.html?v=48", "classifica.html?v=48", "aste.html?v=48",
-  "acquisti.html?v=48", "comparatore.html?v=48", "analisi-squadra.html?v=48", "admin.html?v=48",
-  "index.html?v=48"].every((url) => script.includes(url)));
+check("all page redirects v38", ["svincolati.html?v=49", "classifica.html?v=49", "aste.html?v=49",
+  "acquisti.html?v=49", "comparatore.html?v=49", "analisi-squadra.html?v=49", "admin.html?v=49",
+  "index.html?v=49"].every((url) => script.includes(url)));
 check("home next auction precise date slot", home.includes('id="home-next-auction"') &&
   script.includes("stat-next-auction") && script.includes("formatAuctionDateTime(nextAt)"));
 for (const text of ["function formatAuctionDateTime", "market_auto_auction_preview",
@@ -518,9 +518,9 @@ check("v40 css app", read("style.css").includes("v40 app professionale") && read
   check("v42 local generated png icons", ["assets/apple-touch-icon.png","assets/icon-192.png","assets/icon-512.png","assets/icon-maskable-512.png"].every((icon)=>fs.statSync(path.join(root,icon)).size>1000));
   const sw = read("sw.js");
   check("v42 sw official logo icon", sw.includes('"../FANTA-CASTRONUOVO/assets/img/logo.png"') && !sw.includes("portale-interattivo-icon.jpg"));
-  check("v42 sw versioned shell", sw.includes('const CACHE_NAME = "fanta-portale-v48"') &&
+  check("v42 sw versioned shell", sw.includes('const CACHE_NAME = "fanta-portale-v49"') &&
     sw.includes('"notifiche.html"') && sw.includes('"manifest.webmanifest"') &&
-    sw.includes('"style.css?v=48"') && sw.includes('"script.js?v=48"'));
+    sw.includes('"style.css?v=49"') && sw.includes('"script.js?v=49"'));
   check("v42 sw network-first pages", sw.includes('request.mode === "navigate"') &&
     sw.includes("networkFirst(request, \"dashboard.html\")"));
   check("v42 sw never caches api/private", sw.includes("url.origin !== self.location.origin") &&
@@ -551,14 +551,14 @@ check("v40 css app", read("style.css").includes("v40 app professionale") && read
   check("v42 install guides", notifiche.includes("Aggiungi alla schermata Home") &&
     notifiche.includes("iOS 16.4") && notifiche.includes("Condividi") &&
     notifiche.includes("Installa app") && notifiche.includes('id="notif-install-button"'));
-  check("v42 home notifiche card", home.includes('href="notifiche.html?v=48">') &&
+  check("v42 home notifiche card", home.includes('href="notifiche.html?v=49">') &&
     home.includes("<strong>Notifiche</strong>"));
   check("v42 script pwa wiring", script.includes('navigator.serviceWorker.register("sw.js"') &&
     script.includes('sb.rpc("push_subscribe"') && script.includes('sb.rpc("push_unsubscribe"') &&
     script.includes('sb.functions.invoke("push-sender", { body: { action: "test" } })') &&
     script.includes('"beforeinstallprompt"') && script.includes("window.FANTA_CONFIG") &&
     script.includes("vapidPublicKey") && script.includes('"notification_preferences"') &&
-    script.includes('notifications: "notifiche.html?v=48"') &&
+    script.includes('notifications: "notifiche.html?v=49"') &&
     script.includes("initNotificationsPage()") && script.includes("userVisibleOnly: true"));
   check("v43 push rpc parameter names", script.includes('sb.rpc("push_subscribe", {\n    p_endpoint: subscription.endpoint,\n    p_p256dh: keys.p256dh,\n    p_auth: keys.auth,\n    p_user_agent: navigator.userAgent\n  })') &&
     script.includes('sb.rpc("push_unsubscribe", { p_endpoint: subscription.endpoint })') &&
@@ -575,7 +575,13 @@ check("v40 css app", read("style.css").includes("v40 app professionale") && read
   check("v44 notification prompt denied and ios install", script.includes("Impostazioni → Notifiche") &&
     script.includes("iosNeedsInstall") && script.includes('mainButton.textContent = "Installa app"'));
   check("v44 permission only from prompt tap", script.includes("mainButton.onclick = async () => {") &&
-    script.includes("await enablePushNotifications();"));
+    script.includes("const result = await enablePushNotifications();"));
+  check("v49 prompt closes when permission granted", script.includes('if (permission === "granted") {') &&
+    script.includes("closeNotificationPrompt(false);") &&
+    script.includes("withTimeout(savePushSubscription(subscription), 12000"));
+  check("v49 prompt inline error feedback", script.includes('id="notif-prompt-status"') &&
+    script.includes("notif-prompt-status is-error") &&
+    script.includes("Attivazione in corso…"));
   check("v42 config vapid public key", read("config.js").includes(
     'vapidPublicKey: "BK2P5gUtFbjpkBHdY87BrirNxcM2VZgGAXvbv9yKk4218J9fCq17DSR7q2o7CwZ_tjcjBQVZAiMxvLzdTBgHmiM"'));
   for (const page of ["dashboard.html", "svincolati.html", "classifica.html",

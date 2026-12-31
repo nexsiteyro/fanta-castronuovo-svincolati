@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=48: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=49: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=48";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=48", ranking: "classifica.html?v=48", auctions: "aste.html?v=48", purchases: "acquisti.html?v=48", comparator: "comparatore.html?v=48", analysis: "analisi-squadra.html?v=48", notifications: "notifiche.html?v=48", admin: "admin.html?v=48" };
+const HOME_URL = "dashboard.html?v=49";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=49", ranking: "classifica.html?v=49", auctions: "aste.html?v=49", purchases: "acquisti.html?v=49", comparator: "comparatore.html?v=49", analysis: "analisi-squadra.html?v=49", notifications: "notifiche.html?v=49", admin: "admin.html?v=49" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -574,18 +574,18 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=48">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=49">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=48">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=49">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=48">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=49">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = "";
   }
@@ -1092,7 +1092,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=48");
+  window.location.replace("index.html?v=49");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -4706,7 +4706,7 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=48&asta=' +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=49&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -5486,12 +5486,24 @@ function urlBase64ToUint8Array(base64String) {
   for (let i = 0; i < raw.length; i++) output[i] = raw.charCodeAt(i);
   return output;
 }
+function withTimeout(promise, ms, message) {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), ms);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
 async function currentPushSubscription() {
   if (!pushSupported()) return null;
-  const registration = swRegistration || await registerServiceWorker();
-  if (!registration) return null;
-  try { return await registration.pushManager.getSubscription(); }
-  catch (_) { return null; }
+  try {
+    const registration = swRegistration ||
+      await withTimeout(registerServiceWorker(), 8000, "Service worker non pronto.");
+    if (!registration) return null;
+    return await withTimeout(registration.pushManager.getSubscription(), 8000,
+      "Lettura iscrizione notifiche troppo lenta.");
+  } catch (_) { return null; }
 }
 async function savePushSubscription(subscription) {
   const json = subscription.toJSON();
@@ -5519,44 +5531,54 @@ async function syncPushSubscriptionIfGranted(force) {
 }
 async function enablePushNotifications() {
   if (!vapidPublicKey()) {
-    toast("Notifiche in attivazione: il servizio di invio non è ancora attivo.", "info");
+    const message = "Notifiche in attivazione: il servizio di invio non è ancora attivo.";
+    toast(message, "info");
     renderNotificationsPage();
-    return;
+    return { ok: false, permission: pushSupported() ? Notification.permission : "unsupported", message };
   }
   if (!pushSupported()) {
-    toast(isIosDevice() && !isStandaloneApp()
+    const message = isIosDevice() && !isStandaloneApp()
       ? "Prima installa l’app: Safari, Condividi, Aggiungi alla schermata Home, poi aprila da lì."
-      : "Questo browser non supporta le notifiche push.", "error");
-    return;
+      : "Questo browser non supporta le notifiche push.";
+    toast(message, "error");
+    return { ok: false, permission: "unsupported", message };
   }
   const button = $("#notif-enable-button");
   if (button) button.disabled = true;
+  let permission = Notification.permission;
   try {
-    const permission = await Notification.requestPermission();
+    permission = await Notification.requestPermission();
     if (permission !== "granted") {
-      toast("Permesso non concesso: puoi riattivarlo dalle impostazioni del browser/telefono.", "error");
-      return;
+      const message = permission === "denied"
+        ? "Permesso negato: riattivalo dalle impostazioni di notifiche del telefono/browser, poi riprova."
+        : "Permesso non concesso: tocca di nuovo Attiva notifiche e consenti le notifiche.";
+      toast(message, "error");
+      return { ok: false, permission, message };
     }
-    const registration = await navigator.serviceWorker.ready;
+    /* Da qui il permesso è concesso: anche se iscrizione o salvataggio
+       tardano/falliscono, il popup deve chiudersi (niente blocco in Home).
+       L'iscrizione eventualmente creata resta sul dispositivo e viene
+       risincronizzata al prossimo accesso da syncPushSubscriptionIfGranted. */
+    const registration = await withTimeout(navigator.serviceWorker.ready, 10000,
+      "App non ancora pronta per le notifiche: riaprila e riprova dalla sezione Notifiche.");
     swRegistration = registration;
-    let subscription = await registration.pushManager.getSubscription();
+    let subscription = await withTimeout(registration.pushManager.getSubscription(), 8000,
+      "Lettura iscrizione notifiche troppo lenta: riprova dalla sezione Notifiche.");
     if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
+      subscription = await withTimeout(registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(vapidPublicKey())
-      });
+      }), 15000, "Iscrizione notifiche troppo lenta: riprova dalla sezione Notifiche.");
     }
-    try {
-      await savePushSubscription(subscription);
-    } catch (error) {
-      /* Niente iscrizioni orfane se il backend non è ancora pronto. */
-      try { await subscription.unsubscribe(); } catch (_) {}
-      throw error;
-    }
+    await withTimeout(savePushSubscription(subscription), 12000,
+      "Permesso concesso, ma salvataggio non riuscito: riapri l’app o riprova dalla sezione Notifiche.");
     toast("Notifiche attive su questo dispositivo.", "success");
+    return { ok: true, permission, subscription };
   } catch (error) {
     console.warn(error);
-    toast(friendlyError(error, "Attivazione notifiche non riuscita. Riprova."), "error");
+    const message = friendlyError(error, "Attivazione notifiche non riuscita. Riprova dalla sezione Notifiche.");
+    toast(message, "error");
+    return { ok: false, permission, message, error };
   } finally {
     if (button) button.disabled = false;
     renderNotificationsPage();
@@ -5774,6 +5796,7 @@ async function maybeShowNotificationPrompt() {
         <p class="eyebrow">🔔 Non perdere le aste</p>
         <h3 id="notif-prompt-title">Attiva le notifiche</h3>
         <div id="notif-prompt-body"></div>
+        <p id="notif-prompt-status" class="notif-prompt-status" role="status" aria-live="polite" hidden></p>
         <button class="btn btn-primary notif-prompt-main" type="button"
           id="notif-prompt-main-button">Attiva notifiche</button>
         <button class="notif-prompt-later" type="button"
@@ -5815,18 +5838,57 @@ async function maybeShowNotificationPrompt() {
       </ul>`;
     mainButton.textContent = "Attiva notifiche";
     mainButton.onclick = async () => {
+      const status = modal.querySelector("#notif-prompt-status");
+      const laterButton = modal.querySelector("#notif-prompt-later-button");
       mainButton.disabled = true;
+      mainButton.textContent = "Attivazione in corso…";
+      if (status) {
+        status.hidden = false;
+        status.className = "notif-prompt-status";
+        status.textContent = "Consenti le notifiche nella finestra del telefono…";
+      }
       try {
-        await enablePushNotifications();
-        const subscription = await currentPushSubscription();
-        if (subscription && Notification.permission === "granted") {
+        const result = await enablePushNotifications();
+        const permission = result && result.permission
+          ? result.permission
+          : (pushSupported() ? Notification.permission : "unsupported");
+        if (permission === "granted") {
+          /* Permesso concesso: chiudi sempre, anche se iscrizione/RPC
+             sono lente o fallite; l'eventuale errore è già nel toast
+             visibile dopo la chiusura e la sync riprova al prossimo accesso. */
           closeNotificationPrompt(false);
-        } else if (Notification.permission === "denied") {
-          notificationPromptShown = false;
-          modal.hidden = true;
-          await maybeShowNotificationPrompt();
+          return;
         }
-      } finally { mainButton.disabled = false; }
+        if (status) {
+          status.hidden = false;
+          status.className = "notif-prompt-status is-error";
+          status.textContent = (result && result.message) ||
+            "Attivazione non riuscita. Riprova, oppure tocca Più tardi.";
+        }
+        mainButton.textContent = permission === "denied" ? "Ho capito" : "Riprova";
+        if (permission === "denied") {
+          mainButton.onclick = () => closeNotificationPrompt(true);
+        }
+        if (laterButton) laterButton.focus();
+      } catch (error) {
+        console.warn(error);
+        if (pushSupported() && Notification.permission === "granted") {
+          closeNotificationPrompt(false);
+          toast("Permesso concesso, ma attivazione da completare dalla sezione Notifiche.", "error");
+          return;
+        }
+        if (status) {
+          status.hidden = false;
+          status.className = "notif-prompt-status is-error";
+          status.textContent = "Attivazione non riuscita. Riprova, oppure tocca Più tardi.";
+        }
+        mainButton.textContent = "Riprova";
+      } finally {
+        mainButton.disabled = false;
+        if (!modal.hidden && mainButton.textContent === "Attivazione in corso…") {
+          mainButton.textContent = "Attiva notifiche";
+        }
+      }
     };
   }
   modal.hidden = false;
@@ -6048,7 +6110,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=48");
+      window.location.replace("index.html?v=49");
     }
   } catch (error) {
     console.warn(error);
@@ -6058,7 +6120,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=48"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=49"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");
