@@ -31,10 +31,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const ROLE_NAMES = { P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante" };
 const PAGE = document.body.dataset.page || "login";
-/* Versione Home coerente con script.js?v=50: evita che il redirect post-login
+/* Versione Home coerente con script.js?v=52: evita che il redirect post-login
    o i link Home riusino una dashboard.html precedente dalla cache browser. */
-const HOME_URL = "dashboard.html?v=50";
-const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=50", ranking: "classifica.html?v=50", auctions: "aste.html?v=50", purchases: "acquisti.html?v=50", comparator: "comparatore.html?v=50", analysis: "analisi-squadra.html?v=50", notifications: "notifiche.html?v=50", admin: "admin.html?v=50" };
+const HOME_URL = "dashboard.html?v=52";
+const PAGE_FILES = { dashboard: HOME_URL, players: "svincolati.html?v=52", ranking: "classifica.html?v=52", auctions: "aste.html?v=52", purchases: "acquisti.html?v=52", comparator: "comparatore.html?v=52", analysis: "analisi-squadra.html?v=52", notifications: "notifiche.html?v=52", admin: "admin.html?v=52" };
 function on(selector, event, handler) { const el = $(selector); if (el) el.addEventListener(event, handler); }
 
 function escapeHtml(value) {
@@ -574,18 +574,18 @@ function renderPurchaseLimitBanner() {
       '<strong>Acquisti ' + counts.completed + '/' + counts.limit + ' completati.</strong> ' +
       'Non puoi più manifestare interessi, partecipare ad aste o acquistare altri giocatori. ' +
       'Gli interessi residui sono stati rimossi automaticamente. ' +
-      '<a href="acquisti.html?v=50">Vedi i tuoi acquisti</a></div>';
+      '<a href="acquisti.html?v=52">Vedi i tuoi acquisti</a></div>';
   } else if (purchaseSlotsFull(counts)) {
     banner.innerHTML = '<div class="purchase-limit-banner is-warning" role="alert">' +
       '<strong>Ultimo posto acquisti riservato.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Non puoi acquistare, aggiungerti a nuove aste o fare offerte finché un posto non si libera. ' +
       'Puoi ancora manifestare interessi finché non completi ' + counts.limit + '/' + counts.limit + '. ' +
-      '<a href="acquisti.html?v=50">Vedi contatore e riservati</a></div>';
+      '<a href="acquisti.html?v=52">Vedi contatore e riservati</a></div>';
   } else if (counts.remaining === 1) {
     banner.innerHTML = '<div class="purchase-limit-banner is-last-slot">' +
       '<strong>Ti resta un solo posto acquisti.</strong> ' + escapeHtml(purchaseCountsText(counts)) +
       '. Prima di occuparlo riceverai un avviso grande e chiaro. ' +
-      '<a href="acquisti.html?v=50">Vedi contatore</a></div>';
+      '<a href="acquisti.html?v=52">Vedi contatore</a></div>';
   } else {
     banner.innerHTML = "";
   }
@@ -1092,7 +1092,7 @@ async function handleLogout() {
   } catch (error) { console.warn(error); }
   state.user = null; state.profile = null; state.realtimeChannel = null;
   setLoading(false);
-  window.location.replace("index.html?v=50");
+  window.location.replace("index.html?v=52");
 }
 
 /* ---------- Interessi e dettaglio ---------- */
@@ -4529,7 +4529,8 @@ function auctionRoomHtml(auction) {
       (auction.status === 'live' ? '<button class="btn btn-secondary" type="button" data-auction-action="admin-pause" data-auction-id="' + auction.id + '">Sospendi</button>' : '') +
       (auction.status === 'paused' ? '<button class="btn btn-primary" type="button" data-auction-action="admin-resume" data-auction-id="' + auction.id + '">Riprendi ora</button>' : '') +
       (auction.status === 'awaiting_validation'
-        ? '<button class="btn btn-primary" type="button" data-auction-action="admin-validate" data-auction-id="' + auction.id + '">Valida risultato</button>' +
+        ? '<button class="btn btn-primary" type="button" data-auction-action="admin-validate" data-auction-id="' + auction.id + '" ' + (auction.leader_profile_id && !auction.release_roster_player_id ? 'disabled title="In attesa dello svincolo della società vincente"' : '') + '>Valida risultato</button>' +
+          (auction.leader_profile_id && !auction.release_roster_player_id ? '<p class="form-hint"><strong>Validazione bloccata:</strong> la società vincente deve scegliere lo svincolo stesso ruolo in Acquisti.</p>' : releaseSummaryHtml(auction)) +
           '<button class="btn btn-danger" type="button" data-auction-action="admin-reject" data-auction-id="' + auction.id + '">Non validare</button>' : '') +
       '<button class="btn btn-danger" type="button" data-auction-action="admin-cancel" data-auction-id="' + auction.id + '">Annulla asta</button>' +
       '</div>' +
@@ -4595,7 +4596,7 @@ function directPurchaseCardHtml(purchase) {
     ' · ' + escapeHtml(player.team) + '</span></h3>' +
     '<p>Acquistato il <strong>' + escapeHtml(formatDate(purchase.purchased_at)) + '</strong></p>' +
     '<p class="auction-result">Acquisto diretto · ' + escapeHtml(purchase.team_name) +
-    ' · 1 credito</p></div>' +
+    ' · 1 credito</p>' + releaseSummaryHtml(purchase) + '</div>' +
     (isSuperAdmin()
       ? '<div class="button-row"><button class="btn btn-danger" type="button" data-action="revoke-direct-purchase" data-purchase-id="' +
         escapeHtml(purchase.id) + '" ' + (state.auctionBusy ? 'disabled' : '') +
@@ -4691,7 +4692,7 @@ function completedAuctionCardHtml(auction) {
     '<br>Validata il <strong>' + escapeHtml(formatDate(auction.validated_at || auction.finished_at)) +
     '</strong></p><p class="auction-result">Acquisto tramite asta · ' +
     escapeHtml(auction.winner_team_name || '—') + ' · ' +
-    escapeHtml(auction.final_price) + ' crediti</p></div></article>';
+    escapeHtml(auction.final_price) + ' crediti</p>' + releaseSummaryHtml(auction) + '</div></article>';
 }
 function reservedPurchaseCardHtml(auction) {
   const pending = auction.status === 'awaiting_validation';
@@ -4706,7 +4707,12 @@ function reservedPurchaseCardHtml(auction) {
     escapeHtml(auction.current_bid || 0) + ' crediti' +
     (pending ? ' · in attesa del SUPER ADMIN.' :
       ' · se un’altra società rilancia, il posto si libera.') + '</p></div>' +
-    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=50&asta=' +
+    (pending ? releaseSummaryHtml(auction) +
+      (auction.leader_profile_id === (state.profile && state.profile.id)
+        ? '<p class="form-hint"><strong>' + (auction.release_name ? 'Svincolo scelto. Puoi cambiarlo finché il SUPER ADMIN non valida.' : 'Scegli ora lo svincolo stesso ruolo: senza scelta il SUPER ADMIN non può validare.') + '</strong></p>' +
+          '<div class="button-row"><button class="btn btn-primary" type="button" data-action="choose-auction-release" data-auction-id="' + escapeHtml(auction.id) + '">' + (auction.release_name ? 'Cambia svincolo' : 'Scegli svincolo') + '</button></div>'
+        : '<p class="form-hint">' + (auction.release_name ? 'Svincolo scelto dalla società vincente.' : 'In attesa che la società vincente scelga lo svincolo stesso ruolo.') + '</p>') : '') +
+    '<div class="button-row"><a class="btn btn-secondary" href="aste.html?v=52&asta=' +
     escapeHtml(auction.id) + '">Vai all’asta</a></div></article>';
 }
 function renderPurchases() {
@@ -4860,10 +4866,95 @@ async function handlePurchaseLimitSave(event) {
     renderAll();
   }
 }
+
+function releaseRecovery(cost, abroad) {
+  return abroad ? Number(cost || 0) : Math.ceil(Number(cost || 0) / 2);
+}
+function releaseSummaryHtml(row) {
+  if (!row || !row.release_name) return '';
+  return '<p class="form-hint">Svincolo: <strong>' + escapeHtml(row.release_name) +
+    '</strong> · ' + (row.release_abroad ? 'andato all’estero, recupero 100%' :
+      'recupero 50% arrotondato per eccesso') + ' · recupero <strong>' +
+    escapeHtml(formatTradeValue(row.release_recovery_credits)) +
+    ' crediti</strong> · variazione saldo <strong>' +
+    escapeHtml(formatTradeValue(row.credits_delta)) + ' crediti</strong>.</p>';
+}
+function chooseReleaseDialog(player, profileId, price) {
+  const options = rosterForTeam(profileId).filter((row) => row.role === player.role);
+  return new Promise((resolve) => {
+    let modal = $('#release-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'release-modal'; modal.className = 'install-help-backdrop';
+      modal.innerHTML = '<section class="install-help-card" role="dialog" aria-modal="true">' +
+        '<h3 id="release-title"></h3><p id="release-intro"></p>' +
+        '<label for="release-select">Giocatore da svincolare (stesso ruolo)</label>' +
+        '<select id="release-select" class="form-input"></select>' +
+        '<fieldset><legend>È andato all’estero?</legend>' +
+        '<label><input type="radio" name="release-abroad" value="no" checked> No — recupero 50% del costo, arrotondato per eccesso; torna tra gli svincolati</label><br>' +
+        '<label><input type="radio" name="release-abroad" value="yes"> Sì — recupero 100% del costo; non torna tra gli svincolati</label></fieldset>' +
+        '<p id="release-calc" class="form-hint" aria-live="polite"></p>' +
+        '<div class="button-row"><button class="btn btn-primary" id="release-ok" type="button">Conferma svincolo</button>' +
+        '<button class="btn btn-secondary" id="release-cancel" type="button">Annulla</button></div></section>';
+      document.body.appendChild(modal);
+    }
+    $('#release-title').textContent = 'Svincolo obbligatorio — ' + player.name;
+    $('#release-intro').textContent = 'Per acquistare ' + player.name + ' (' +
+      (ROLE_NAMES[player.role] || player.role) + ') a ' + price +
+      ' crediti devi svincolare un giocatore dello stesso ruolo. Rosa e crediti verranno aggiornati.';
+    const select = $('#release-select');
+    select.innerHTML = options.map((row) => '<option value="' + escapeHtml(row.id) + '">' +
+      escapeHtml(row.name) + ' · ' + escapeHtml(row.club || '') + ' · costo ' +
+      escapeHtml(formatTradeValue(row.quotation)) + '</option>').join('');
+    const calc = () => {
+      const row = options.find((item) => item.id === select.value);
+      const abroad = modal.querySelector('input[name="release-abroad"]:checked').value === 'yes';
+      if (!row) { $('#release-calc').textContent = 'Nessun giocatore dello stesso ruolo in rosa.'; return; }
+      const recovery = releaseRecovery(row.quotation, abroad);
+      const available = residualCreditsFor(profileId);
+      $('#release-calc').textContent = 'Calcolo: saldo ' + formatTradeValue(available) +
+        ' − prezzo ' + price + ' + recupero ' + formatTradeValue(recovery) +
+        ' = ' + formatTradeValue(available - price + recovery) + ' crediti.';
+    };
+    select.onchange = calc;
+    modal.querySelectorAll('input[name="release-abroad"]').forEach((el) => el.onchange = calc);
+    $('#release-cancel').onclick = () => { modal.hidden = true; resolve(null); };
+    $('#release-ok').onclick = () => {
+      const row = options.find((item) => item.id === select.value);
+      if (!row) return;
+      const abroad = modal.querySelector('input[name="release-abroad"]:checked').value === 'yes';
+      modal.hidden = true; resolve({ rosterId: row.id, abroad, row });
+    };
+    modal.hidden = false; calc(); select.focus();
+  });
+}
+async function handleChooseAuctionRelease(auctionId) {
+  const auction = state.auctions.find((row) => row.id === auctionId);
+  if (!auction || state.auctionBusy) return;
+  const choice = await chooseReleaseDialog(
+    { name: auction.player_name, role: auction.player_role },
+    auction.leader_profile_id, auction.current_bid || 0);
+  if (!choice) return;
+  state.auctionBusy = true; renderAll();
+  try {
+    const { error } = await sb.rpc('auction_choose_release', {
+      p_auction_id: auctionId, p_release_roster_id: choice.rosterId,
+      p_release_abroad: choice.abroad
+    });
+    if (error) throw error;
+    await loadAll();
+    toast('Svincolo scelto: il SUPER ADMIN ora può validare l’asta.', 'success');
+  } catch (error) {
+    toast(friendlyError(error, 'Scelta svincolo non riuscita.'), 'error');
+    try { await loadAll(); } catch (_) {}
+  } finally { state.auctionBusy = false; renderAll(); }
+}
 async function handleDirectPurchase(playerId, button) {
   const player = state.players.find((row) => row.id === playerId);
   if (!player || state.busy || state.auctionBusy) return;
   const counts = myPurchaseCounts();
+  const release = await chooseReleaseDialog(player, state.profile.id, 1);
+  if (!release) return;
   if (purchaseSlotsFull(counts)) {
     toast(purchaseLimitBlockMessage(counts), 'error');
     renderAll();
@@ -4873,11 +4964,11 @@ async function handleDirectPurchase(playerId, button) {
     const warning = lastPurchaseSlotWarning(counts,
       'Stai per acquistare direttamente ' + player.name + ' a 1 credito.');
     if (!await confirmDialog(warning.title,
-      warning.message + ' Il giocatore uscirà dagli svincolati disponibili. Crediti e rosa non verranno modificati automaticamente; il SUPER ADMIN potrà revocare l’acquisto.',
+      warning.message + ' Svincolerai ' + release.row.name + (release.abroad ? ' (estero, recupero 100%)' : ' (recupero 50% arrotondato per eccesso)') + '; rosa e crediti verranno aggiornati. Il SUPER ADMIN potrà revocare e ripristinare tutto.',
       'Confermo: acquista ultimo posto', { largeWarning: true })) return;
   } else if (!await confirmDialog('Acquistare ora a 1 credito?',
     'Confermi l’acquisto diretto di ' + player.name + ' per 1 credito? ' +
-    purchaseCountsText(counts) + '. Il giocatore uscirà dagli svincolati disponibili e l’interesse verrà chiuso. Crediti e rosa non verranno modificati automaticamente; il SUPER ADMIN potrà revocare l’acquisto.',
+    purchaseCountsText(counts) + '. Svincolerai ' + release.row.name + (release.abroad ? ' (estero, recupero 100%)' : ' (recupero 50% arrotondato per eccesso)') + '; rosa e crediti verranno aggiornati. Il SUPER ADMIN potrà revocare e ripristinare tutto.',
     'Acquista ora')) return;
   state.busy = true; state.auctionBusy = true;
   if (button) button.disabled = true;
@@ -4890,13 +4981,14 @@ async function handleDirectPurchase(playerId, button) {
           return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
         });
     const { error } = await sb.rpc('direct_purchase_player', {
-      p_player_id: playerId, p_idempotency_key: key
+      p_player_id: playerId, p_idempotency_key: key,
+      p_release_roster_id: release.rosterId, p_release_abroad: release.abroad
     });
     if (error) throw error;
     const modal = $('#player-modal'); if (modal) modal.hidden = true;
     state.modalPlayerId = null;
     await loadAll();
-    toast('Acquisto diretto registrato: ' + player.name + ' a 1 credito. ' +
+    toast('Acquisto registrato: ' + player.name + ' entra in rosa, ' + release.row.name + ' svincolato. ' +
       purchaseCountsText(myPurchaseCounts()) + '.', 'success');
   } catch (error) {
     toast(friendlyError(error, 'Acquisto diretto non riuscito.'), 'error');
@@ -4911,7 +5003,7 @@ async function handleDirectPurchaseRevoke(purchaseId) {
   if (!purchase || !isSuperAdmin() || state.auctionBusy) return;
   if (!await confirmDialog('Revocare l’acquisto diretto?',
     'L’acquisto di ' + purchase.player_name + ' da parte di ' + purchase.team_name +
-    ' sparirà dai risultati validi, il giocatore tornerà svincolato, l’interesse originario verrà ripristinato, il countdown di 2 giorni ripartirà dalla revoca e si libererà un posto acquisti. Gli altri interessi rimossi al raggiungimento del limite non verranno ripristinati automaticamente.',
+    ' sparirà dai risultati validi, rosa e crediti verranno ripristinati, il giocatore tornerà svincolato, l’interesse originario verrà ripristinato e il countdown di 2 giorni ripartirà dalla revoca.',
     'Revoca acquisto')) return;
   state.auctionBusy = true;
   renderAll();
@@ -5280,8 +5372,8 @@ async function handleAuctionAction(actionEl) {
     const message = completesLimit
       ? 'Validando, ' + auction.leader_team_name + ' completerà ' +
         winnerCounts.limit + '/' + winnerCounts.limit +
-        ' acquisti e non potrà più manifestare interessi, partecipare ad aste o acquistare altri giocatori. Gli interessi residui e le partecipazioni ad aste non iniziate verranno rimossi. Il risultato comparirà in Acquisti completati. Non verranno modificati crediti, rose, scambi o formazioni.'
-      : 'Il risultato comparirà in Acquisti completati. Non verranno modificati crediti, rose, scambi o formazioni.';
+        ' acquisti e non potrà più manifestare interessi, partecipare ad aste o acquistare altri giocatori. Gli interessi residui e le partecipazioni ad aste non iniziate verranno rimossi. Validando: ' + auction.player_name + ' entra in rosa, ' + auction.release_name + ' viene svincolato e crediti aggiornati (' + formatTradeValue(auction.credits_delta) + ').'
+      : auction.leader_profile_id ? 'Validando: ' + auction.player_name + ' entra in rosa, ' + auction.release_name + ' viene svincolato e crediti aggiornati (' + formatTradeValue(auction.credits_delta) + ').' : 'Asta senza offerte: verrà validata come invenduta.';
     if (!await confirmDialog(completesLimit ? 'ATTENZIONE: ultimo acquisto della società' :
       'Validare il risultato?', message, 'Valida',
       completesLimit ? { largeWarning: true,
@@ -5933,6 +6025,8 @@ function bindEvents() {
     } else if (action === "direct-purchase") {
       event.stopPropagation();
       handleDirectPurchase(playerId, actionEl);
+    } else if (action === "choose-auction-release") {
+      handleChooseAuctionRelease(actionEl.dataset.auctionId);
     } else if (action === "revoke-direct-purchase") {
       event.stopPropagation();
       handleDirectPurchaseRevoke(actionEl.dataset.purchaseId);
@@ -6110,7 +6204,7 @@ async function init() {
       state.user = data.session.user;
       await enterApp(false);
     } else if (PAGE !== "login") {
-      window.location.replace("index.html?v=50");
+      window.location.replace("index.html?v=52");
     }
   } catch (error) {
     console.warn(error);
@@ -6120,7 +6214,7 @@ async function init() {
       try { await sb.auth.signOut(); } catch (_) {}
       state.user = null; state.profile = null;
     }
-    if (PAGE !== "login") { window.location.replace("index.html?v=50"); return; }
+    if (PAGE !== "login") { window.location.replace("index.html?v=52"); return; }
     const le = $("#login-error");
     if (le && invalidSession) {
       le.textContent = friendlyError(error, "Nome società o password non corretti.");

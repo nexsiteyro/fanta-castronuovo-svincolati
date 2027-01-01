@@ -151,7 +151,7 @@ solo interesse, i 2 giorni ripartono da quel momento. L’acquisto richiede
 conferma ed è atomico/idempotente lato server. Il risultato compare in
 **Acquisti completati** come **Acquisto diretto**, il giocatore esce dagli
 svincolati disponibili/Classifica/Comparatore/immagine interessi e gli
-interessi vengono chiusi. Non vengono scalati crediti né modificate le rose.
+interessi vengono chiusi. Svincolo stesso ruolo obbligatorio: rosa e crediti aggiornati (recupero 100% estero, 50% arrotondato per eccesso altrimenti).
 
 Il **SUPER ADMIN può revocare** un acquisto diretto dalla sezione Acquisti: il
 risultato revocato sparisce dai risultati validi (resta solo audit interno),
@@ -193,7 +193,7 @@ partecipare ad aste o acquistare altri giocatori. Nella stessa asta l’avviso
 non viene ripetuto inutilmente dopo la prima conferma. I controlli sono atomici
 lato server in acquisto diretto, join, offerta, validazione e cambio limite;
 il SUPER ADMIN non può validare un settimo acquisto salvo modifica del limite.
-Crediti e rose non vengono modificati automaticamente.
+Rosa e crediti vengono aggiornati con svincolo stesso ruolo e recupero crediti.
 
 Con **almeno due interessi**, da venerdì 08/01/2027 alle 21:00 il sistema programma
 automaticamente le aste **nei giorni senza Serie A alle 21:00 Europe/Rome**
