@@ -811,3 +811,180 @@ body{background:#eef2f8}
 .listone-update p{flex:1;margin:0;font-size:.92rem;line-height:1.35}
 .listone-update a{flex:0 0 auto;color:#6b5200;font-weight:800;font-size:.88rem;text-decoration:underline;text-underline-offset:2px}
 @media(max-width:560px){.listone-update{align-items:flex-start;padding:.65rem .75rem}.listone-update a{display:none}.listone-update p{font-size:.9rem}}
+
+/* ===== v53 restyling futuristico approvato: solo presentazione ===== */
+:root{
+  --ink:#04193a;--ink-2:#0a2a5c;--royal:#1f6fe5;--royal-d:#0f4fb8;--sky:#6aa8ff;
+  --paper:#04193a;--tint:rgba(106,168,255,.12);--text:#f4f8ff;--text-2:#c9d9f4;
+  --muted:#9db4d4;--line:rgba(106,168,255,.24);--radius:22px;
+  --app-shadow:0 18px 45px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.08);
+  --shadow:0 24px 60px rgba(0,0,0,.38);
+}
+html{background:#04193a}
+body{
+  color:var(--text);
+  background:
+    radial-gradient(900px 520px at 85% -10%,rgba(31,111,229,.42),transparent 62%),
+    radial-gradient(760px 480px at -10% 28%,rgba(15,79,184,.34),transparent 60%),
+    linear-gradient(180deg,#04193a 0%,#061f46 48%,#04193a 100%);
+  background-attachment:fixed;
+}
+h1,h2,h3,h4,.home-hero h2,.section-heading h2,.home-area-heading h3,.notif-card h3,.notif-card h4{color:#fff}
+a{color:#8fc0ff}
+.eyebrow,.home-hero .eyebrow{color:var(--sky)}
+.muted,.stat-note,.home-hero p,.section-heading p,.page-lead,.result-count,.form-hint,.login-note{color:var(--muted)}
+.card,.rules-details,.home-market-pill,.install-help-card{
+  background:linear-gradient(145deg,rgba(16,48,96,.78),rgba(6,27,60,.82));
+  border:1px solid rgba(106,168,255,.28);
+  box-shadow:var(--app-shadow);
+  backdrop-filter:blur(14px) saturate(130%);
+  -webkit-backdrop-filter:blur(14px) saturate(130%);
+  color:var(--text);
+}
+.card:hover{border-color:rgba(106,168,255,.45)}
+.site-header{
+  background:linear-gradient(120deg,rgba(4,25,58,.92),rgba(10,42,92,.90));
+  backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);
+  border-bottom:1px solid rgba(106,168,255,.24);
+  box-shadow:0 12px 34px rgba(0,0,0,.25);
+}
+.brand-logo,.brand img{box-shadow:0 0 0 1px rgba(106,168,255,.45),0 8px 22px rgba(31,111,229,.35)}
+.header-title{text-shadow:0 0 22px rgba(106,168,255,.35)}
+.nav-shell{background:rgba(6,31,70,.88);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid rgba(106,168,255,.20)}
+.main-nav .nav-item{background:rgba(255,255,255,.06);border-color:rgba(106,168,255,.24);transition:all .18s ease}
+.main-nav .nav-item:hover{background:rgba(31,111,229,.28);box-shadow:0 6px 18px rgba(31,111,229,.25)}
+.main-nav .nav-item.is-active{background:linear-gradient(135deg,var(--royal),var(--royal-d));color:#fff;border-color:rgba(143,192,255,.75);box-shadow:0 8px 24px rgba(31,111,229,.45)}
+.btn{transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}
+.btn:active{transform:scale(.98)}
+.btn-primary,.btn-download-image{background:linear-gradient(135deg,#2b7fff,#0f4fb8);color:#fff;border-color:rgba(143,192,255,.55);box-shadow:0 12px 30px rgba(31,111,229,.42),inset 0 1px 0 rgba(255,255,255,.25)}
+.btn-primary:hover{background:linear-gradient(135deg,#3d8bff,#155fd0);box-shadow:0 16px 36px rgba(31,111,229,.52)}
+.btn-secondary,.btn-ghost{background:rgba(106,168,255,.12);color:#eaf3ff;border-color:rgba(106,168,255,.32)}
+.btn-secondary:hover,.btn-ghost:hover{background:rgba(106,168,255,.22)}
+.btn-dark{background:linear-gradient(135deg,#0a2a5c,#04193a);color:#fff;border-color:rgba(106,168,255,.35)}
+.btn-link,.rules-details summary,.trade-details>summary,.fantametric-guide>summary,.auction-events summary,.trade-credits-card>summary,details.card summary{color:#8fc0ff}
+.btn-interest.is-active{background:linear-gradient(135deg,#0a2a5c,#123f7d);color:#fff;border-color:rgba(106,168,255,.5)}
+label,.comparator-filter-label,.purchase-limit-form label,.purchase-filters label,.purchase-team-selector-wrap{color:#dbe9ff}
+input,select,textarea{background:rgba(3,17,40,.62);color:#fff;border-color:rgba(106,168,255,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+input::placeholder,textarea::placeholder{color:#7f97ba}
+input:focus,select:focus,textarea:focus{border-color:var(--sky);outline:3px solid rgba(106,168,255,.28);box-shadow:0 0 0 4px rgba(31,111,229,.18)}
+select option{background:#0a2a5c;color:#fff}
+code{background:rgba(106,168,255,.16);color:#dbe9ff}
+hr{border-top-color:var(--line)}
+.alert{background:rgba(106,168,255,.12);border-color:rgba(106,168,255,.3);color:var(--text-2)}
+.alert-warning{background:rgba(245,197,66,.14);border-color:rgba(245,197,66,.45);color:#ffe9a8}
+.alert-success{background:rgba(34,197,94,.14);border-color:rgba(74,222,128,.45);color:#bbf7d0}
+.alert-error,.form-error{background:rgba(206,43,55,.16);border-color:rgba(248,113,113,.5);color:#fecdd3}
+.login-view{background:radial-gradient(800px 520px at 50% -10%,rgba(31,111,229,.45),transparent 62%),linear-gradient(180deg,#04193a,#061f46)}
+.login-card{border-top:1px solid rgba(106,168,255,.4);position:relative;overflow:hidden}
+.login-card::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,var(--it-green) 0 33%,#fff 33% 66%,var(--it-red) 66%)}
+.login-intro{color:var(--text-2)}
+.login-logo{box-shadow:0 22px 50px rgba(0,0,0,.4),0 0 0 1px rgba(106,168,255,.35)}
+.next-steps{background:linear-gradient(125deg,rgba(10,42,92,.92),rgba(15,79,184,.88) 58%,rgba(31,111,229,.82));border:1px solid rgba(143,192,255,.42);box-shadow:0 22px 50px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.16)}
+.home-market-pill strong{color:#4ade80;text-shadow:0 0 18px rgba(74,222,128,.35)}
+.stat-value,.purchase-counter-value,.ranking-count,.comparator-scores strong,.trade-side-total,.trade-credits,.auction-current strong{color:#fff;text-shadow:0 0 26px rgba(106,168,255,.28)}
+.stat-value{font-size:2.45rem}
+.home-action-card{overflow:hidden}
+.home-action-card::before{content:"";position:absolute;inset:auto -30% -55% auto;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(31,111,229,.38),transparent 68%);pointer-events:none}
+.home-action-card:hover{transform:translateY(-3px);box-shadow:0 22px 48px rgba(0,0,0,.34),0 0 0 1px rgba(106,168,255,.25)}
+.home-action-card strong{color:#fff}.home-action-card span:last-child{color:var(--muted)}
+.home-action-icon{background:linear-gradient(145deg,rgba(31,111,229,.42),rgba(106,168,255,.16));color:#cfe5ff;border:1px solid rgba(106,168,255,.35);box-shadow:0 8px 20px rgba(31,111,229,.28)}
+.compact-row,.ranking-row,.team-row,.lineup-player,.auction-participant-row,.trade-credit-row,.comparator-metric-row{
+  background:rgba(255,255,255,.055);border-color:rgba(106,168,255,.22);color:var(--text);
+}
+.compact-row strong,.ranking-row strong,.player-meta strong,.interest-count,.ranking-position{color:#fff}
+.activity-item{border-bottom-color:var(--line)}.activity-item p{color:var(--text-2)}.activity-item time{color:var(--muted)}
+.empty-state{color:var(--muted)}.empty-state h3{color:#fff}
+.toolbar{background:rgba(4,25,58,.82);border:1px solid rgba(106,168,255,.18);border-radius:18px;padding:.7rem;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.filter-btn{background:rgba(255,255,255,.06);border-color:rgba(106,168,255,.28);color:#dbe9ff}
+.filter-btn:hover{border-color:var(--sky);box-shadow:0 6px 18px rgba(31,111,229,.22)}
+.filter-btn.is-active{background:linear-gradient(135deg,var(--royal),var(--royal-d));border-color:rgba(143,192,255,.7);color:#fff;box-shadow:0 8px 22px rgba(31,111,229,.4)}
+.player-card{position:relative;overflow:hidden}
+.player-card::after{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,transparent,rgba(106,168,255,.85),transparent);opacity:.75}
+.player-card:hover{transform:translateY(-2px);box-shadow:0 22px 48px rgba(0,0,0,.36)}
+.player-meta{color:var(--text-2)}
+.chip{background:rgba(106,168,255,.12);border-color:rgba(106,168,255,.26);color:#dbe9ff}
+.chip.is-mine{background:linear-gradient(135deg,var(--royal),var(--royal-d));border-color:rgba(143,192,255,.6)}
+.role-badge{box-shadow:0 8px 20px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+.data-table th{color:var(--muted)}.data-table td{color:var(--text-2)}.data-table th,.data-table td{border-bottom-color:var(--line)}
+.purchase-summary-table tr.is-selected{background:rgba(31,111,229,.18)}
+.status-pill{background:rgba(34,197,94,.16);color:#86efac;border:1px solid rgba(74,222,128,.4)}
+.status-pill.is-inactive{background:rgba(206,43,55,.16);color:#fda4af;border-color:rgba(248,113,113,.45)}
+.modal-backdrop{background:rgba(2,12,30,.72);backdrop-filter:blur(8px)}
+.modal-card{background:linear-gradient(150deg,rgba(16,48,96,.96),rgba(6,27,60,.97));border:1px solid rgba(106,168,255,.34);color:var(--text)}
+.modal-close{color:#c9d9f4}.detail-list dt{color:var(--muted)}.detail-list dd{color:#fff}
+.loading{background:rgba(4,25,58,.78);backdrop-filter:blur(8px);color:#fff}
+.spinner{border-color:rgba(106,168,255,.25);border-top-color:var(--sky);box-shadow:0 0 28px rgba(31,111,229,.35)}
+.toast{background:rgba(6,27,60,.96);border:1px solid rgba(106,168,255,.32);border-left:4px solid var(--royal);backdrop-filter:blur(12px)}
+.app-footer{background:rgba(3,17,40,.72);border-top:1px solid rgba(106,168,255,.18);color:var(--muted);backdrop-filter:blur(12px)}
+.auction-card.status-predicted{background:linear-gradient(120deg,rgba(245,197,66,.13),rgba(16,48,96,.78))}
+.auction-timer{background:linear-gradient(145deg,#0a2a5c,#04193a);border:1px solid rgba(106,168,255,.4);box-shadow:0 14px 32px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.12)}
+.auction-timer strong{font-size:2.6rem;text-shadow:0 0 24px rgba(106,168,255,.45)}
+.auction-current,.comparator-verdict,.purchase-counter-main{background:rgba(31,111,229,.14);border-color:rgba(106,168,255,.3)}
+.auction-current span,.purchase-counter-label{color:var(--muted)}
+.auction-custom-bid,.auction-auto-settings,.auction-proposal,.comparator-side-picker,.comparator-identity,.trade-row,.trade-player-card,.trade-candidate,.purchase-limit-form{
+  background:rgba(255,255,255,.05);border-color:rgba(106,168,255,.22);color:var(--text);
+}
+.auction-participant-chip.is-present{background:rgba(34,197,94,.14);border-color:rgba(74,222,128,.45)}
+.auction-participant-chip.is-disconnected,.auction-participant-chip.is-absent{background:rgba(206,43,55,.14);border-color:rgba(248,113,113,.45)}
+.auction-result,.trade-player-value,.trade-conguaglio,.purchase-counter-team,.comparator-metric-label,.comparator-filter-label{color:#fff}
+.comparator-metric-value strong{color:#c9d9f4}.comparator-metric-value.is-winner strong{color:#8fc0ff}
+.comparator-bar{background:rgba(255,255,255,.12)}
+.market-status{background:rgba(255,255,255,.055);border-color:rgba(106,168,255,.24);color:var(--text-2)}
+.market-status.is-direct{border-color:rgba(74,222,128,.5);background:rgba(34,197,94,.13)}
+.market-status.is-auction{border-color:rgba(106,168,255,.5);background:rgba(31,111,229,.16)}
+.market-status.is-acquired{border-color:rgba(248,113,113,.5);background:rgba(206,43,55,.14)}
+.purchase-limit-banner{background:rgba(31,111,229,.15);border-color:rgba(106,168,255,.4);color:var(--text-2)}
+.purchase-limit-banner strong{color:#fff}
+.purchase-limit-banner.is-warning,.purchase-limit-banner.is-last-slot,.purchase-counter-main.is-full{background:rgba(245,197,66,.14);border-color:rgba(245,197,66,.55);color:#ffe9a8}
+.purchase-limit-banner.is-blocked,.purchase-counter-main.is-blocked{background:rgba(206,43,55,.16);border-color:rgba(248,113,113,.6);color:#fecdd3}
+.purchase-limit-banner.is-blocked strong{color:#fda4af}
+.purchase-limit-inline{background:rgba(245,197,66,.14);border-color:rgba(245,197,66,.5);color:#ffe9a8}
+.purchase-limit-inline.is-blocked{background:rgba(206,43,55,.16);border-color:rgba(248,113,113,.55);color:#fecdd3}
+.purchase-counter-stats{color:var(--text-2)}.purchase-counter-stats strong{color:#fff}
+.purchase-slot{background:rgba(255,255,255,.08);border-color:rgba(157,180,212,.55)}
+.purchase-slot.is-free{background:rgba(255,255,255,.04)}
+.confirm-warning{background:rgba(206,43,55,.18);color:#fecdd3}
+.modal-card.is-large-warning #confirm-message{color:var(--text)}
+.lineup-category{background:rgba(106,168,255,.12);border-color:rgba(106,168,255,.3);color:#dbe9ff}
+.lineup-category.is-titolare{background:rgba(34,197,94,.15);color:#86efac;border-color:rgba(74,222,128,.45)}
+.lineup-category.is-ballottaggio{background:rgba(245,197,66,.15);color:#fde68a;border-color:rgba(245,197,66,.5)}
+.lineup-category.is-panchina{background:rgba(99,102,241,.18);color:#c7d2fe;border-color:rgba(129,140,248,.5)}
+.lineup-category.is-indisponibile{background:rgba(206,43,55,.15);color:#fda4af;border-color:rgba(248,113,113,.5)}
+.lineup-category.is-dati-insufficienti{background:rgba(148,163,184,.15);color:#cbd5e1;border-color:rgba(148,163,184,.45)}
+.fantametric-team,.fantametric-guide ol,.fantametric-guide ul,.notif-steps,.notif-prompt-reasons,.trade-reasons,.trade-formula,.trade-breakdown,.comparator-identity p,.comparator-verdict ul{color:var(--text-2)}
+.notif-pref-row{border-top-color:var(--line)}.notif-pref-row strong{color:#fff}.notif-pref-row span{color:var(--muted)}
+.notif-switch>span[aria-hidden]{background:rgba(157,180,212,.4)}
+.notif-prompt-status{background:rgba(31,111,229,.18);color:#dbe9ff!important;border:1px solid rgba(106,168,255,.35)}
+.notif-prompt-status.is-error{background:rgba(206,43,55,.16);color:#fecdd3!important}
+.notif-prompt-later{color:var(--muted)}
+.install-help-card h3{color:#fff}.install-help-card p,.install-help-steps{color:var(--text-2)}
+.trade-verdict{color:#fff}.trade-verdict-pill{background:rgba(106,168,255,.13);color:#dbe9ff;border-color:rgba(106,168,255,.3)}
+.trade-verdict-pill.is-balanced{background:rgba(34,197,94,.15);color:#86efac;border-color:rgba(74,222,128,.45)}
+.trade-verdict-pill.is-slight{background:rgba(245,197,66,.15);color:#fde68a;border-color:rgba(245,197,66,.5)}
+.trade-verdict-pill.is-unbalanced{background:rgba(206,43,55,.15);color:#fda4af;border-color:rgba(248,113,113,.5)}
+.trade-balance{background:rgba(255,255,255,.1);border-color:var(--line)}
+.trade-balance-labels{color:var(--text-2)}
+.candidate-label{background:rgba(106,168,255,.13);color:#dbe9ff;border-color:rgba(106,168,255,.3)}
+.trade-candidate p{color:var(--text-2)}.trade-candidate small{color:var(--muted)}
+.trade-credit-row small{color:var(--muted)}.trade-credit-available{color:#fff}
+.status-badge.is-out{background:rgba(206,43,55,.15);color:#fda4af;border-color:rgba(248,113,113,.45)}
+.status-badge.is-dubbio{background:rgba(245,197,66,.15);color:#fde68a;border-color:rgba(245,197,66,.5)}
+.status-badge.is-squalificato,.status-badge.is-unknown{background:rgba(106,168,255,.13);color:#dbe9ff;border-color:rgba(106,168,255,.3)}
+.status-badge.is-ok{background:rgba(34,197,94,.15);color:#86efac;border-color:rgba(74,222,128,.45)}
+.trade-injury{background:rgba(245,197,66,.13);border-color:rgba(245,197,66,.45);color:#ffe9a8}
+.home-system-status{background:rgba(245,197,66,.13);color:var(--text)}
+.home-system-status p{color:var(--text-2)}
+.home-system-status.is-ok{background:rgba(34,197,94,.13)}.home-system-status.is-ok h3{color:#86efac}
+.home-system-status.is-error{background:rgba(206,43,55,.15)}.home-system-status.is-error h3{color:#fda4af}
+.stat-value.is-market-open{color:#4ade80}.stat-value.is-market-closed{color:#fb7185}
+.bottom-nav{background:rgba(3,17,40,.88);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);border-top:1px solid rgba(106,168,255,.28);box-shadow:0 -14px 36px rgba(0,0,0,.38)}
+.bottom-nav-item{color:#9db4d4;transition:all .18s ease}
+.bottom-nav-item.is-active{background:linear-gradient(145deg,rgba(31,111,229,.55),rgba(15,79,184,.45));color:#fff;box-shadow:inset 0 0 0 1px rgba(143,192,255,.45),0 8px 20px rgba(31,111,229,.32)}
+@media(max-width:760px){
+  .stat-value{font-size:2.15rem}
+  .card{border-radius:20px}
+  .toolbar{top:64px}
+}
+@media print{
+  body{background:#fff;color:#111}.card{background:#fff;color:#111;box-shadow:none}
+}
